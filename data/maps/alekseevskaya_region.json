@@ -1,0 +1,257 @@
+{
+  "regionMap": {
+    "id": "alekseevskaya_v1",
+    "name": "Станица Алексеевская (р. Бузулук)",
+    "center": { "lat": 50.2906, "lon": 42.1847 },
+    "bounds": {
+      "minLat": 50.264,
+      "maxLat": 50.318,
+      "minLon": 42.15,
+      "maxLon": 42.228
+    },
+    "nodes": [
+      {
+        "id": "home_cabin",
+        "type": "cabin",
+        "name": "Мой домик (ул. Набережная)",
+        "lat": 50.2924,
+        "lon": 42.1815,
+        "travelMinutesFromBase": 0,
+        "energyCost": 0,
+        "hungerCost": 0,
+        "description": "Сон до 100% бодрости, печь и готовка из садка, сундук для снастей, коптильня и домашний барометр на 12 часов."
+      },
+      {
+        "id": "local_shop",
+        "type": "shop",
+        "name": "Рыболовный магазин «У Михалыча»",
+        "lat": 50.2904,
+        "lon": 42.185,
+        "travelMinutesFromBase": 10,
+        "energyCost": 3,
+        "hungerCost": 2,
+        "description": "Советский пер.: снасти, катушки, поводки, наживки, прикормки, эхолоты, палатка, продажа рыбы и ежедневный бесплатный набор."
+      },
+      {
+        "id": "spot_tsaplino_lake",
+        "type": "fishing_spot",
+        "waterbodyId": "tsaplino_lake",
+        "name": "Озеро Цаплино (Камыши)",
+        "lat": 50.2876,
+        "lon": 42.1948,
+        "travelMinutesFromBase": 15,
+        "energyCost": 6,
+        "hungerCost": 5,
+        "description": "Тихое станичное озеро на восточном краю Алексеевской. Заросли камыша, мягкий ил и утренние выходы карася, линя и засадной щуки.",
+        "knownSpecies": ["crucian", "tench", "rudd", "roach", "carp", "pike", "perch"]
+      },
+      {
+        "id": "spot_buzuluk_bridge",
+        "type": "fishing_spot",
+        "waterbodyId": "buzuluk_bridge",
+        "name": "Река Бузулук у моста (Остролучка)",
+        "lat": 50.2896,
+        "lon": 42.1759,
+        "travelMinutesFromBase": 20,
+        "energyCost": 8,
+        "hungerCost": 6,
+        "description": "Мост в сторону Поклоновского хутора. Струя на перекате, песчаные косы пляжа Остролучка, старая ива и коряжник с голавлём и ночным судаком.",
+        "knownSpecies": ["chub", "ide", "gudgeon", "bleak", "roach", "perch", "bream", "silver_bream", "zander", "pike"]
+      },
+      {
+        "id": "spot_mokhovets_deep",
+        "type": "fishing_spot",
+        "waterbodyId": "mokhovets_deep",
+        "name": "Озеро Моховец (Яма и ракушечник)",
+        "lat": 50.274,
+        "lon": 42.221,
+        "travelMinutesFromBase": 40,
+        "energyCost": 15,
+        "hungerCost": 11,
+        "description": "Глубокая пойменная старица к юго-востоку от станицы. Крутые бровки с ракушечником, завалы деревьев и крупные лещи, карпы и судаки.",
+        "knownSpecies": ["bream", "silver_bream", "zander", "perch", "carp", "ide", "pike", "roach"]
+      },
+      {
+        "id": "spot_chiganak_oxbow",
+        "type": "fishing_spot",
+        "waterbodyId": "chiganak_oxbow",
+        "name": "Старица Чиганак (Пойменная протока)",
+        "lat": 50.3045,
+        "lon": 42.1625,
+        "travelMinutesFromBase": 50,
+        "energyCost": 18,
+        "hungerCost": 14,
+        "description": "Дикая северо-западная протока в пойме Бузулука. Закоряженные окна в кувшинках, осторожный линь, трофейный карп и щука.",
+        "knownSpecies": ["tench", "crucian", "carp", "rudd", "pike", "perch", "bream", "gudgeon"]
+      }
+    ],
+    "roads": [
+      ["home_cabin", "local_shop"],
+      ["home_cabin", "spot_buzuluk_bridge"],
+      ["home_cabin", "spot_chiganak_oxbow"],
+      ["local_shop", "spot_tsaplino_lake"],
+      ["spot_tsaplino_lake", "spot_mokhovets_deep"],
+      ["spot_buzuluk_bridge", "spot_chiganak_oxbow"]
+    ]
+  },
+  "waterbodies": [
+    {
+      "id": "tsaplino_lake",
+      "name": "Озеро Цаплино (Камыши)",
+      "visualTheme": "lake_reeds",
+      "areaHa": 4.2,
+      "trophicClass": "eutrophic",
+      "carryingCapacityKgPerHa": 310,
+      "spawningQuality": 0.88,
+      "npcFishingPressure": 0.22,
+      "winterkillRisk": 0.28,
+      "baseShoreSlopeMeters": 1.6,
+      "defaultSubstrate": "silt",
+      "currentStrength": 0.12,
+      "features": [
+        { "id": "ts_reed_w", "type": "reed_belt", "x": 0.18, "y": 0.68, "rx": 0.15, "ry": 0.16, "depthOffset": -0.5, "substrate": "silt", "coverBonus": 0.85 },
+        { "id": "ts_reed_e", "type": "reed_belt", "x": 0.82, "y": 0.6, "rx": 0.14, "ry": 0.15, "depthOffset": -0.45, "substrate": "silt", "coverBonus": 0.8 },
+        { "id": "ts_sand", "type": "sandbar", "x": 0.45, "y": 0.72, "rx": 0.16, "ry": 0.11, "depthOffset": -0.35, "substrate": "sand", "coverBonus": 0.05 },
+        { "id": "ts_pit", "type": "pit", "x": 0.56, "y": 0.36, "rx": 0.16, "ry": 0.13, "depthOffset": 1.8, "edgeSharpness": 2.1, "substrate": "silt", "coverBonus": 0.18 }
+      ],
+      "snags": [
+        { "id": "ts_snag_1", "x": 0.28, "y": 0.48, "radiusNorm": 0.055, "heightAboveBottomMeters": 0.7, "density": 0.65, "shelterRadiusNorm": 0.09, "trophyWeightBonus": 0.18 },
+        { "id": "ts_snag_2", "x": 0.74, "y": 0.42, "radiusNorm": 0.05, "heightAboveBottomMeters": 0.8, "density": 0.72, "shelterRadiusNorm": 0.09, "trophyWeightBonus": 0.2 }
+      ],
+      "initialSpeciesMix": {
+        "crucian": 0.28,
+        "tench": 0.1,
+        "rudd": 0.16,
+        "roach": 0.16,
+        "carp": 0.1,
+        "pike": 0.11,
+        "perch": 0.09
+      },
+      "starterTrophies": [
+        { "speciesId": "pike", "weightKg": 5.8, "nickname": "Щука из Цаплинских камышей", "x": 0.24, "y": 0.58 },
+        { "speciesId": "crucian", "weightKg": 1.45, "nickname": "Лапоть у берега", "x": 0.34, "y": 0.66 },
+        { "speciesId": "carp", "weightKg": 7.9, "nickname": "Цаплинский сазан", "x": 0.58, "y": 0.37 }
+      ]
+    },
+    {
+      "id": "buzuluk_bridge",
+      "name": "Река Бузулук у моста (Остролучка)",
+      "visualTheme": "river_bridge",
+      "areaHa": 6.5,
+      "trophicClass": "mesotrophic",
+      "carryingCapacityKgPerHa": 195,
+      "spawningQuality": 0.78,
+      "npcFishingPressure": 0.25,
+      "winterkillRisk": 0.1,
+      "baseShoreSlopeMeters": 2.3,
+      "defaultSubstrate": "sand",
+      "currentStrength": 0.78,
+      "features": [
+        { "id": "bz_reeds", "type": "reed_belt", "x": 0.15, "y": 0.74, "rx": 0.14, "ry": 0.12, "depthOffset": -0.65, "substrate": "silt", "coverBonus": 0.8 },
+        { "id": "bz_sandbar", "type": "sandbar", "x": 0.42, "y": 0.62, "rx": 0.2, "ry": 0.13, "depthOffset": -0.45, "substrate": "sand", "coverBonus": 0.0 },
+        { "id": "bz_pebble", "type": "sandbar", "x": 0.28, "y": 0.34, "rx": 0.16, "ry": 0.11, "depthOffset": -0.3, "substrate": "pebble", "coverBonus": 0.08 },
+        { "id": "bz_pit", "type": "pit", "x": 0.71, "y": 0.42, "rx": 0.16, "ry": 0.13, "depthOffset": 2.6, "edgeSharpness": 2.6, "substrate": "shell", "coverBonus": 0.15 }
+      ],
+      "snags": [
+        { "id": "bz_snag_willow", "x": 0.56, "y": 0.52, "radiusNorm": 0.055, "heightAboveBottomMeters": 0.85, "density": 0.75, "shelterRadiusNorm": 0.095, "trophyWeightBonus": 0.22 },
+        { "id": "bz_snag_bridge", "x": 0.81, "y": 0.28, "radiusNorm": 0.05, "heightAboveBottomMeters": 0.9, "density": 0.68, "shelterRadiusNorm": 0.09, "trophyWeightBonus": 0.2 }
+      ],
+      "initialSpeciesMix": {
+        "chub": 0.1,
+        "ide": 0.08,
+        "gudgeon": 0.08,
+        "bleak": 0.1,
+        "roach": 0.18,
+        "perch": 0.09,
+        "bream": 0.14,
+        "silver_bream": 0.09,
+        "zander": 0.07,
+        "pike": 0.07
+      },
+      "starterTrophies": [
+        { "speciesId": "zander", "weightKg": 4.9, "nickname": "Ночной судак из ямы", "x": 0.7, "y": 0.43 },
+        { "speciesId": "chub", "weightKg": 2.25, "nickname": "Голавль под мостом", "x": 0.34, "y": 0.38 },
+        { "speciesId": "bream", "weightKg": 3.1, "nickname": "Бронзовый лещ Остролучки", "x": 0.67, "y": 0.47 },
+        { "speciesId": "pike", "weightKg": 5.2, "nickname": "Ивовая щука", "x": 0.53, "y": 0.55 }
+      ]
+    },
+    {
+      "id": "mokhovets_deep",
+      "name": "Озеро Моховец (Яма и ракушечник)",
+      "visualTheme": "deep_oxbow",
+      "areaHa": 9.8,
+      "trophicClass": "mesotrophic",
+      "carryingCapacityKgPerHa": 215,
+      "spawningQuality": 0.8,
+      "npcFishingPressure": 0.14,
+      "winterkillRisk": 0.08,
+      "baseShoreSlopeMeters": 2.9,
+      "defaultSubstrate": "shell",
+      "currentStrength": 0.18,
+      "features": [
+        { "id": "mk_pit_main", "type": "pit", "x": 0.52, "y": 0.35, "rx": 0.22, "ry": 0.16, "depthOffset": 3.4, "edgeSharpness": 2.8, "substrate": "shell", "coverBonus": 0.2 },
+        { "id": "mk_channel", "type": "channel", "x": 0.32, "y": 0.56, "rx": 0.18, "ry": 0.12, "depthOffset": 1.6, "edgeSharpness": 2.2, "substrate": "shell", "coverBonus": 0.12 },
+        { "id": "mk_sand", "type": "sandbar", "x": 0.78, "y": 0.64, "rx": 0.14, "ry": 0.11, "depthOffset": -0.7, "substrate": "sand", "coverBonus": 0.0 },
+        { "id": "mk_reeds", "type": "reed_belt", "x": 0.12, "y": 0.72, "rx": 0.12, "ry": 0.14, "depthOffset": -0.8, "substrate": "silt", "coverBonus": 0.82 }
+      ],
+      "snags": [
+        { "id": "mk_snag_log", "x": 0.45, "y": 0.48, "radiusNorm": 0.06, "heightAboveBottomMeters": 1.1, "density": 0.82, "shelterRadiusNorm": 0.11, "trophyWeightBonus": 0.25 },
+        { "id": "mk_snag_east", "x": 0.68, "y": 0.38, "radiusNorm": 0.055, "heightAboveBottomMeters": 0.95, "density": 0.76, "shelterRadiusNorm": 0.1, "trophyWeightBonus": 0.2 }
+      ],
+      "initialSpeciesMix": {
+        "bream": 0.24,
+        "silver_bream": 0.14,
+        "zander": 0.12,
+        "perch": 0.1,
+        "carp": 0.14,
+        "ide": 0.08,
+        "pike": 0.09,
+        "roach": 0.09
+      },
+      "starterTrophies": [
+        { "speciesId": "carp", "weightKg": 9.4, "nickname": "Моховецкий гигант", "x": 0.46, "y": 0.47 },
+        { "speciesId": "zander", "weightKg": 5.6, "nickname": "Хозяин ракушечной ямы", "x": 0.54, "y": 0.35 },
+        { "speciesId": "bream", "weightKg": 3.85, "nickname": "Старый лещ", "x": 0.36, "y": 0.52 }
+      ]
+    },
+    {
+      "id": "chiganak_oxbow",
+      "name": "Старица Чиганак (Пойменная протока)",
+      "visualTheme": "wild_backwater",
+      "areaHa": 5.4,
+      "trophicClass": "eutrophic",
+      "carryingCapacityKgPerHa": 340,
+      "spawningQuality": 0.92,
+      "npcFishingPressure": 0.09,
+      "winterkillRisk": 0.2,
+      "baseShoreSlopeMeters": 1.9,
+      "defaultSubstrate": "silt",
+      "currentStrength": 0.24,
+      "features": [
+        { "id": "ch_reed_1", "type": "reed_belt", "x": 0.22, "y": 0.62, "rx": 0.17, "ry": 0.16, "depthOffset": -0.55, "substrate": "silt", "coverBonus": 0.9 },
+        { "id": "ch_reed_2", "type": "reed_belt", "x": 0.78, "y": 0.68, "rx": 0.16, "ry": 0.15, "depthOffset": -0.5, "substrate": "silt", "coverBonus": 0.85 },
+        { "id": "ch_pit", "type": "pit", "x": 0.48, "y": 0.38, "rx": 0.17, "ry": 0.14, "depthOffset": 2.4, "edgeSharpness": 2.4, "substrate": "silt", "coverBonus": 0.25 },
+        { "id": "ch_sand", "type": "sandbar", "x": 0.62, "y": 0.74, "rx": 0.13, "ry": 0.1, "depthOffset": -0.4, "substrate": "sand", "coverBonus": 0.05 }
+      ],
+      "snags": [
+        { "id": "ch_snag_1", "x": 0.38, "y": 0.46, "radiusNorm": 0.06, "heightAboveBottomMeters": 1.0, "density": 0.85, "shelterRadiusNorm": 0.1, "trophyWeightBonus": 0.26 },
+        { "id": "ch_snag_2", "x": 0.64, "y": 0.44, "radiusNorm": 0.055, "heightAboveBottomMeters": 0.85, "density": 0.78, "shelterRadiusNorm": 0.095, "trophyWeightBonus": 0.22 }
+      ],
+      "initialSpeciesMix": {
+        "tench": 0.18,
+        "crucian": 0.2,
+        "carp": 0.15,
+        "rudd": 0.14,
+        "pike": 0.13,
+        "perch": 0.08,
+        "bream": 0.07,
+        "gudgeon": 0.05
+      },
+      "starterTrophies": [
+        { "speciesId": "tench", "weightKg": 2.35, "nickname": "Золотой линь Чиганака", "x": 0.25, "y": 0.6 },
+        { "speciesId": "carp", "weightKg": 8.6, "nickname": "Коряжный карп", "x": 0.39, "y": 0.45 },
+        { "speciesId": "pike", "weightKg": 7.1, "nickname": "Трофейная щука-крокодил", "x": 0.66, "y": 0.47 }
+      ]
+    }
+  ]
+}

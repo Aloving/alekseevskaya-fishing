@@ -1,0 +1,1420 @@
+{
+  "version": "1.0",
+  "speciesCount": 14,
+  "species": [
+    {
+      "id": "zander",
+      "name": "Судак",
+      "role": "predator",
+      "predatorFear": 0.0,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.6,
+      "maxWeightKg": 9.5,
+      "trophyWeightKg": 4.5,
+      "baseRatePerMin": 0.85,
+      "depthProfile": {
+        "waterDepthRange": [
+          1.4,
+          7.5
+        ],
+        "preferredHookDepth": 4.4,
+        "depthSigmaMeters": 0.75,
+        "nightDepthShiftMeters": -2.2,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "live_bait": 1.2,
+          "lure": 1.0,
+          "worm": 0.12,
+          "insect": 0.02,
+          "larva": 0.02,
+          "dough": 0.0,
+          "boilie": 0.0
+        },
+        "baitOverrides": {
+          "gudgeon_live": 1.35,
+          "bleak_live": 1.25,
+          "jig_silicone": 1.15,
+          "nightcrawler": 0.18
+        },
+        "organicFallback": 0.0
+      },
+      "substrates": {
+        "shell": 1.3,
+        "pebble": 1.2,
+        "sand": 1.0,
+        "silt": 0.35
+      },
+      "nightRaidSubstrates": {
+        "sand": 1.4,
+        "pebble": 1.3,
+        "shell": 1.25
+      },
+      "likesSnagShelter": 1.4,
+      "likesCurrent": 1.2,
+      "hourlyActivity": [
+        1.0,
+        1.0,
+        0.95,
+        0.85,
+        0.65,
+        0.4,
+        0.25,
+        0.2,
+        0.15,
+        0.15,
+        0.15,
+        0.15,
+        0.15,
+        0.15,
+        0.2,
+        0.25,
+        0.35,
+        0.5,
+        0.75,
+        0.9,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "weatherAffinity": {
+        "clear": 0.85,
+        "cloudy": 1.1,
+        "rain": 1.0,
+        "storm": 0.7
+      },
+      "idealPressureMmHg": 752,
+      "pressureSensitivity": 0.65,
+      "winterkillResistance": 0.25,
+      "biteSignature": "sharp_sink",
+      "fightPowerFactor": 1.25,
+      "staminaFactor": 1.15,
+      "lineShyness": 0.35,
+      "pricePerKg": 240,
+      "growth": {
+        "lInfCm": 92,
+        "kPerYear": 0.16,
+        "t0Years": -0.2,
+        "weightA": 0.0095,
+        "weightB": 3.04,
+        "maturityAgeYears": 3.5,
+        "maxAgeYears": 15,
+        "promoteWeightKg": 3.0
+      }
+    },
+    {
+      "id": "pike",
+      "name": "Щука",
+      "role": "predator",
+      "predatorFear": 0.0,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.5,
+      "maxWeightKg": 12.5,
+      "trophyWeightKg": 5.5,
+      "baseRatePerMin": 0.9,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.9,
+          5.5
+        ],
+        "preferredHookDepth": 1.8,
+        "depthSigmaMeters": 1.0,
+        "nightDepthShiftMeters": 0.4,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "live_bait": 1.25,
+          "lure": 1.1,
+          "worm": 0.04,
+          "insect": 0.02,
+          "larva": 0.01,
+          "dough": 0.0,
+          "boilie": 0.0
+        },
+        "baitOverrides": {
+          "crucian_live": 1.35,
+          "roach_live": 1.3,
+          "spoon_metal": 1.15,
+          "wobbler_minnow": 1.2
+        },
+        "organicFallback": 0.0
+      },
+      "substrates": {
+        "silt": 0.9,
+        "sand": 1.0,
+        "shell": 0.95,
+        "pebble": 0.85
+      },
+      "nightRaidSubstrates": {
+        "silt": 0.7,
+        "sand": 0.8
+      },
+      "likesSnagShelter": 1.5,
+      "likesCurrent": 0.8,
+      "hourlyActivity": [
+        0.2,
+        0.15,
+        0.15,
+        0.25,
+        0.55,
+        0.85,
+        1.0,
+        0.95,
+        0.8,
+        0.65,
+        0.5,
+        0.45,
+        0.45,
+        0.5,
+        0.6,
+        0.75,
+        0.95,
+        1.0,
+        0.9,
+        0.6,
+        0.35,
+        0.25,
+        0.2,
+        0.2
+      ],
+      "weatherAffinity": {
+        "clear": 0.75,
+        "cloudy": 1.15,
+        "rain": 1.1,
+        "storm": 0.85
+      },
+      "idealPressureMmHg": 748,
+      "pressureSensitivity": 0.55,
+      "winterkillResistance": 0.45,
+      "biteSignature": "sharp_sink",
+      "fightPowerFactor": 1.4,
+      "staminaFactor": 1.1,
+      "lineShyness": 0.2,
+      "pricePerKg": 190,
+      "growth": {
+        "lInfCm": 115,
+        "kPerYear": 0.17,
+        "t0Years": -0.15,
+        "weightA": 0.0068,
+        "weightB": 3.05,
+        "maturityAgeYears": 3.0,
+        "maxAgeYears": 16,
+        "promoteWeightKg": 3.5
+      }
+    },
+    {
+      "id": "perch",
+      "name": "Окунь",
+      "role": "predator",
+      "predatorFear": 0.2,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.08,
+      "maxWeightKg": 1.85,
+      "trophyWeightKg": 0.85,
+      "baseRatePerMin": 1.8,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.7,
+          5.0
+        ],
+        "preferredHookDepth": 2.0,
+        "depthSigmaMeters": 1.1,
+        "nightDepthShiftMeters": 0.6,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "live_bait": 1.1,
+          "lure": 1.05,
+          "worm": 0.95,
+          "larva": 0.75,
+          "insect": 0.35,
+          "dough": 0.04,
+          "boilie": 0.02
+        },
+        "baitOverrides": {
+          "worm": 1.05,
+          "maggot": 0.8,
+          "bloodworm": 0.9,
+          "bleak_live": 1.25,
+          "jig_silicone": 1.1
+        },
+        "organicFallback": 0.03
+      },
+      "substrates": {
+        "shell": 1.25,
+        "pebble": 1.15,
+        "sand": 1.0,
+        "silt": 0.75
+      },
+      "nightRaidSubstrates": {
+        "shell": 0.5,
+        "sand": 0.5
+      },
+      "likesSnagShelter": 1.4,
+      "likesCurrent": 0.95,
+      "hourlyActivity": [
+        0.1,
+        0.1,
+        0.1,
+        0.2,
+        0.55,
+        0.9,
+        1.0,
+        0.95,
+        0.85,
+        0.75,
+        0.65,
+        0.6,
+        0.6,
+        0.65,
+        0.75,
+        0.85,
+        0.95,
+        1.0,
+        0.85,
+        0.45,
+        0.2,
+        0.15,
+        0.1,
+        0.1
+      ],
+      "weatherAffinity": {
+        "clear": 0.95,
+        "cloudy": 1.05,
+        "rain": 0.9,
+        "storm": 0.65
+      },
+      "idealPressureMmHg": 755,
+      "pressureSensitivity": 0.45,
+      "winterkillResistance": 0.4,
+      "biteSignature": "sharp_sink",
+      "fightPowerFactor": 1.1,
+      "staminaFactor": 0.85,
+      "lineShyness": 0.35,
+      "pricePerKg": 130,
+      "growth": {
+        "lInfCm": 46,
+        "kPerYear": 0.21,
+        "t0Years": -0.1,
+        "weightA": 0.0135,
+        "weightB": 3.06,
+        "maturityAgeYears": 2.5,
+        "maxAgeYears": 12,
+        "promoteWeightKg": 0.6
+      }
+    },
+    {
+      "id": "chub",
+      "name": "Голавль",
+      "role": "opportunist",
+      "predatorFear": 0.25,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.2,
+      "maxWeightKg": 3.6,
+      "trophyWeightKg": 1.8,
+      "baseRatePerMin": 1.35,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.7,
+          4.0
+        ],
+        "preferredHookDepth": 1.0,
+        "depthSigmaMeters": 0.95,
+        "nightDepthShiftMeters": -0.25,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "insect": 1.1,
+          "larva": 0.85,
+          "boilie": 0.75,
+          "lure": 0.75,
+          "worm": 0.55,
+          "dough": 0.22,
+          "live_bait": 0.18
+        },
+        "baitOverrides": {
+          "grasshopper": 1.3,
+          "may_beetle": 1.35,
+          "maggot": 0.9,
+          "boilie_sweet": 0.78,
+          "bread": 0.24,
+          "mastyrka": 0.16,
+          "wobbler_crank": 0.95
+        },
+        "organicFallback": 0.06
+      },
+      "substrates": {
+        "pebble": 1.3,
+        "sand": 1.05,
+        "shell": 1.0,
+        "silt": 0.4
+      },
+      "nightRaidSubstrates": {
+        "pebble": 1.1,
+        "sand": 0.9
+      },
+      "likesSnagShelter": 1.4,
+      "likesCurrent": 1.4,
+      "hourlyActivity": [
+        0.25,
+        0.25,
+        0.3,
+        0.4,
+        0.65,
+        0.9,
+        1.0,
+        0.95,
+        0.85,
+        0.75,
+        0.7,
+        0.65,
+        0.6,
+        0.6,
+        0.65,
+        0.75,
+        0.85,
+        0.95,
+        1.0,
+        0.85,
+        0.6,
+        0.4,
+        0.3,
+        0.25
+      ],
+      "weatherAffinity": {
+        "clear": 1.05,
+        "cloudy": 1.0,
+        "rain": 0.85,
+        "storm": 0.55
+      },
+      "idealPressureMmHg": 755,
+      "pressureSensitivity": 0.55,
+      "winterkillResistance": 0.35,
+      "biteSignature": "sharp_sink",
+      "fightPowerFactor": 1.35,
+      "staminaFactor": 1.05,
+      "lineShyness": 0.75,
+      "pricePerKg": 145,
+      "growth": {
+        "lInfCm": 60,
+        "kPerYear": 0.16,
+        "t0Years": -0.2,
+        "weightA": 0.0118,
+        "weightB": 3.04,
+        "maturityAgeYears": 3.0,
+        "maxAgeYears": 14,
+        "promoteWeightKg": 1.3
+      }
+    },
+    {
+      "id": "ide",
+      "name": "Язь",
+      "role": "opportunist",
+      "predatorFear": 0.25,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.25,
+      "maxWeightKg": 4.2,
+      "trophyWeightKg": 2.1,
+      "baseRatePerMin": 1.15,
+      "depthProfile": {
+        "waterDepthRange": [
+          1.0,
+          4.8
+        ],
+        "preferredHookDepth": 2.1,
+        "depthSigmaMeters": 0.95,
+        "nightDepthShiftMeters": -0.5,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "larva": 0.95,
+          "insect": 0.9,
+          "dough": 0.8,
+          "worm": 0.75,
+          "boilie": 0.7,
+          "lure": 0.45,
+          "live_bait": 0.1
+        },
+        "baitOverrides": {
+          "pea": 1.25,
+          "corn": 1.1,
+          "maggot": 1.0,
+          "grasshopper": 0.95,
+          "bread": 0.55,
+          "mastyrka": 0.65
+        },
+        "organicFallback": 0.06
+      },
+      "substrates": {
+        "shell": 1.15,
+        "pebble": 1.15,
+        "sand": 1.0,
+        "silt": 0.65
+      },
+      "nightRaidSubstrates": {
+        "sand": 1.15,
+        "shell": 1.1
+      },
+      "likesSnagShelter": 1.3,
+      "likesCurrent": 1.2,
+      "hourlyActivity": [
+        0.55,
+        0.5,
+        0.5,
+        0.6,
+        0.85,
+        1.0,
+        0.95,
+        0.8,
+        0.65,
+        0.55,
+        0.5,
+        0.45,
+        0.45,
+        0.5,
+        0.55,
+        0.65,
+        0.8,
+        0.95,
+        1.0,
+        0.95,
+        0.85,
+        0.75,
+        0.65,
+        0.6
+      ],
+      "weatherAffinity": {
+        "clear": 0.95,
+        "cloudy": 1.1,
+        "rain": 0.95,
+        "storm": 0.6
+      },
+      "idealPressureMmHg": 754,
+      "pressureSensitivity": 0.6,
+      "winterkillResistance": 0.45,
+      "biteSignature": "dip_and_pull",
+      "fightPowerFactor": 1.25,
+      "staminaFactor": 1.0,
+      "lineShyness": 0.65,
+      "pricePerKg": 150,
+      "growth": {
+        "lInfCm": 62,
+        "kPerYear": 0.15,
+        "t0Years": -0.2,
+        "weightA": 0.0132,
+        "weightB": 3.04,
+        "maturityAgeYears": 3.5,
+        "maxAgeYears": 15,
+        "promoteWeightKg": 1.5
+      }
+    },
+    {
+      "id": "gudgeon",
+      "name": "Пескарь",
+      "role": "prey",
+      "predatorFear": 0.9,
+      "canBeLiveBait": true,
+      "minWeightKg": 0.02,
+      "maxWeightKg": 0.12,
+      "trophyWeightKg": 0.085,
+      "baseRatePerMin": 2.4,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.4,
+          2.4
+        ],
+        "preferredHookDepth": 1.4,
+        "depthSigmaMeters": 0.35,
+        "nightDepthShiftMeters": 0.0,
+        "bottomOnly": true
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "larva": 1.15,
+          "worm": 1.05,
+          "dough": 0.35,
+          "insect": 0.2,
+          "boilie": 0.02,
+          "live_bait": 0.0,
+          "lure": 0.0
+        },
+        "baitOverrides": {
+          "bloodworm": 1.3,
+          "worm": 1.1,
+          "maggot": 1.05,
+          "bread": 0.3
+        },
+        "organicFallback": 0.05
+      },
+      "substrates": {
+        "sand": 1.35,
+        "pebble": 1.25,
+        "shell": 0.7,
+        "silt": 0.15
+      },
+      "nightRaidSubstrates": {},
+      "likesSnagShelter": 0.7,
+      "likesCurrent": 1.2,
+      "hourlyActivity": [
+        0.05,
+        0.05,
+        0.05,
+        0.1,
+        0.35,
+        0.7,
+        0.9,
+        1.0,
+        1.0,
+        0.95,
+        0.9,
+        0.85,
+        0.85,
+        0.85,
+        0.9,
+        0.95,
+        0.95,
+        0.85,
+        0.65,
+        0.3,
+        0.1,
+        0.05,
+        0.05,
+        0.05
+      ],
+      "weatherAffinity": {
+        "clear": 1.1,
+        "cloudy": 0.95,
+        "rain": 0.75,
+        "storm": 0.4
+      },
+      "idealPressureMmHg": 756,
+      "pressureSensitivity": 0.4,
+      "winterkillResistance": 0.35,
+      "biteSignature": "dip_and_pull",
+      "fightPowerFactor": 0.7,
+      "staminaFactor": 0.5,
+      "lineShyness": 0.55,
+      "pricePerKg": 90,
+      "growth": {
+        "lInfCm": 19,
+        "kPerYear": 0.42,
+        "t0Years": -0.1,
+        "weightA": 0.011,
+        "weightB": 3.02,
+        "maturityAgeYears": 1.5,
+        "maxAgeYears": 6,
+        "promoteWeightKg": 0.08
+      }
+    },
+    {
+      "id": "bleak",
+      "name": "Уклейка",
+      "role": "prey",
+      "predatorFear": 0.92,
+      "canBeLiveBait": true,
+      "minWeightKg": 0.015,
+      "maxWeightKg": 0.11,
+      "trophyWeightKg": 0.075,
+      "baseRatePerMin": 2.9,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.5,
+          4.5
+        ],
+        "preferredHookDepth": 0.35,
+        "depthSigmaMeters": 0.35,
+        "nightDepthShiftMeters": 0.3,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "larva": 1.2,
+          "dough": 0.95,
+          "insect": 0.85,
+          "worm": 0.35,
+          "boilie": 0.0,
+          "live_bait": 0.0,
+          "lure": 0.0
+        },
+        "baitOverrides": {
+          "maggot": 1.3,
+          "bloodworm": 1.1,
+          "bread": 1.0,
+          "fly": 1.15
+        },
+        "organicFallback": 0.04
+      },
+      "substrates": {
+        "sand": 1.0,
+        "pebble": 1.0,
+        "shell": 1.0,
+        "silt": 0.9
+      },
+      "nightRaidSubstrates": {},
+      "likesSnagShelter": 0.8,
+      "likesCurrent": 1.05,
+      "hourlyActivity": [
+        0.02,
+        0.02,
+        0.02,
+        0.05,
+        0.25,
+        0.65,
+        0.9,
+        1.0,
+        1.0,
+        1.0,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        1.0,
+        1.0,
+        0.95,
+        0.85,
+        0.65,
+        0.25,
+        0.05,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "weatherAffinity": {
+        "clear": 1.2,
+        "cloudy": 0.9,
+        "rain": 0.55,
+        "storm": 0.25
+      },
+      "idealPressureMmHg": 758,
+      "pressureSensitivity": 0.45,
+      "winterkillResistance": 0.4,
+      "biteSignature": "dip_and_pull",
+      "fightPowerFactor": 0.65,
+      "staminaFactor": 0.45,
+      "lineShyness": 0.6,
+      "pricePerKg": 85,
+      "growth": {
+        "lInfCm": 18,
+        "kPerYear": 0.45,
+        "t0Years": -0.1,
+        "weightA": 0.0085,
+        "weightB": 3.0,
+        "maturityAgeYears": 1.5,
+        "maxAgeYears": 6,
+        "promoteWeightKg": 0.075
+      }
+    },
+    {
+      "id": "roach",
+      "name": "Плотва",
+      "role": "prey",
+      "predatorFear": 0.85,
+      "canBeLiveBait": true,
+      "minWeightKg": 0.06,
+      "maxWeightKg": 1.25,
+      "trophyWeightKg": 0.55,
+      "baseRatePerMin": 2.1,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.8,
+          4.2
+        ],
+        "preferredHookDepth": 1.7,
+        "depthSigmaMeters": 0.85,
+        "nightDepthShiftMeters": 0.2,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "larva": 1.1,
+          "dough": 1.05,
+          "worm": 0.75,
+          "insect": 0.4,
+          "boilie": 0.18,
+          "live_bait": 0.0,
+          "lure": 0.02
+        },
+        "baitOverrides": {
+          "maggot": 1.15,
+          "pearl_barley": 1.15,
+          "bread": 1.0,
+          "bloodworm": 1.1,
+          "mastyrka": 0.9,
+          "corn": 0.65
+        },
+        "organicFallback": 0.06
+      },
+      "substrates": {
+        "sand": 1.15,
+        "shell": 1.1,
+        "pebble": 1.0,
+        "silt": 0.85
+      },
+      "nightRaidSubstrates": {},
+      "likesSnagShelter": 1.1,
+      "likesCurrent": 1.0,
+      "hourlyActivity": [
+        0.1,
+        0.1,
+        0.1,
+        0.15,
+        0.45,
+        0.8,
+        0.95,
+        1.0,
+        0.95,
+        0.9,
+        0.85,
+        0.8,
+        0.8,
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+        1.0,
+        0.9,
+        0.55,
+        0.25,
+        0.15,
+        0.1,
+        0.1
+      ],
+      "weatherAffinity": {
+        "clear": 1.05,
+        "cloudy": 1.0,
+        "rain": 0.75,
+        "storm": 0.45
+      },
+      "idealPressureMmHg": 756,
+      "pressureSensitivity": 0.55,
+      "winterkillResistance": 0.55,
+      "biteSignature": "dip_and_pull",
+      "fightPowerFactor": 0.9,
+      "staminaFactor": 0.75,
+      "lineShyness": 0.7,
+      "pricePerKg": 110,
+      "growth": {
+        "lInfCm": 38,
+        "kPerYear": 0.19,
+        "t0Years": -0.15,
+        "weightA": 0.0125,
+        "weightB": 3.08,
+        "maturityAgeYears": 2.5,
+        "maxAgeYears": 12,
+        "promoteWeightKg": 0.45
+      }
+    },
+    {
+      "id": "rudd",
+      "name": "Красноперка",
+      "role": "prey",
+      "predatorFear": 0.8,
+      "canBeLiveBait": true,
+      "minWeightKg": 0.06,
+      "maxWeightKg": 1.35,
+      "trophyWeightKg": 0.55,
+      "baseRatePerMin": 1.85,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.5,
+          2.5
+        ],
+        "preferredHookDepth": 0.75,
+        "depthSigmaMeters": 0.55,
+        "nightDepthShiftMeters": 0.25,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "larva": 1.05,
+          "dough": 1.0,
+          "insect": 0.95,
+          "worm": 0.65,
+          "boilie": 0.15,
+          "live_bait": 0.0,
+          "lure": 0.08
+        },
+        "baitOverrides": {
+          "maggot": 1.15,
+          "bread": 1.1,
+          "grasshopper": 1.0,
+          "corn": 0.85,
+          "pearl_barley": 0.9
+        },
+        "organicFallback": 0.06
+      },
+      "substrates": {
+        "silt": 1.2,
+        "sand": 0.9,
+        "shell": 0.7,
+        "pebble": 0.6
+      },
+      "nightRaidSubstrates": {},
+      "likesSnagShelter": 1.3,
+      "likesCurrent": 0.55,
+      "hourlyActivity": [
+        0.08,
+        0.08,
+        0.08,
+        0.12,
+        0.4,
+        0.75,
+        0.9,
+        1.0,
+        1.0,
+        0.95,
+        0.9,
+        0.9,
+        0.9,
+        0.9,
+        0.95,
+        1.0,
+        0.95,
+        0.9,
+        0.75,
+        0.4,
+        0.15,
+        0.1,
+        0.08,
+        0.08
+      ],
+      "weatherAffinity": {
+        "clear": 1.15,
+        "cloudy": 0.9,
+        "rain": 0.65,
+        "storm": 0.35
+      },
+      "idealPressureMmHg": 757,
+      "pressureSensitivity": 0.5,
+      "winterkillResistance": 0.65,
+      "biteSignature": "dip_and_pull",
+      "fightPowerFactor": 0.95,
+      "staminaFactor": 0.75,
+      "lineShyness": 0.65,
+      "pricePerKg": 115,
+      "growth": {
+        "lInfCm": 39,
+        "kPerYear": 0.18,
+        "t0Years": -0.15,
+        "weightA": 0.013,
+        "weightB": 3.06,
+        "maturityAgeYears": 2.5,
+        "maxAgeYears": 12,
+        "promoteWeightKg": 0.45
+      }
+    },
+    {
+      "id": "bream",
+      "name": "Лещ",
+      "role": "prey",
+      "predatorFear": 0.18,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.45,
+      "maxWeightKg": 5.6,
+      "trophyWeightKg": 2.8,
+      "baseRatePerMin": 1.25,
+      "depthProfile": {
+        "waterDepthRange": [
+          2.4,
+          7.5
+        ],
+        "preferredHookDepth": 4.2,
+        "depthSigmaMeters": 0.5,
+        "nightDepthShiftMeters": -1.1,
+        "bottomOnly": true
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "worm": 1.1,
+          "larva": 1.05,
+          "dough": 0.95,
+          "boilie": 0.7,
+          "insect": 0.12,
+          "live_bait": 0.0,
+          "lure": 0.0
+        },
+        "baitOverrides": {
+          "worm": 1.15,
+          "maggot": 1.15,
+          "bloodworm": 1.2,
+          "mastyrka": 1.05,
+          "pearl_barley": 0.95,
+          "pea": 1.0,
+          "corn": 0.8
+        },
+        "organicFallback": 0.05
+      },
+      "substrates": {
+        "shell": 1.3,
+        "silt": 1.15,
+        "sand": 0.95,
+        "pebble": 0.8
+      },
+      "nightRaidSubstrates": {
+        "sand": 1.15,
+        "shell": 1.25
+      },
+      "likesSnagShelter": 1.05,
+      "likesCurrent": 0.95,
+      "hourlyActivity": [
+        0.95,
+        0.95,
+        0.95,
+        1.0,
+        1.0,
+        0.95,
+        0.85,
+        0.65,
+        0.45,
+        0.35,
+        0.3,
+        0.3,
+        0.3,
+        0.3,
+        0.35,
+        0.4,
+        0.55,
+        0.7,
+        0.85,
+        0.95,
+        1.0,
+        1.0,
+        1.0,
+        0.95
+      ],
+      "weatherAffinity": {
+        "clear": 0.8,
+        "cloudy": 1.15,
+        "rain": 1.1,
+        "storm": 0.65
+      },
+      "idealPressureMmHg": 752,
+      "pressureSensitivity": 0.75,
+      "winterkillResistance": 0.45,
+      "biteSignature": "lift_lay",
+      "fightPowerFactor": 1.05,
+      "staminaFactor": 0.95,
+      "lineShyness": 0.7,
+      "pricePerKg": 165,
+      "growth": {
+        "lInfCm": 66,
+        "kPerYear": 0.14,
+        "t0Years": -0.2,
+        "weightA": 0.0155,
+        "weightB": 3.05,
+        "maturityAgeYears": 4.0,
+        "maxAgeYears": 16,
+        "promoteWeightKg": 2.0
+      }
+    },
+    {
+      "id": "silver_bream",
+      "name": "Густера",
+      "role": "prey",
+      "predatorFear": 0.5,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.1,
+      "maxWeightKg": 1.25,
+      "trophyWeightKg": 0.55,
+      "baseRatePerMin": 1.75,
+      "depthProfile": {
+        "waterDepthRange": [
+          1.6,
+          5.2
+        ],
+        "preferredHookDepth": 3.0,
+        "depthSigmaMeters": 0.6,
+        "nightDepthShiftMeters": -0.6,
+        "bottomOnly": true
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "larva": 1.1,
+          "worm": 1.05,
+          "dough": 0.95,
+          "boilie": 0.35,
+          "insect": 0.18,
+          "live_bait": 0.0,
+          "lure": 0.0
+        },
+        "baitOverrides": {
+          "worm": 1.1,
+          "maggot": 1.15,
+          "pearl_barley": 0.95,
+          "mastyrka": 0.9,
+          "bread": 0.85
+        },
+        "organicFallback": 0.06
+      },
+      "substrates": {
+        "shell": 1.2,
+        "silt": 1.1,
+        "sand": 1.0,
+        "pebble": 0.8
+      },
+      "nightRaidSubstrates": {
+        "sand": 1.1
+      },
+      "likesSnagShelter": 1.0,
+      "likesCurrent": 0.95,
+      "hourlyActivity": [
+        0.85,
+        0.8,
+        0.8,
+        0.85,
+        0.95,
+        1.0,
+        0.9,
+        0.75,
+        0.55,
+        0.45,
+        0.4,
+        0.4,
+        0.4,
+        0.4,
+        0.45,
+        0.55,
+        0.7,
+        0.85,
+        0.95,
+        1.0,
+        1.0,
+        0.95,
+        0.9,
+        0.85
+      ],
+      "weatherAffinity": {
+        "clear": 0.9,
+        "cloudy": 1.1,
+        "rain": 1.0,
+        "storm": 0.6
+      },
+      "idealPressureMmHg": 753,
+      "pressureSensitivity": 0.6,
+      "winterkillResistance": 0.5,
+      "biteSignature": "lift_lay",
+      "fightPowerFactor": 0.85,
+      "staminaFactor": 0.75,
+      "lineShyness": 0.5,
+      "pricePerKg": 120,
+      "growth": {
+        "lInfCm": 37,
+        "kPerYear": 0.18,
+        "t0Years": -0.15,
+        "weightA": 0.015,
+        "weightB": 3.04,
+        "maturityAgeYears": 3.0,
+        "maxAgeYears": 12,
+        "promoteWeightKg": 0.45
+      }
+    },
+    {
+      "id": "crucian",
+      "name": "Карась",
+      "role": "prey",
+      "predatorFear": 0.55,
+      "canBeLiveBait": true,
+      "minWeightKg": 0.12,
+      "maxWeightKg": 2.3,
+      "trophyWeightKg": 1.1,
+      "baseRatePerMin": 1.8,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.5,
+          3.0
+        ],
+        "preferredHookDepth": 1.4,
+        "depthSigmaMeters": 0.55,
+        "nightDepthShiftMeters": -0.2,
+        "bottomOnly": true
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "worm": 1.1,
+          "dough": 1.1,
+          "larva": 0.85,
+          "boilie": 0.5,
+          "insect": 0.15,
+          "live_bait": 0.0,
+          "lure": 0.0
+        },
+        "baitOverrides": {
+          "worm": 1.15,
+          "pearl_barley": 1.15,
+          "mastyrka": 1.1,
+          "bread": 1.05,
+          "maggot": 0.85,
+          "corn": 0.75
+        },
+        "organicFallback": 0.06
+      },
+      "substrates": {
+        "silt": 1.3,
+        "sand": 0.9,
+        "shell": 0.75,
+        "pebble": 0.5
+      },
+      "nightRaidSubstrates": {},
+      "likesSnagShelter": 1.25,
+      "likesCurrent": 0.4,
+      "hourlyActivity": [
+        0.35,
+        0.35,
+        0.45,
+        0.7,
+        0.95,
+        1.0,
+        1.0,
+        0.9,
+        0.75,
+        0.55,
+        0.45,
+        0.4,
+        0.35,
+        0.4,
+        0.45,
+        0.55,
+        0.7,
+        0.85,
+        0.95,
+        0.9,
+        0.7,
+        0.5,
+        0.4,
+        0.35
+      ],
+      "weatherAffinity": {
+        "clear": 1.05,
+        "cloudy": 1.0,
+        "rain": 0.75,
+        "storm": 0.35
+      },
+      "idealPressureMmHg": 755,
+      "pressureSensitivity": 0.85,
+      "winterkillResistance": 0.95,
+      "biteSignature": "dip_and_pull",
+      "fightPowerFactor": 1.05,
+      "staminaFactor": 0.9,
+      "lineShyness": 0.65,
+      "pricePerKg": 125,
+      "growth": {
+        "lInfCm": 44,
+        "kPerYear": 0.19,
+        "t0Years": -0.15,
+        "weightA": 0.021,
+        "weightB": 3.04,
+        "maturityAgeYears": 2.5,
+        "maxAgeYears": 12,
+        "promoteWeightKg": 0.85
+      }
+    },
+    {
+      "id": "tench",
+      "name": "Линь",
+      "role": "prey",
+      "predatorFear": 0.45,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.25,
+      "maxWeightKg": 3.4,
+      "trophyWeightKg": 1.6,
+      "baseRatePerMin": 0.95,
+      "depthProfile": {
+        "waterDepthRange": [
+          0.7,
+          2.6
+        ],
+        "preferredHookDepth": 1.5,
+        "depthSigmaMeters": 0.4,
+        "nightDepthShiftMeters": -0.15,
+        "bottomOnly": true
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "worm": 1.2,
+          "larva": 0.95,
+          "dough": 0.85,
+          "boilie": 0.6,
+          "insect": 0.15,
+          "live_bait": 0.0,
+          "lure": 0.0
+        },
+        "baitOverrides": {
+          "worm": 1.25,
+          "curd_dough": 1.2,
+          "maggot": 1.0,
+          "corn": 0.9,
+          "pearl_barley": 0.8
+        },
+        "organicFallback": 0.05
+      },
+      "substrates": {
+        "silt": 1.4,
+        "sand": 0.65,
+        "shell": 0.5,
+        "pebble": 0.35
+      },
+      "nightRaidSubstrates": {},
+      "likesSnagShelter": 1.35,
+      "likesCurrent": 0.3,
+      "hourlyActivity": [
+        0.45,
+        0.45,
+        0.55,
+        0.85,
+        1.0,
+        1.0,
+        0.95,
+        0.75,
+        0.5,
+        0.35,
+        0.25,
+        0.2,
+        0.2,
+        0.2,
+        0.25,
+        0.35,
+        0.5,
+        0.75,
+        0.95,
+        1.0,
+        0.85,
+        0.65,
+        0.5,
+        0.45
+      ],
+      "weatherAffinity": {
+        "clear": 0.9,
+        "cloudy": 1.15,
+        "rain": 1.05,
+        "storm": 0.5
+      },
+      "idealPressureMmHg": 752,
+      "pressureSensitivity": 0.75,
+      "winterkillResistance": 0.9,
+      "biteSignature": "lift_lay",
+      "fightPowerFactor": 1.35,
+      "staminaFactor": 1.15,
+      "lineShyness": 0.8,
+      "pricePerKg": 210,
+      "growth": {
+        "lInfCm": 54,
+        "kPerYear": 0.17,
+        "t0Years": -0.2,
+        "weightA": 0.0175,
+        "weightB": 3.04,
+        "maturityAgeYears": 3.0,
+        "maxAgeYears": 14,
+        "promoteWeightKg": 1.2
+      }
+    },
+    {
+      "id": "carp",
+      "name": "Карп",
+      "role": "opportunist",
+      "predatorFear": 0.1,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.8,
+      "maxWeightKg": 16.0,
+      "trophyWeightKg": 7.5,
+      "baseRatePerMin": 0.95,
+      "depthProfile": {
+        "waterDepthRange": [
+          1.5,
+          5.5
+        ],
+        "preferredHookDepth": 3.0,
+        "depthSigmaMeters": 0.6,
+        "nightDepthShiftMeters": -0.6,
+        "bottomOnly": true
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "boilie": 1.25,
+          "dough": 1.1,
+          "worm": 0.8,
+          "larva": 0.45,
+          "insect": 0.12,
+          "live_bait": 0.0,
+          "lure": 0.0
+        },
+        "baitOverrides": {
+          "boilie_sweet": 1.35,
+          "corn": 1.25,
+          "mastyrka": 1.05,
+          "pea": 1.1,
+          "pearl_barley": 0.85,
+          "worm": 0.8
+        },
+        "organicFallback": 0.05
+      },
+      "substrates": {
+        "silt": 1.15,
+        "shell": 1.2,
+        "sand": 1.0,
+        "pebble": 0.85
+      },
+      "nightRaidSubstrates": {
+        "sand": 1.1,
+        "shell": 1.15
+      },
+      "likesSnagShelter": 1.45,
+      "likesCurrent": 0.7,
+      "hourlyActivity": [
+        0.65,
+        0.65,
+        0.7,
+        0.8,
+        0.95,
+        1.0,
+        1.0,
+        0.9,
+        0.75,
+        0.6,
+        0.5,
+        0.45,
+        0.45,
+        0.45,
+        0.5,
+        0.6,
+        0.75,
+        0.9,
+        1.0,
+        1.0,
+        0.9,
+        0.8,
+        0.75,
+        0.7
+      ],
+      "weatherAffinity": {
+        "clear": 0.95,
+        "cloudy": 1.1,
+        "rain": 0.9,
+        "storm": 0.5
+      },
+      "idealPressureMmHg": 753,
+      "pressureSensitivity": 0.7,
+      "winterkillResistance": 0.7,
+      "biteSignature": "sharp_sink",
+      "fightPowerFactor": 1.65,
+      "staminaFactor": 1.45,
+      "lineShyness": 0.6,
+      "pricePerKg": 220,
+      "growth": {
+        "lInfCm": 90,
+        "kPerYear": 0.18,
+        "t0Years": -0.2,
+        "weightA": 0.0185,
+        "weightB": 3.03,
+        "maturityAgeYears": 3.5,
+        "maxAgeYears": 18,
+        "promoteWeightKg": 4.0
+      }
+    }
+  ]
+}

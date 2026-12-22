@@ -1,0 +1,79 @@
+/**
+ * Toggleable Fog-of-Depth & 3D Snag overlay on the fishing panorama canvas.
+ * Shows only bathymetry cells revealed by probing, bottom dragging, or echo sounder.
+ */
+import { isFogRevealed } from '../core/bathymetry';
+import type { BakedBathymetry, WaterbodyEcosystem } from '../core/types';
+import { WATER_BOTTOM_RATIO, WATER_TOP_RATIO } from './fishingSceneRenderer';
+
+export function renderDepthOverlay(params: {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly width: number;
+  readonly height: number;
+  readonly baked: BakedBathymetry;
+  readonly eco: WaterbodyEcosystem;
+  readonly showsSnags: boolean;
+}): void {
+  const { ctx, width, height, baked, eco, showsSnags } = params;
+  const top = height * WATER_TOP_RATIO;
+  const waterH = height * (WATER_BOTTOM_RATIO - WATER_TOP_RATIO);
+  const step = 4; // Downsample 4x for crisp 60fps overlay
+  const cellW = (width / baked.width) * step;
+  const cellH = (waterH / baked.height) * step;
+
+  ctx.save();
+  for (let gy = 0; gy < baked.height; gy += step) {
+    for (let gx = 0; gx < baked.width; gx += step) {
+      const sx = (gx / baked.width) * width;
+      const sy = top + (gy / baked.height) * waterH;
+
+      if (!isFogRevealed(eco.fogMask, gx, gy)) {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
+        ctx.fillRect(sx, sy, cellW + 0.5, cellH + 0.5);
+        continue;
+      }
+
+      const idx = gy * baked.width + gx;
+      const depth = baked.depthGrid[idx] ?? 1.5;
+      const sub = baked.substrateGrid[idx] ?? 0;
+
+      // Color encode depth + substrate subtly
+      const dNorm = Math.min(1, depth / 6.5);
+      let color: string;
+      if (sub === 2) {
+        color = `rgba(250, 204, 21, ${0.22 + dNorm * 0.25})`; // shell
+      } else if (sub === 1) {
+        color = `rgba(16, 185, 129, ${0.18 + dNorm * 0.24})`; // silt
+      } else if (sub === 3) {
+        color = `rgba(203, 213, 225, ${0.2 + dNorm * 0.22})`; // pebble
+      } else {
+        color = `rgba(56, 189, 248, ${0.2 + dNorm * 0.35})`; // sand
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(sx, sy, cellW + 0.5, cellH + 0.5);
+    }
+  }
+
+  // Structural echo sounder shows 3D snags directly!
+  if (showsSnags) {
+    for (const snag of baked.snags) {
+      const sx = snag.x * width;
+      const sy = top + snag.y * waterH;
+      const rx = snag.radiusNorm * width;
+      const ry = snag.radiusNorm * waterH * 0.7;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.38)';
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Коряга (${snag.heightAboveBottomMeters.toFixed(1)} м)`, sx, sy - ry - 4);
+    }
+  }
+
+  ctx.restore();
+}

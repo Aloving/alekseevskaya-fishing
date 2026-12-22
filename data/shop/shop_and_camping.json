@@ -1,0 +1,526 @@
+{
+  "dailyStarterKit": {
+    "cooldownMode": "once_per_day",
+    "description": "Бесплатный базовый запас рыбака (1 раз в день). Исключает софт-лок при обрыве всех снастей.",
+    "grantRodIfNoneWorking": {
+      "id": "rod_bamboo_free",
+      "name": "Простая ореховая / бамбуковая удочка 3.5 м",
+      "type": "float",
+      "maxLoadKg": 2.2,
+      "lengthMeters": 3.5,
+      "castRangeMeters": 8.5,
+      "durability": 1.0,
+      "price": 0
+    },
+    "guaranteedItems": [
+      {
+        "category": "line",
+        "id": "line_klinskaya_018",
+        "qty": 1
+      },
+      {
+        "category": "hook",
+        "id": "hook_simple_10",
+        "qty": 3
+      },
+      {
+        "category": "bait",
+        "id": "bread",
+        "qty": 15
+      },
+      {
+        "category": "bait",
+        "id": "worm",
+        "qty": 15
+      },
+      {
+        "category": "groundbait",
+        "id": "gb_breadcrumbs",
+        "qty": 1
+      },
+      {
+        "category": "food",
+        "id": "food_bread_tea",
+        "qty": 1
+      }
+    ]
+  },
+  "rods": [
+    {
+      "id": "rod_bamboo_old",
+      "name": "Бамбуковая двухколенка 3.6 м",
+      "type": "float",
+      "maxLoadKg": 2.5,
+      "lengthMeters": 3.6,
+      "castRangeMeters": 9,
+      "price": 120
+    },
+    {
+      "id": "rod_volzhanka_500",
+      "name": "Волжанка Теле 500",
+      "type": "float",
+      "maxLoadKg": 5.2,
+      "lengthMeters": 5.0,
+      "castRangeMeters": 16,
+      "price": 850
+    },
+    {
+      "id": "rod_match_600",
+      "name": "Матчевая 6.0 м (дальняя)",
+      "type": "float",
+      "maxLoadKg": 7.5,
+      "lengthMeters": 6.0,
+      "castRangeMeters": 26,
+      "price": 1850
+    },
+    {
+      "id": "rod_mikado_feeder_360",
+      "name": "Микадо Фидер 3.6 м (до 90 г)",
+      "type": "feeder",
+      "maxLoadKg": 10.5,
+      "lengthMeters": 3.6,
+      "castRangeMeters": 45,
+      "price": 2400
+    },
+    {
+      "id": "rod_carp_heavy_390",
+      "name": "Карповое удилище 3.9 м",
+      "type": "feeder",
+      "maxLoadKg": 18.0,
+      "lengthMeters": 3.9,
+      "castRangeMeters": 60,
+      "price": 5200
+    },
+    {
+      "id": "rod_spin_local_240",
+      "name": "Спиннинг «Волга» 2.4 м (5–25 г)",
+      "type": "spin",
+      "maxLoadKg": 8.5,
+      "lengthMeters": 2.4,
+      "castRangeMeters": 42,
+      "price": 1950
+    }
+  ],
+  "reels": [
+    {
+      "id": "reel_nevskaya",
+      "name": "Инерционная «Невская»",
+      "dragPowerKg": 3.0,
+      "retrieveSpeedMps": 0.9,
+      "price": 250
+    },
+    {
+      "id": "reel_cobra_240",
+      "name": "Кобра CB-240",
+      "dragPowerKg": 5.5,
+      "retrieveSpeedMps": 1.4,
+      "price": 680
+    },
+    {
+      "id": "reel_feeder_4000",
+      "name": "Силовая фидерная 4000",
+      "dragPowerKg": 11.0,
+      "retrieveSpeedMps": 1.65,
+      "price": 2300
+    },
+    {
+      "id": "reel_carp_6000",
+      "name": "Карповая с байтраннером 6000",
+      "dragPowerKg": 16.5,
+      "retrieveSpeedMps": 1.8,
+      "price": 4600
+    }
+  ],
+  "lines": [
+    {
+      "id": "line_klinskaya_016",
+      "name": "Клинская 0.16 мм (деликатная)",
+      "breakLoadKg": 1.7,
+      "diameterMm": 0.16,
+      "lengthMeters": 100,
+      "price": 55
+    },
+    {
+      "id": "line_klinskaya_018",
+      "name": "Клинская 0.18 мм",
+      "breakLoadKg": 2.1,
+      "diameterMm": 0.18,
+      "lengthMeters": 100,
+      "price": 65
+    },
+    {
+      "id": "line_klinskaya_022",
+      "name": "Клинская 0.22 мм",
+      "breakLoadKg": 4.2,
+      "diameterMm": 0.22,
+      "lengthMeters": 100,
+      "price": 95
+    },
+    {
+      "id": "line_mono_028",
+      "name": "Монофил Карп 0.28 мм",
+      "breakLoadKg": 7.8,
+      "diameterMm": 0.28,
+      "lengthMeters": 150,
+      "price": 190
+    },
+    {
+      "id": "line_braid_018",
+      "name": "Плетёнка 0.18 мм (для джига/фидера)",
+      "breakLoadKg": 13.5,
+      "diameterMm": 0.18,
+      "lengthMeters": 150,
+      "price": 620
+    }
+  ],
+  "leaders": [
+    {
+      "id": "leader_fluoro_014",
+      "name": "Поводок флюорокарбон 0.14 мм (1.5 кг)",
+      "breakLoadKg": 1.5,
+      "diameterMm": 0.14,
+      "antiBiteOff": false,
+      "price": 40
+    },
+    {
+      "id": "leader_mono_020",
+      "name": "Поводок 0.20 мм (3.4 кг)",
+      "breakLoadKg": 3.4,
+      "diameterMm": 0.2,
+      "antiBiteOff": false,
+      "price": 55
+    },
+    {
+      "id": "leader_steel_12",
+      "name": "Стальной поводок на щуку (12 кг)",
+      "breakLoadKg": 12.0,
+      "diameterMm": 0.3,
+      "antiBiteOff": true,
+      "price": 110
+    }
+  ],
+  "hooksAndTools": [
+    {
+      "id": "hook_simple_10",
+      "name": "Крючок №10 (уклейка/плотва/пескарь)",
+      "size": 10,
+      "weedless": false,
+      "price": 25
+    },
+    {
+      "id": "hook_universal_6",
+      "name": "Крючок №6 (карась/лещ/голавль)",
+      "size": 6,
+      "weedless": false,
+      "price": 40
+    },
+    {
+      "id": "hook_carp_2",
+      "name": "Карповый крючок №2",
+      "size": 2,
+      "weedless": false,
+      "price": 65
+    },
+    {
+      "id": "hook_offset_weedless",
+      "name": "Офсетный крючок-незацепляйка",
+      "size": 4,
+      "weedless": true,
+      "snagFactor": 0.35,
+      "hookupPenalty": 0.15,
+      "price": 90
+    },
+    {
+      "id": "tool_lure_retriever",
+      "name": "Отцеп для коряг (спасает приманки)",
+      "snagEscapeBonus": 0.55,
+      "price": 380
+    },
+    {
+      "id": "tool_echo_basic",
+      "name": "Эхолот «Практик» (глубина и бровки)",
+      "revealRadiusNorm": 0.06,
+      "showsSnags": false,
+      "price": 1600
+    },
+    {
+      "id": "tool_echo_pro",
+      "name": "Эхолот структурный (видит коряги)",
+      "revealRadiusNorm": 0.11,
+      "showsSnags": true,
+      "price": 4200
+    }
+  ],
+  "baits": [
+    {
+      "id": "bread",
+      "name": "Хлебный мякиш",
+      "category": "dough",
+      "isOrganic": true,
+      "packQty": 30,
+      "price": 20
+    },
+    {
+      "id": "pearl_barley",
+      "name": "Перловка запаренная",
+      "category": "dough",
+      "isOrganic": true,
+      "packQty": 30,
+      "price": 30
+    },
+    {
+      "id": "mastyrka",
+      "name": "Мастырка гороховая",
+      "category": "dough",
+      "isOrganic": true,
+      "packQty": 25,
+      "price": 45
+    },
+    {
+      "id": "curd_dough",
+      "name": "Творожное тесто (на линя)",
+      "category": "dough",
+      "isOrganic": true,
+      "packQty": 20,
+      "price": 60
+    },
+    {
+      "id": "pea",
+      "name": "Горох пареный",
+      "category": "dough",
+      "isOrganic": true,
+      "packQty": 25,
+      "price": 40
+    },
+    {
+      "id": "corn",
+      "name": "Кукуруза сладкая",
+      "category": "dough",
+      "isOrganic": true,
+      "packQty": 30,
+      "price": 55
+    },
+    {
+      "id": "worm",
+      "name": "Червь навозный",
+      "category": "worm",
+      "isOrganic": true,
+      "packQty": 30,
+      "price": 40
+    },
+    {
+      "id": "nightcrawler",
+      "name": "Выползок крупный",
+      "category": "worm",
+      "isOrganic": true,
+      "packQty": 15,
+      "price": 85
+    },
+    {
+      "id": "maggot",
+      "name": "Опарыш",
+      "category": "larva",
+      "isOrganic": true,
+      "packQty": 40,
+      "price": 45
+    },
+    {
+      "id": "bloodworm",
+      "name": "Мотыль",
+      "category": "larva",
+      "isOrganic": true,
+      "packQty": 40,
+      "price": 65
+    },
+    {
+      "id": "grasshopper",
+      "name": "Кузнечик",
+      "category": "insect",
+      "isOrganic": true,
+      "packQty": 20,
+      "price": 75
+    },
+    {
+      "id": "may_beetle",
+      "name": "Майский жук",
+      "category": "insect",
+      "isOrganic": true,
+      "packQty": 15,
+      "price": 95
+    },
+    {
+      "id": "boilie_sweet",
+      "name": "Бойл медовый / клубника 14 мм",
+      "category": "boilie",
+      "isOrganic": true,
+      "packQty": 20,
+      "price": 140
+    },
+    {
+      "id": "gudgeon_live",
+      "name": "Живец: Пескарь (или из садка)",
+      "category": "live_bait",
+      "isOrganic": true,
+      "packQty": 10,
+      "price": 120
+    },
+    {
+      "id": "bleak_live",
+      "name": "Живец: Уклейка (или из садка)",
+      "category": "live_bait",
+      "isOrganic": true,
+      "packQty": 10,
+      "price": 100
+    },
+    {
+      "id": "jig_silicone",
+      "name": "Виброхвост силиконовый (джиг)",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 3,
+      "price": 160
+    },
+    {
+      "id": "spoon_metal",
+      "name": "Колебалка «Атом» 18 г",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "price": 190
+    },
+    {
+      "id": "wobbler_crank",
+      "name": "Кренк на голавля 42 мм",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "price": 320
+    }
+  ],
+  "groundbaits": [
+    {
+      "id": "gb_breadcrumbs",
+      "name": "Сухари панировочные (база)",
+      "radiusNorm": 0.06,
+      "durationGameHours": 2.5,
+      "baseBonus": 0.35,
+      "targetSpecies": [
+        "roach",
+        "rudd",
+        "crucian",
+        "bleak"
+      ],
+      "price": 45
+    },
+    {
+      "id": "gb_bream_garlic",
+      "name": "Лещ-Фидер (горох + чеснок + мотыль)",
+      "radiusNorm": 0.075,
+      "durationGameHours": 4.0,
+      "baseBonus": 0.75,
+      "targetSpecies": [
+        "bream",
+        "silver_bream",
+        "ide"
+      ],
+      "price": 135
+    },
+    {
+      "id": "gb_crucian_tench",
+      "name": "Карась-Линь (жмых + творог + анис)",
+      "radiusNorm": 0.065,
+      "durationGameHours": 3.5,
+      "baseBonus": 0.7,
+      "targetSpecies": [
+        "crucian",
+        "tench",
+        "rudd"
+      ],
+      "price": 120
+    },
+    {
+      "id": "gb_carp_sweet",
+      "name": "Карп-Трофей (пеллетс + кукуруза + мёд)",
+      "radiusNorm": 0.085,
+      "durationGameHours": 5.0,
+      "baseBonus": 0.85,
+      "targetSpecies": [
+        "carp",
+        "ide",
+        "bream"
+      ],
+      "price": 190
+    }
+  ],
+  "campingAndFood": [
+    {
+      "id": "food_bread_tea",
+      "name": "Хлеб и термос с чаем",
+      "hungerRestore": 30,
+      "energyRestore": 10,
+      "price": 35
+    },
+    {
+      "id": "food_tushonka",
+      "name": "Тушёнка с кашей",
+      "hungerRestore": 65,
+      "energyRestore": 15,
+      "price": 95
+    },
+    {
+      "id": "food_campfire_ukha",
+      "name": "Уха на костре (готовится из рыбы в садке)",
+      "hungerRestore": 80,
+      "energyRestore": 25,
+      "requiresFishKg": 0.4,
+      "price": 0
+    },
+    {
+      "id": "camp_kettle",
+      "name": "Котелок и спички (готовка ухи на берегу)",
+      "permanentTool": true,
+      "price": 320
+    },
+    {
+      "id": "camp_tent_basic",
+      "name": "Палатка брезентовая (сон у воды до 75% бодрости)",
+      "permanentTool": true,
+      "maxSleepEnergy": 75,
+      "rainProtection": 0.65,
+      "price": 1100
+    }
+  ],
+  "cabinUpgrades": [
+    {
+      "id": "cabin_bed_soft",
+      "name": "Тёплая кровать в домике",
+      "effect": "Сон восстанавливает 100% бодрости и ускоряет снятие усталости",
+      "price": 0,
+      "ownedByDefault": true
+    },
+    {
+      "id": "cabin_stove",
+      "name": "Печь и сковорода",
+      "effect": "Бесплатная готовка жареной рыбы и ухи из садка (+100% сытости)",
+      "price": 900
+    },
+    {
+      "id": "cabin_chest",
+      "name": "Сундук-шкаф для снастей",
+      "effect": "Хранилище на 100 предметов снастей и прикормок",
+      "price": 750
+    },
+    {
+      "id": "cabin_smoker",
+      "name": "Коптильня во дворе",
+      "effect": "Увеличивает цену продажи крупной рыбы на +35% и хранит улов без порчи",
+      "price": 2600
+    },
+    {
+      "id": "cabin_barometer",
+      "name": "Домашняя метеостанция-барометр",
+      "effect": "Показывает точный прогноз давления и ветра на 12 часов вперёд",
+      "price": 1800
+    }
+  ]
+}
