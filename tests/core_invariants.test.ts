@@ -260,10 +260,19 @@ describe('Core Invariants (T-01..T-10)', () => {
     expect(bakedB.snags).toEqual(bakedA.snags);
   });
 
-  it('Determinism & Purity — src/core/ has zero Math.random/Date.now/DOM references', () => {
-    const coreDir = join(process.cwd(), 'src', 'core');
-    const files = readdirSync(coreDir).filter((f) => f.endsWith('.ts'));
-    expect(files.length).toBeGreaterThanOrEqual(8);
+  it('Determinism & Purity — src/core/** has zero Math.random/Date.now/DOM references', () => {
+    const walkTs = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...walkTs(full));
+        else if (entry.name.endsWith('.ts')) out.push(full);
+      }
+      return out;
+    };
+
+    const coreFiles = walkTs(join(process.cwd(), 'src', 'core'));
+    expect(coreFiles.length).toBeGreaterThanOrEqual(15);
     const forbidden = [
       /Math\.random\s*\(/,
       /Date\.now\s*\(/,
@@ -271,10 +280,10 @@ describe('Core Invariants (T-01..T-10)', () => {
       /\bwindow\./,
       /\bdocument\./,
     ];
-    for (const file of files) {
-      const src = readFileSync(join(coreDir, file), 'utf8');
+    for (const fullPath of coreFiles) {
+      const src = readFileSync(fullPath, 'utf8');
       for (const re of forbidden) {
-        expect(re.test(src), `Forbidden pattern ${re} found in src/core/${file}`).toBe(false);
+        expect(re.test(src), `Forbidden pattern ${re} found in ${fullPath}`).toBe(false);
       }
     }
 
@@ -285,5 +294,31 @@ describe('Core Invariants (T-01..T-10)', () => {
     expect(a.ecosystems['buzuluk_bridge']?.trackedFish).toEqual(
       b.ecosystems['buzuluk_bridge']?.trackedFish,
     );
+  });
+
+  it('SOLID Modularity Guard — every hand-written src/**/*.ts module stays <= 285 lines', () => {
+    const walkTs = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...walkTs(full));
+        else if (entry.name.endsWith('.ts')) out.push(full);
+      }
+      return out;
+    };
+
+    const srcFiles = walkTs(join(process.cwd(), 'src'));
+    const generatedAllowlist = new Set(['alexeyevskayaGeometry.ts']);
+    const oversized: string[] = [];
+
+    for (const fullPath of srcFiles) {
+      const base = fullPath.split(/[\\/]/).pop() ?? '';
+      if (generatedAllowlist.has(base)) continue;
+      const lines = readFileSync(fullPath, 'utf8').split(/\r?\n/).length;
+      if (lines > 285) {
+        oversized.push(`${base}: ${lines} lines`);
+      }
+    }
+    expect(oversized).toEqual([]);
   });
 });
