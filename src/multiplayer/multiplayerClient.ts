@@ -144,14 +144,25 @@ export class MultiplayerClient {
     return this.onlinePlayers.filter((p) => isPlayerNearby(mySessionId, myNodeId, mySimHour, p));
   }
 
-  async sendChat(text: string, meta: { nodeId: string; simHour: number; channel?: string }): Promise<{ ok: boolean; error?: string; message?: string }> {
+  async sendChat(
+    text: string,
+    meta: { sessionId: string; playerName: string; nodeId: string; simHour: number; channel?: string },
+  ): Promise<{ ok: boolean; error?: string; message?: string }> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const token = this.getAuthToken();
-    if (!token) return { ok: false, error: 'REGISTRATION_REQUIRED', message: 'Чат доступен только зарегистрированным игрокам.' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
     try {
       const res = await fetch(this.url('/api/multiplayer/chat'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ text, channel: meta.channel ?? 'location', nodeId: meta.nodeId, simHour: meta.simHour }),
+        headers,
+        body: JSON.stringify({
+          sessionId: meta.sessionId,
+          playerName: meta.playerName,
+          text,
+          channel: meta.channel ?? 'location',
+          nodeId: meta.nodeId,
+          simHour: meta.simHour,
+        }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; message?: unknown };
       if (!res.ok || !json.ok) {

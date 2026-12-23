@@ -4,6 +4,7 @@
  * `BaitDef.image` in data/shop/shop_and_camping.json, with vintage watercolor-and-ink SVG fallback.
  */
 import type { BaitCategory, BaitDef } from '../../core/types';
+import { isAssetPreloaded } from '../../renderer/assetPreloader';
 import { renderWatercolorBaitSvg } from './baitSvgPlates';
 
 export type BaitVisualVariant = 'dish' | 'callout' | 'preview' | 'shop';
@@ -29,7 +30,12 @@ export function renderBaitVisualByMeta(
   }
   if (meta.image) {
     const alt = (meta.name ?? meta.id).replace(/"/g, '&quot;');
-    return `<img src="${meta.image}" alt="${alt}" class="af-bait-img af-bait-img--${variant}" loading="lazy" />`;
+    const loadedCls = isAssetPreloaded(meta.image) ? ' is-loaded' : '';
+    const svg = renderBaitDishSvg(meta.id, meta.category);
+    return `<div class="af-art-frame af-bait-svg af-bait-svg--${variant}${loadedCls}">` +
+      `<div class="af-art-placeholder" aria-hidden="true">${svg}</div>` +
+      `<img src="${meta.image}" alt="${alt}" class="af-art-photo af-bait-img af-bait-img--${variant}" decoding="async" onload="this.parentElement&&this.parentElement.classList.add('is-loaded')" />` +
+      `</div>`;
   }
   return `<div class="af-bait-svg af-bait-svg--${variant}">${renderBaitDishSvg(meta.id, meta.category)}</div>`;
 }

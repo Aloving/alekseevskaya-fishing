@@ -40,12 +40,16 @@ export function createMultiplayerWiring(params: {
   });
 
   const panel = new RightNetworkPanel(ctrl.catalogs, {
-    onSendChat: (text) =>
-      client.sendChat(text, {
+    onSendChat: (text) => {
+      const snap = session.getSnapshot(ctrl.state);
+      return client.sendChat(text, {
+        sessionId: snap.sessionId,
+        playerName: ctrl.state.player.name || snap.playerName,
         nodeId: ctrl.state.player.currentNodeId,
         simHour: ctrl.state.player.simHour,
         channel: 'location',
-      }),
+      });
+    },
     onPromptRegister,
     isRegistered: () => session.getSnapshot(ctrl.state).isRegistered,
     getSelfContext: () => ({

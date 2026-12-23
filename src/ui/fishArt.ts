@@ -4,6 +4,7 @@
  * images when configured in species_14_catalog.json, with vector SVG fallback.
  */
 import type { SpeciesDef } from '../core/types';
+import { isAssetPreloaded } from '../renderer/assetPreloader';
 
 interface FishVisualSpec {
   readonly back: string;
@@ -88,12 +89,20 @@ export function renderFishVisual(
   speciesId: string,
   width = 240,
 ): string {
+  const fallbackSvg = renderFishSvg(speciesId, width);
   if (species?.image) {
-    return `<img
-      src="${species.image}"
-      alt="${species.name}"
-      style="display:block;width:100%;height:auto;max-height:215px;object-fit:contain;background:#e6ecef;"
-    />`;
+    const loadedCls = isAssetPreloaded(species.image) ? ' is-loaded' : '';
+    const alt = species.name.replace(/"/g, '&quot;');
+    return `<div class="af-art-frame af-art-frame--fish${loadedCls}">
+      <div class="af-art-placeholder" aria-hidden="true">${fallbackSvg}</div>
+      <img
+        src="${species.image}"
+        alt="${alt}"
+        class="af-art-photo af-fish-img"
+        decoding="async"
+        onload="this.parentElement&&this.parentElement.classList.add('is-loaded')"
+      />
+    </div>`;
   }
-  return renderFishSvg(speciesId, width);
+  return fallbackSvg;
 }

@@ -263,4 +263,26 @@ describe('Real Alexeyevskaya Locations (Chiganak, Zaton, Ostroluchka 1 & 2)', ()
     expect(isScreenPointInWater(65, 315, 430, 520, os1)).toBe(false);
     expect(isScreenPointInWater(270, 320, 430, 520, os1)).toBe(true);
   });
+
+  it('blocks casting into reeds and water lilies on Chiganak while keeping open water castable', () => {
+    const ch = waterbodies.find((w) => w.id === 'chiganak')!;
+    expect(ch.blockedCastPolygons?.length).toBe(2);
+
+    // 4:3 desktop (1024x768):
+    // Left reeds & left lily pads blocked
+    expect(isScreenPointInWater(80, 490, 1024, 768, ch)).toBe(false);
+    expect(isScreenPointInWater(240, 470, 1024, 768, ch)).toBe(false);
+    // Right lily pads & right reeds blocked
+    expect(isScreenPointInWater(760, 510, 1024, 768, ch)).toBe(false);
+    expect(isScreenPointInWater(950, 520, 1024, 768, ch)).toBe(false);
+    // Open water: center channel, behind left lilies, and behind right lilies remain castable
+    expect(isScreenPointInWater(510, 480, 1024, 768, ch)).toBe(true);
+    expect(isScreenPointInWater(220, 360, 1024, 768, ch)).toBe(true);
+    expect(isScreenPointInWater(800, 370, 1024, 768, ch)).toBe(true);
+
+    // Portrait mobile canvas (430x520): center channel stays castable, edge lily pads stay blocked
+    expect(isScreenPointInWater(215, 310, 430, 520, ch)).toBe(true);
+    expect(isScreenPointInWater(35, 330, 430, 520, ch)).toBe(false);
+    expect(isScreenPointInWater(395, 345, 430, 520, ch)).toBe(false);
+  });
 });

@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemorySessionStore } from '../server/inMemorySessionStore';
 import { createAppHandler } from '../server/router';
@@ -172,6 +175,40 @@ describe('Session Backend HTTP API & /admin Dashboard', () => {
     } finally {
       await new Promise<void>((resolve) => srv2.close(() => resolve()));
       await new Promise<void>((resolve) => srvClosed.close(() => resolve()));
+    }
+  });
+
+  it('compresses large static bundles with gzip and sets Cache-Control + ETag/304', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'af-static-test-'));
+    const assetsDir = join(dir, 'assets');
+    mkdtempSync(join(tmpdir(), 'af-noop-'));
+    const { mkdirSync } = await import('node:fs');
+    mkdirSync(assetsDir, { recursive: true });
+    writeFileSync(join(assetsDir, 'index-AbCd1234.js'), 'console.log("hello");\n'.repeat(200));
+
+    const srv = createServer((req, res) =>
+      void createAppHandler(new InMemorySessionStore(), { staticDir: dir })(req, res),
+    );
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+
+    try {
+      const res1 = await fetch(`${url}/assets/index-AbCd1234.js`, {
+        headers: { 'Accept-Encoding': 'gzip' },
+      });
+      expect(res1.status).toBe(200);
+      expect(res1.headers.get('content-encoding')).toBe('gzip');
+      expect(res1.headers.get('cache-control')).toContain('immutable');
+      const etag = res1.headers.get('etag');
+      expect(etag).toBeTruthy();
+
+      const res304 = await fetch(`${url}/assets/index-AbCd1234.js`, {
+        headers: { 'If-None-Match': etag! },
+      });
+      expect(res304.status).toBe(304);
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

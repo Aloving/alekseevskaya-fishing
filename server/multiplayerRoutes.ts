@@ -22,6 +22,22 @@ import type {
 import type { SessionProgressSummary, SessionStore } from './types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CHAT_WINDOW_MS = 60_000;
+const MAX_CHAT_PER_MINUTE = 20;
+const chatTimestampsBySession = new Map<string, number[]>();
+
+function checkChatRateLimit(sessionId: string): boolean {
+  const now = Date.now();
+  const prev = chatTimestampsBySession.get(sessionId) ?? [];
+  const recent = prev.filter((t) => now - t < CHAT_WINDOW_MS);
+  if (recent.length >= MAX_CHAT_PER_MINUTE) {
+    chatTimestampsBySession.set(sessionId, recent);
+    return false;
+  }
+  recent.push(now);
+  chatTimestampsBySession.set(sessionId, recent);
+  return true;
+}
 const VALID_EVENTS = new Set<NetworkEventKind>([
   'catch',
   'trophy',
@@ -270,28 +286,37 @@ export async function handleMultiplayerRoute(
     return true;
   }
 
-  // --- Registered-only Chat ---
+  // --- Open Chat (both registered players and guests) ---
   if (method === 'POST' && pathname === '/api/multiplayer/chat') {
+    const body = await readJsonBody(req);
     const token = extractBearerToken(req);
-    const verified = await mpStore.verifyAuthToken(token);
-    if (!verified) {
-      sendJson(res, 403, {
-        ok: false,
-        error: 'REGISTRATION_REQUIRED',
-        message: 'Чат доступен только зарегистрированным игрокам.',
-      });
+    const verified = token ? await mpStore.verifyAuthToken(token) : null;
+    const rawSid = typeof body['sessionId'] === 'string' ? body['sessionId'].trim() : '';
+    const sessionId = verified ? verified.sessionId : rawSid;
+    if (!UUID_RE.test(sessionId)) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_SESSION_ID' });
       return true;
     }
-    const body = await readJsonBody(req);
     const text = sanitizeShortText(body['text'], '', 280);
     if (!text) {
       sendJson(res, 400, { ok: false, error: 'EMPTY_MESSAGE' });
       return true;
     }
+    if (!checkChatRateLimit(sessionId)) {
+      sendJson(res, 429, {
+        ok: false,
+        error: 'RATE_LIMITED',
+        message: 'Слишком частые сообщения — подождите немного.',
+      });
+      return true;
+    }
+    const playerName = verified
+      ? verified.account.username
+      : sanitizeShortText(body['playerName'], `Рыбак-${sessionId.slice(0, 4).toUpperCase()}`, 32);
     const msg = await mpStore.addChatMessage({
-      sessionId: verified.sessionId,
-      accountId: verified.account.accountId,
-      playerName: verified.account.username,
+      sessionId,
+      accountId: verified ? verified.account.accountId : null,
+      playerName,
       channel: sanitizeShortText(body['channel'], 'location', 32),
       nodeId: sanitizeShortText(body['nodeId'], 'spot_chiganak', 64),
       simHour: Number.isFinite(Number(body['simHour'])) ? Number(body['simHour']) : 5.5,

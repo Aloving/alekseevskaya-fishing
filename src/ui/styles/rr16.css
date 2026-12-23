@@ -337,6 +337,77 @@
   background: #f5eddc;
 }
 
+/* Layered instant SVG placeholder + smooth photo fade-in */
+.af-art-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.af-art-frame--fish {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 215px;
+  background: #e6ecef;
+}
+
+.af-art-frame--shop {
+  width: 196px;
+  height: 146px;
+  max-width: 100%;
+  border-radius: 6px;
+  background: #f7f1e3;
+}
+
+.af-art-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.92;
+  transition: opacity 0.2s ease;
+  animation: af-art-pulse 1.3s ease-in-out infinite;
+}
+
+.af-art-frame.is-loaded .af-art-placeholder {
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+
+.af-art-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.af-art-frame.is-loaded .af-art-photo {
+  opacity: 1;
+}
+
+.af-fish-img,
+.af-shop-art-img {
+  display: block;
+  object-fit: contain;
+}
+
+.af-art-frame > .af-bait-img {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+@keyframes af-art-pulse {
+  0%, 100% { filter: brightness(0.96); }
+  50% { filter: brightness(1.06); }
+}
+
 .af-bait-qty {
   position: absolute;
   bottom: 0;

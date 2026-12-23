@@ -51,14 +51,25 @@ describe('Multiplayer API: Presence, Painless Auth, Chat, Network Log & Shared P
     expect(d3.nearbyPlayers.length).toBe(0);
   });
 
-  it('blocks guest chat (403), supports painless registration/login, and allows registered chat', async () => {
+  it('allows both guest and registered chat, and supports painless registration/login', async () => {
+    // Missing sessionId without auth token is rejected with 400
+    const badChat = await fetch(`${baseUrl}/api/multiplayer/chat`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Без сессии', nodeId: 'spot_chiganak', simHour: 6 }),
+    });
+    expect(badChat.status).toBe(400);
+
+    // Guest with valid sessionId can chat openly
     const guestChat = await fetch(`${baseUrl}/api/multiplayer/chat`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Привет!', nodeId: 'spot_chiganak', simHour: 6 }),
+      body: JSON.stringify({ sessionId: sid2, playerName: 'Гость-Рыбак', text: 'Привет всем!', nodeId: 'spot_chiganak', simHour: 6 }),
     });
-    expect(guestChat.status).toBe(403);
-    const gcJson = (await guestChat.json()) as { error: string };
-    expect(gcJson.error).toBe('REGISTRATION_REQUIRED');
+    expect(guestChat.status).toBe(201);
+    const gcJson = (await guestChat.json()) as { ok: boolean; message: { playerName: string; accountId: string | null; text: string } };
+    expect(gcJson.ok).toBe(true);
+    expect(gcJson.message.playerName).toBe('Гость-Рыбак');
+    expect(gcJson.message.accountId).toBeNull();
+    expect(gcJson.message.text).toBe('Привет всем!');
 
     const reg1 = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

@@ -4,6 +4,7 @@
  * food/drinks, and camping gear).
  */
 import type { ItemCategory } from '../core/types';
+import { isAssetPreloaded } from '../renderer/assetPreloader';
 import { renderBaitVisualByMeta } from './hud/baitPlateArt';
 
 export function renderShopItemArt(
@@ -16,9 +17,20 @@ export function renderShopItemArt(
     return renderBaitVisualByMeta({ id: itemId, name, image }, 'shop');
   }
 
+  const fallbackSvg = renderShopItemSvg(category, itemId);
   if (image) {
-    return `<img class="af-shop-art-img" src="${image}" alt="${name ?? itemId}" style="display:block;width:100%;height:100%;max-width:196px;max-height:146px;object-fit:contain;border-radius:6px;background:#f7f1e3;" />`;
+    const loadedCls = isAssetPreloaded(image) ? ' is-loaded' : '';
+    const alt = (name ?? itemId).replace(/"/g, '&quot;');
+    return `<div class="af-art-frame af-art-frame--shop${loadedCls}">` +
+      `<div class="af-art-placeholder" aria-hidden="true">${fallbackSvg}</div>` +
+      `<img class="af-art-photo af-shop-art-img" src="${image}" alt="${alt}" decoding="async" onload="this.parentElement&&this.parentElement.classList.add('is-loaded')" />` +
+      `</div>`;
   }
+
+  return fallbackSvg;
+}
+
+function renderShopItemSvg(category: ItemCategory, itemId: string): string {
 
   if (category === 'rod') {
     const color = itemId.includes('bamboo') ? '#b45309' : itemId.includes('spin') ? '#0369a1' : '#1e293b';

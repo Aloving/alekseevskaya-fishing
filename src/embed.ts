@@ -9,6 +9,7 @@ import { createMultiplayerWiring } from './app/mountMultiplayerWiring';
 import { getBestEchoSounder } from './core/inventory';
 import type { GameState, StorageAdapter } from './core/types';
 import { loadGameData } from './data/catalogs';
+import { preloadMenuWarmup, preloadWaterbodyContext } from './renderer/assetPreloader';
 import { renderFishingScene, type SceneHoverState } from './renderer/fishingSceneRenderer';
 import { SessionManager } from './session/sessionManager';
 import { bindFishingCanvasInput } from './ui/hud/canvasInput';
@@ -158,7 +159,11 @@ export function mountAlekseevskayaFishing(
     const wb = node?.waterbodyId ? ctrl.state.waterbodyConfigs[node.waterbodyId] : undefined;
     void locLoader.transitionTo({
       label: node?.name ?? 'Переход на водоём', backdropSrc: wb?.backgroundImage,
-      onCommit: () => { if (targetId !== ctrl.state.player.currentNodeId) ctrl.travel(targetId); setScreen('fishing'); drawSceneFrame(performance.now()); },
+      onCommit: () => {
+        if (targetId !== ctrl.state.player.currentNodeId) ctrl.travel(targetId);
+        setScreen('fishing'); drawSceneFrame(performance.now());
+        if (wb) preloadWaterbodyContext({ state: ctrl.state, catalogs, waterbodyId: wb.id });
+      },
     });
   };
 
@@ -218,23 +223,15 @@ export function mountAlekseevskayaFishing(
   });
 
   const unbindKeys = bindKeyboardShortcuts({
-    isModalOpen: () => modals.isOpen(),
-    onUnlockAudio: () => ctrl.sound.unlock(),
+    isModalOpen: () => modals.isOpen(), onUnlockAudio: () => ctrl.sound.unlock(),
     onCloseModal: () => { if (modals.isOpen()) modals.close(); else cancelPointerModes(); },
-    onConfirmCatchPopup: () => modals.confirmCatchPopup(),
-    onSelectSlot: (idx) => { ctrl.selectSlot(idx); syncUi(); },
+    onConfirmCatchPopup: () => modals.confirmCatchPopup(), onSelectSlot: (idx) => { ctrl.selectSlot(idx); syncUi(); },
     onStrike: () => { if (screen === 'fishing') { ctrl.strike(); syncUi(); } },
-    onReelHold: (h) => { holds.setReel('key', h); syncUi(); },
-    onPullHold: (h) => { holds.setPull('key', h); syncUi(); },
-    onResetHolds: () => { holds.resetAll(); syncUi(); },
-    onRetrieve: () => { ctrl.retrieveActive(); syncUi(); },
-    onAdjustDrag: (d) => { ctrl.adjustDrag(d); syncUi(); },
-    onAdjustDepth: (d) => { ctrl.adjustDepth(d); syncUi(); },
-    onOpenMap: () => modals.openMap(),
-    onOpenInventory: () => modals.openInventory(),
-    onOpenKeepnet: () => modals.openKeepnet(),
-    onThrowChum: () => { if (screen === 'fishing') toggleChumMode(); },
-    onOpenCamp: () => modals.openCamp(),
+    onReelHold: (h) => { holds.setReel('key', h); syncUi(); }, onPullHold: (h) => { holds.setPull('key', h); syncUi(); },
+    onResetHolds: () => { holds.resetAll(); syncUi(); }, onRetrieve: () => { ctrl.retrieveActive(); syncUi(); },
+    onAdjustDrag: (d) => { ctrl.adjustDrag(d); syncUi(); }, onAdjustDepth: (d) => { ctrl.adjustDepth(d); syncUi(); },
+    onOpenMap: () => modals.openMap(), onOpenInventory: () => modals.openInventory(), onOpenKeepnet: () => modals.openKeepnet(),
+    onThrowChum: () => { if (screen === 'fishing') toggleChumMode(); }, onOpenCamp: () => modals.openCamp(),
     onToggleDepthMap: () => { showDepthOverlay = !showDepthOverlay; hudOverlay.setDepthActive(showDepthOverlay); },
   });
 
@@ -264,7 +261,7 @@ export function mountAlekseevskayaFishing(
     getDepthOverlay: () => showDepthOverlay,
     setDepthOverlay: (on) => { showDepthOverlay = on; hudOverlay.setDepthActive(on); },
   });
-  if (screen === 'fishing') enterFishing(); else setScreen(screen);
+  if (screen === 'fishing') enterFishing(); else { setScreen(screen); preloadMenuWarmup({ state: ctrl.state, catalogs }); }
   mp.start();
   void session.bootstrap(ctrl.state, { onRemoteHydrate: (r) => { ctrl.hydrateState(r); syncUi(); }, onStatusChange: () => syncUi() });
   rafId = requestAnimationFrame(loop);

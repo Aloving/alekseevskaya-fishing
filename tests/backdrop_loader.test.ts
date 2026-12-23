@@ -1,10 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createInitialGameState } from '../src/core/inventory';
+import { loadGameData } from '../src/data/catalogs';
+import {
+  isAssetPreloaded,
+  preloadWaterbodyContext,
+  resetAssetPreloaderForTests,
+} from '../src/renderer/assetPreloader';
 import {
   getLoadedBackdrop,
   isBackdropLoaded,
   preloadBackdrop,
   resetBackdropCacheForTests,
 } from '../src/renderer/backdropLoader';
+import { renderFishVisual } from '../src/ui/fishArt';
 import { LocationLoaderOverlay } from '../src/ui/hud/locationLoaderOverlay';
 
 interface FakeImgInstance {
@@ -59,6 +67,7 @@ describe('Waterbody Backdrop Preloader & Transition Spinner', () => {
   beforeEach(() => {
     createdImages.length = 0;
     resetBackdropCacheForTests();
+    resetAssetPreloaderForTests();
 
     class MockImage implements FakeImgInstance {
       src = '';
@@ -84,6 +93,7 @@ describe('Waterbody Backdrop Preloader & Transition Spinner', () => {
 
   afterEach(() => {
     resetBackdropCacheForTests();
+    resetAssetPreloaderForTests();
     (globalThis as unknown as { Image: unknown }).Image = origImage;
     (globalThis as unknown as { document: unknown }).document = origDocument;
     (globalThis as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = origRaf;
@@ -172,5 +182,41 @@ describe('Waterbody Backdrop Preloader & Transition Spinner', () => {
 
     expect(committedSpots).toEqual(['ostroluchka_2']);
     expect(loader.isBusy()).toBe(false);
+  });
+
+  it('optimistically preloads waterbody fish and backpack baits with bounded concurrency and SVG placeholders', async () => {
+    const { catalogs, waterbodies } = loadGameData();
+    const state = createInitialGameState(catalogs, waterbodies, 123, 'spot_chiganak');
+
+    // Before preloading, fish visual renders SVG placeholder layer beneath photo
+    const crucian = catalogs.speciesMap['crucian']!;
+    const beforeHtml = renderFishVisual(crucian, 'crucian');
+    expect(beforeHtml).toContain('af-art-placeholder');
+    expect(beforeHtml).toContain('<svg');
+    expect(beforeHtml).toContain(crucian.image!);
+    expect(beforeHtml).toContain('class="af-art-frame af-art-frame--fish"');
+
+    preloadWaterbodyContext({ state, catalogs, waterbodyId: 'chiganak' });
+    await new Promise((r) => setTimeout(r, 150));
+
+    // Bounded concurrency: at most 2 images in flight at once
+    expect(createdImages.length).toBeGreaterThan(0);
+    expect(createdImages.length).toBeLessThanOrEqual(2);
+
+    // Drain all queued images
+    let cursor = 0;
+    while (cursor < createdImages.length) {
+      createdImages[cursor]!.onload?.();
+      cursor++;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+
+    // Fish inhabiting Chiganak (crucian, roach, tench, carp) are now preloaded, while non-local zander is not
+    expect(isAssetPreloaded(crucian.image)).toBe(true);
+    expect(isAssetPreloaded(catalogs.speciesMap['tench']!.image)).toBe(true);
+    expect(isAssetPreloaded(catalogs.speciesMap['zander']!.image)).toBe(false);
+
+    // Once preloaded, renderFishVisual marks the frame as already loaded (zero flicker)
+    expect(renderFishVisual(crucian, 'crucian')).toContain('class="af-art-frame af-art-frame--fish is-loaded"');
   });
 });

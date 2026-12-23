@@ -6,6 +6,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { renderAdminDashboardHtml } from './adminPage';
 import { authorizeSessionAccess, handleEconomyRoute } from './economyRoutes';
 import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
@@ -80,10 +81,33 @@ function setCors(res: ServerResponse, origin: string): void {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token, X-Session-Secret');
 }
 
-function sendJson(res: ServerResponse, status: number, payload: unknown): void {
-  const body = JSON.stringify(payload);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(body);
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest']);
+const HASHED_ASSET_RE = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$/;
+const GZIP_MIN_BYTES = 1024;
+
+function acceptsGzip(req: IncomingMessage): boolean {
+  const enc = req.headers['accept-encoding'];
+  return typeof enc === 'string' && /\bgzip\b/i.test(enc);
+}
+
+function sendJsonFor(req: IncomingMessage, res: ServerResponse, status: number, payload: unknown): void {
+  const raw = Buffer.from(JSON.stringify(payload), 'utf8');
+  if (raw.length >= GZIP_MIN_BYTES && acceptsGzip(req)) {
+    const gz = gzipSync(raw, { level: 6 });
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Encoding': 'gzip',
+      Vary: 'Accept-Encoding',
+      'Content-Length': String(gz.length),
+    });
+    res.end(gz);
+    return;
+  }
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': String(raw.length),
+  });
+  res.end(raw);
 }
 
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -171,7 +195,13 @@ function checkAdminAuth(
   return false;
 }
 
-function tryServeStatic(res: ServerResponse, staticDir: string, pathname: string, isHead = false): boolean {
+function tryServeStatic(
+  req: IncomingMessage,
+  res: ServerResponse,
+  staticDir: string,
+  pathname: string,
+  isHead = false,
+): boolean {
   if (!existsSync(staticDir)) return false;
   const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const candidate = normalize(join(staticDir, rel));
@@ -180,17 +210,40 @@ function tryServeStatic(res: ServerResponse, staticDir: string, pathname: string
     ? candidate
     : join(staticDir, 'index.html');
   if (!existsSync(filePath) || !statSync(filePath).isFile()) return false;
-  const mime = MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
-  const buf = readFileSync(filePath);
+  const ext = extname(filePath).toLowerCase();
+  const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
+  const st = statSync(filePath);
+  const etag = `W/"${st.size.toString(16)}-${Math.trunc(st.mtimeMs).toString(16)}"`;
+  const isNoCache = pathname === '/sw.js' || ext === '.html';
+
   const headers: Record<string, string> = {
     'Content-Type': mime,
-    'Content-Length': String(buf.length),
+    ETag: etag,
   };
-  if (pathname === '/sw.js' || pathname.endsWith('.html')) {
+  if (isNoCache) {
     headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+  } else if (HASHED_ASSET_RE.test(pathname)) {
+    headers['Cache-Control'] = 'public, max-age=31536000, immutable';
+  } else {
+    headers['Cache-Control'] = 'public, max-age=604800';
   }
+
+  if (!isNoCache && req.headers['if-none-match'] === etag) {
+    res.writeHead(304, headers);
+    res.end();
+    return true;
+  }
+
+  const raw = readFileSync(filePath);
+  let body: Buffer = raw;
+  if (COMPRESSIBLE_EXTS.has(ext) && raw.length >= GZIP_MIN_BYTES && acceptsGzip(req)) {
+    body = gzipSync(raw, { level: 6 });
+    headers['Content-Encoding'] = 'gzip';
+    headers['Vary'] = 'Accept-Encoding';
+  }
+  headers['Content-Length'] = String(body.length);
   res.writeHead(200, headers);
-  res.end(isHead ? undefined : buf);
+  res.end(isHead ? undefined : body);
   return true;
 }
 
@@ -204,6 +257,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   hub.startTimers();
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const sendJson = (r: ServerResponse, status: number, payload: unknown): void => sendJsonFor(req, r, status, payload);
     setCors(res, corsOrigin);
     const method = req.method ?? 'GET';
     if (method === 'OPTIONS') {
@@ -392,7 +446,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
       }
 
       if ((method === 'GET' || method === 'HEAD') && opts.staticDir && !pathname.startsWith('/api/')) {
-        if (tryServeStatic(res, opts.staticDir, pathname, method === 'HEAD')) return;
+        if (tryServeStatic(req, res, opts.staticDir, pathname, method === 'HEAD')) return;
       }
 
       sendJson(res, 404, { ok: false, error: 'NOT_FOUND' });

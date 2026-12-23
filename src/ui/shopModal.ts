@@ -6,6 +6,7 @@
  *   wallet balance, and classic green "Назад ▸" button.
  */
 import type { GameCatalogs, GameState } from '../core/types';
+import { enqueueAssetPreload } from '../renderer/assetPreloader';
 import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
 import { renderShopItemArt } from './shopArt';
 import { getShopEntriesForTab, SHOP_TABS, type ShopEntry, type ShopTab } from './shopEntries';
@@ -65,6 +66,7 @@ export function openShopModal(params: {
     body.innerHTML = '';
     meadow.innerHTML = '';
     const entries = getShopEntriesForTab(activeTab, state, catalogs);
+    enqueueAssetPreload(entries.map((e) => e.image), { priority: 'normal' });
     if (!entries.some((e) => e.id === selectedId)) {
       selectedId = entries[0]?.id ?? '';
     }

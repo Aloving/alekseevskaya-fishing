@@ -107,19 +107,7 @@ export function renderNetworkChatTab(
     container.scrollTop = container.scrollHeight;
   }
 
-  if (!opts.isRegistered) {
-    opts.banner.style.display = 'flex';
-    opts.banner.innerHTML = '';
-    const span = document.createElement('span');
-    span.textContent = opts.notice || '💬 Чат доступен только зарегистрированным игрокам.';
-    const regBtn = document.createElement('button');
-    regBtn.type = 'button';
-    regBtn.className = 'af-btn primary';
-    regBtn.style.cssText = 'padding:2px 7px;font-size:10px;';
-    regBtn.textContent = 'Регистрация';
-    regBtn.onclick = () => opts.onPromptRegister('💬 Пройдите быструю регистрацию, чтобы общаться в чате.');
-    opts.banner.append(span, regBtn);
-  } else if (opts.notice) {
+  if (opts.notice) {
     opts.banner.style.display = 'flex';
     opts.banner.textContent = opts.notice;
   }

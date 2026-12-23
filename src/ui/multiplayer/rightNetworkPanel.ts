@@ -92,29 +92,15 @@ export class RightNetworkPanel {
     sendBtn.style.padding = '3px 8px';
     this.chatForm.append(this.chatInput, sendBtn);
 
-    this.chatInput.onfocus = () => {
-      if (!this.cb.isRegistered()) {
-        this.chatNotice = 'Чат доступен только зарегистрированным игрокам.';
-        this.renderBody();
-      }
-    };
     this.chatForm.onsubmit = async (e) => {
       e.preventDefault();
-      if (!this.cb.isRegistered()) {
-        this.cb.onPromptRegister('💬 Чтобы писать в чат, пройдите быструю регистрацию (ник + пароль).');
-        return;
-      }
       const text = this.chatInput.value.trim();
       if (!text) return;
       this.chatInput.value = '';
       const res = await this.cb.onSendChat(text);
       if (!res.ok) {
-        if (res.error === 'REGISTRATION_REQUIRED') {
-          this.cb.onPromptRegister('💬 Чат доступен только зарегистрированным игрокам.');
-        } else {
-          this.chatNotice = res.message ?? 'Не удалось отправить сообщение.';
-          this.renderBody();
-        }
+        this.chatNotice = res.message ?? 'Не удалось отправить сообщение.';
+        this.renderBody();
       } else {
         this.chatNotice = '';
       }
