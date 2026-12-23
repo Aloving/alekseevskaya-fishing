@@ -3,12 +3,21 @@
  * LCD clock, left reel/rod bezel + 2 slanted olive load meters, compact fight/snag controls,
  * round white porcelain bait dish, 3 carved wooden buttons (Рюкзак / Настройка / Трофеи), & compass.
  */
-import { computeRigStrengths, countBaitQty, findBaitDef } from '../../core/inventory';
+import {
+  computeRigStrengths,
+  countBaitQty,
+  findBaitDef,
+  formatShelfLifeRu,
+  getSoonestBaitShelfLifeHours,
+} from '../../core/inventory';
 import type { GameCatalogs, GameState } from '../../core/types';
 import { formatSimClock } from '../../core/worldMap';
 import { renderBaitVisual } from './baitPlateArt';
+import { bindHoldButton } from './holdButton';
+import { MobileDock, type MobileDockCallbacks } from './mobileDock';
+import { setTextIfChanged, touchify } from './touchHints';
 
-export interface ControlDeckCallbacks {
+export interface ControlDeckCallbacks extends MobileDockCallbacks {
   readonly onStrike: () => void;
   readonly onReelHold: (held: boolean) => void;
   readonly onPullHold: (held: boolean) => void;
@@ -22,6 +31,7 @@ export interface ControlDeckCallbacks {
   readonly onOpenSettings: () => void;
   readonly onOpenTrophies: () => void;
   readonly onOpenMap: () => void;
+  readonly onBackToMenu: () => void;
 }
 
 function gaugeGradient(ratio: number): string {
@@ -44,7 +54,9 @@ export class ControlDeckView {
   private readonly btnPull: HTMLButtonElement;
   private readonly btnRetriever: HTMLButtonElement;
   private readonly btnBreak: HTMLButtonElement;
+  private readonly btnExhaust: HTMLButtonElement;
   private readonly btnTrophies: HTMLButtonElement;
+  private readonly dock: MobileDock;
   private lastBaitKey = '';
 
   constructor(cb: ControlDeckCallbacks) {
@@ -84,49 +96,32 @@ export class ControlDeckView {
     row1.className = 'af-row';
     row1.style.justifyContent = 'center';
 
-    const mkWood = (txt: string, fn?: () => void): HTMLButtonElement => {
+    const mkWood = (txt: string, fn?: () => void, act?: string): HTMLButtonElement => {
       const b = document.createElement('button');
-      b.className = 'af-wood-btn';
+      b.className = act ? `af-wood-btn act-${act}` : 'af-wood-btn';
       b.type = 'button';
       b.textContent = txt;
       if (fn) b.onclick = () => { b.blur(); fn(); };
       return b;
     };
 
-    const bindHoldBtn = (btn: HTMLButtonElement, onHold: (held: boolean) => void): void => {
-      let down = false;
-      const release = (): void => {
-        if (!down) return;
-        down = false;
-        onHold(false);
-      };
-      btn.onpointerdown = (e) => {
-        if (e.button !== 0) return;
-        down = true;
-        btn.blur();
-        onHold(true);
-      };
-      btn.onpointerup = release;
-      btn.onpointercancel = release;
-      btn.onpointerleave = release;
-    };
-
-    this.btnStrike = mkWood('Подсечь [Space]', cb.onStrike);
-    this.btnReel = mkWood('Тянуть [G]');
-    bindHoldBtn(this.btnReel, cb.onReelHold);
-    this.btnPull = mkWood('Подтянуть [H]');
-    bindHoldBtn(this.btnPull, cb.onPullHold);
+    this.btnStrike = mkWood('Подсечь [Space]', cb.onStrike, 'strike');
+    this.btnReel = mkWood('Тянуть [G]', undefined, 'reel');
+    bindHoldButton(this.btnReel, cb.onReelHold);
+    this.btnPull = mkWood('Подтянуть [H]', undefined, 'pull');
+    bindHoldButton(this.btnPull, cb.onPullHold);
     row1.append(this.btnStrike, this.btnReel, this.btnPull);
 
     const row2 = document.createElement('div');
     row2.className = 'af-row';
     row2.style.justifyContent = 'center';
-    this.btnRetriever = mkWood('Отцеп', cb.onSnagRetriever);
-    this.btnBreak = mkWood('Оборвать', cb.onSnagBreak);
+    this.btnRetriever = mkWood('Отцеп', cb.onSnagRetriever, 'retriever');
+    this.btnBreak = mkWood('Оборвать', cb.onSnagBreak, 'break');
     this.btnBreak.classList.add('alert');
+    this.btnExhaust = mkWood('Вымотать [X]', cb.onRetrieve, 'exhaust');
     row2.append(
-      mkWood('Протяжка', cb.onDragStep),
-      mkWood('Вымотать [X]', cb.onRetrieve),
+      mkWood('Протяжка', cb.onDragStep, 'drag'),
+      this.btnExhaust,
       this.btnRetriever,
       this.btnBreak,
     );
@@ -137,6 +132,7 @@ export class ControlDeckView {
     rightGroup.className = 'af-bait-dish-wrap';
 
     const dishBox = document.createElement('div');
+    dishBox.className = 'af-dish-box';
     dishBox.style.position = 'relative';
     this.baitDish = document.createElement('button');
     this.baitDish.className = 'af-bait-dish';
@@ -154,13 +150,29 @@ export class ControlDeckView {
     this.btnTrophies = mkWood('Трофеи', cb.onOpenTrophies);
     navCol.append(btnBackpack, btnSettings, this.btnTrophies);
 
+    const compassStack = document.createElement('div');
+    compassStack.className = 'af-compass-stack';
+
     const compassBtn = document.createElement('button');
+    compassBtn.type = 'button';
     compassBtn.className = 'af-compass-btn';
     compassBtn.title = 'Карта станицы Алексеевской [M]';
+    compassBtn.setAttribute('aria-label', 'Карта станицы Алексеевской');
     compassBtn.textContent = '🧭';
-    compassBtn.onclick = cb.onOpenMap;
+    compassBtn.onclick = () => {
+      compassBtn.blur();
+      cb.onOpenMap();
+    };
 
-    rightGroup.append(dishBox, navCol, compassBtn);
+    const menuBtn = mkWood('Меню', cb.onBackToMenu);
+    menuBtn.classList.add('af-menu-btn');
+    menuBtn.title = 'Вернуться в главное меню';
+    menuBtn.setAttribute('aria-label', 'Вернуться в главное меню');
+
+    compassStack.append(compassBtn, menuBtn);
+
+    this.dock = new MobileDock(cb);
+    rightGroup.append(dishBox, navCol, compassStack, this.dock.element);
     this.element.append(this.clockLcd, gaugesWrap, center, rightGroup);
   }
 
@@ -208,24 +220,40 @@ export class ControlDeckView {
           ? 'Удилище · Спиннинг'
           : `Удилище · Спуск ${slot.floatDepthMeters.toFixed(1)} м`;
 
+    this.element.dataset['phase'] = rs.phase;
     const isSnagged = rs.phase === 'snagged';
     this.btnRetriever.style.display = isSnagged ? '' : 'none';
     this.btnBreak.style.display = isSnagged ? '' : 'none';
-    this.btnStrike.textContent = isSnagged ? 'Отстрел [Space]' : rs.phase === 'strike' ? 'ПОДСЕКАЙ! [Space]' : 'Подсечь [Space]';
+    setTextIfChanged(
+      this.btnStrike,
+      touchify(isSnagged ? 'Отстрел [Space]' : rs.phase === 'strike' ? 'ПОДСЕКАЙ! [Space]' : 'Подсечь [Space]'),
+    );
+    setTextIfChanged(this.btnReel, touchify('Тянуть [G]'));
+    setTextIfChanged(this.btnPull, touchify('Подтянуть [H]'));
+    setTextIfChanged(this.btnExhaust, touchify('Вымотать [X]'));
 
     this.btnTrophies.textContent = `Трофеи (${state.keepnet.length})`;
+    this.dock.setTrophies(state.keepnet.length);
 
     // Update porcelain bait dish artwork only when bait changes
     const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
+    const shelfHours = slot.baitItemId ? getSoonestBaitShelfLifeHours(state, slot.baitItemId, catalogs.shop) : null;
     const baitKey = `${slot.baitItemId ?? 'none'}|${baitDef?.image ?? ''}`;
     if (baitKey !== this.lastBaitKey) {
       this.lastBaitKey = baitKey;
       this.baitDish.innerHTML = renderBaitVisual(baitDef, 'dish');
-      this.baitDish.title = baitDef
-        ? `Наживка: ${baitDef.name} (клик — сменить)`
-        : 'Нет наживки (клик — выбрать)';
     }
+    this.baitDish.title = baitDef
+      ? `Наживка: ${baitDef.name}${shelfHours !== null ? ` · Годен: ${formatShelfLifeRu(shelfHours)}` : ''} (клик — сменить)`
+      : 'Нет наживки (клик — выбрать)';
     const qty = slot.baitItemId ? countBaitQty(state, slot.baitItemId) : 0;
-    this.baitQty.textContent = !baitDef ? '—' : baitDef.isOrganic ? `×${qty}` : '∞';
+    this.baitQty.textContent = !baitDef
+      ? '—'
+      : baitDef.isOrganic
+        ? shelfHours !== null && qty > 0
+          ? `×${qty}·${formatShelfLifeRu(shelfHours)}`
+          : `×${qty}`
+        : '∞';
+    this.baitQty.style.color = shelfHours !== null && shelfHours <= 4 && qty > 0 ? '#fde047' : '';
   }
 }

@@ -66,6 +66,7 @@ export interface SpeciesDef {
   readonly role: FishRole;
   readonly predatorFear: number;
   readonly canBeLiveBait: boolean;
+  readonly liveBaitMaxWeightKg?: number;
   readonly minWeightKg: number;
   readonly maxWeightKg: number;
   readonly trophyWeightKg: number;
@@ -151,6 +152,7 @@ export interface BaitDef {
   readonly category: BaitCategory;
   readonly isOrganic: boolean;
   readonly packQty: number;
+  readonly shelfLifeGameHours?: number;
   readonly price: number;
 }
 

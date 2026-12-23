@@ -52,6 +52,24 @@ export function drawSandboxCanvas(params: {
     );
   }
 
+  for (const z of config.speciesZones ?? []) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(z.x * w, z.y * h, z.rx * w, z.ry * h, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(z.label ?? z.id, z.x * w, z.y * h - 2);
+    ctx.restore();
+  }
+
   for (const sn of config.snags) {
     ctx.beginPath();
     ctx.arc(sn.x * w, sn.y * h, sn.radiusNorm * w, 0, Math.PI * 2);

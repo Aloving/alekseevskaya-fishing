@@ -4,7 +4,7 @@
  * Pure TypeScript — zero DOM, zero Math.random, zero Date.now.
  */
 import { advanceEcosystemDays } from './ecosystem';
-import { hasPermanentItem } from './inventory';
+import { hasPermanentItem, pruneExpiredInventory } from './inventory';
 import { clamp, type RngFn } from './rng';
 import type { GameCatalogs, GameState, ShopCatalog } from './types';
 import { advanceWeather } from './weather';
@@ -173,6 +173,7 @@ export function sleep(
   for (const eco of Object.values(state.ecosystems)) {
     advanceEcosystemDays(eco, dtDays, catalogs.speciesMap);
   }
+  const spoiled = pruneExpiredInventory(state, catalogs.shop);
 
   // Clear rod casts on sleep
   for (const rs of state.rodStates) {
@@ -187,10 +188,11 @@ export function sleep(
   }
 
   const placeLabel = mode === 'cabin' ? 'в тёплой кровати домика' : 'в палатке на берегу';
+  const spoiledNote = spoiled.length > 0 ? ` ${spoiled.map((e) => e.message).join(' ')}` : '';
   return {
     ok: true,
     energyAfter: Math.round(state.player.energy),
-    message: `Вы спали ${safeHours.toFixed(1)} ч ${placeLabel}. Бодрость: ${Math.round(state.player.energy)}%.`,
+    message: `Вы спали ${safeHours.toFixed(1)} ч ${placeLabel}. Бодрость: ${Math.round(state.player.energy)}%.${spoiledNote}`,
   };
 }
 

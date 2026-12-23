@@ -74,11 +74,16 @@ export class ModalRouter {
       state: this.controller.state,
       catalogs: this.controller.catalogs,
       onClose: () => { this.activeCleanup = null; },
+      onBackToMenu: () => {
+        this.activeCleanup = null;
+        this.hooks.onNavigateScreen('menu');
+      },
       onTravel: (nodeId) => {
+        const node = findWorldNode(this.controller.catalogs.region, nodeId);
+        if (!node || node.locked) return;
         this.activeCleanup = null;
         this.controller.travel(nodeId);
-        const node = findWorldNode(this.controller.catalogs.region, nodeId);
-        if (node?.type === 'cabin') {
+        if (node.type === 'cabin') {
           this.hooks.onNavigateScreen('base');
         } else if (node?.type === 'shop') {
           this.hooks.onNavigateScreen('base');
@@ -171,6 +176,7 @@ export class ModalRouter {
   }
 
   openSandbox(): void {
+    if (!this.hooks.getSessionSnapshot?.().isAdmin) return;
     this.close();
     this.activeCleanup = openSandboxModal({
       root: this.root,
@@ -195,7 +201,7 @@ export class ModalRouter {
         return this.controller.sound.hasCustomBellAudio();
       },
       onToggleDepthOverlay: this.hooks.onToggleDepthOverlay,
-      onOpenSandbox: () => this.openSandbox(),
+      onOpenSandbox: this.hooks.getSessionSnapshot?.().isAdmin ? () => this.openSandbox() : undefined,
       onSaveNow: async () => {
         if (this.hooks.onForceSync) return this.hooks.onForceSync();
         this.controller.persist(true);

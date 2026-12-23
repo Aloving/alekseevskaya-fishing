@@ -120,7 +120,7 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
       weightKg: 14.5,
       lengthCm: 90,
       caughtDay: 1,
-      caughtWaterbodyId: 'tsaplino_lake',
+      caughtWaterbodyId: 'chiganak',
       isTrophy: true,
       usedAsLiveBait: false,
       smoked: true,
@@ -134,7 +134,7 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
         sessionId: sid,
         playerName: 'Хакер2',
         summary: {
-          money: 8_888_888, simDay: 1, simHour: 6, currentNodeId: 'spot_buzuluk_bridge',
+          money: 8_888_888, simDay: 1, simHour: 6, currentNodeId: 'spot_chiganak',
           totalCaughtCount: 1, keepnetCount: 1, personalBestWeightKg: 14.5, personalBestSpeciesId: 'carp', saveVersion: 1,
         },
         state: forgedState,
@@ -162,7 +162,7 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
       headers: { 'Content-Type': 'application/json', 'X-Session-Secret': initJson.sessionSecret },
       body: JSON.stringify({
         summary: {
-          money: 9_999_999, simDay: 1, simHour: 7, currentNodeId: 'spot_buzuluk_bridge',
+          money: 9_999_999, simDay: 1, simHour: 7, currentNodeId: 'spot_chiganak',
           totalCaughtCount: 1, keepnetCount: 1, personalBestWeightKg: 14.5, personalBestSpeciesId: 'carp', saveVersion: 1,
         },
         state: forgedState,
@@ -190,7 +190,7 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
         username: 'ЧестныйРыбак',
         password: 'password123',
         summary: {
-          money: 500_000, simDay: 1, simHour: 7, currentNodeId: 'spot_buzuluk_bridge',
+          money: 500_000, simDay: 1, simHour: 7, currentNodeId: 'spot_chiganak',
           totalCaughtCount: 0, keepnetCount: 0, personalBestWeightKg: 0, personalBestSpeciesId: null, saveVersion: 1,
         },
         state: forgedState,
@@ -213,7 +213,7 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         summary: {
-          money: 350, simDay: 1, simHour: 8, currentNodeId: 'spot_buzuluk_bridge',
+          money: 350, simDay: 1, simHour: 8, currentNodeId: 'spot_chiganak',
           totalCaughtCount: 0, keepnetCount: 0, personalBestWeightKg: 0, personalBestSpeciesId: null, saveVersion: 1,
         },
       }),
@@ -302,7 +302,7 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
       weightKg: 12,
       lengthCm: 80,
       caughtDay: 1,
-      caughtWaterbodyId: 'tsaplino_lake',
+      caughtWaterbodyId: 'chiganak',
       isTrophy: true,
       usedAsLiveBait: false,
       smoked: false,
@@ -330,8 +330,8 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
         sessionId: manager.meta.sessionId,
         playerName: 'Хакер',
         eventKind: 'trophy',
-        nodeId: 'spot_buzuluk_bridge',
-        waterbodyId: 'buzuluk_bridge',
+        nodeId: 'spot_chiganak',
+        waterbodyId: 'chiganak',
         speciesId: 'bleak',
         weightKg: 50,
         message: 'fake bleak',
@@ -346,7 +346,7 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
       weightKg: 5.0, // Trophy zander (trophyWeightKg = 4.5, pricePerKg = 240 -> 5 * 240 * 1.45 = 1740 ₽)
       lengthCm: 76,
       caughtDay: 1,
-      caughtWaterbodyId: 'mokhovets_deep',
+      caughtWaterbodyId: 'ostroluchka_2',
       isTrophy: true,
       usedAsLiveBait: false,
       smoked: false,

@@ -99,7 +99,7 @@ export class InMemorySessionStore implements SessionStore {
         money: initialEco.money,
         simDay: s?.simDay ?? 1,
         simHour: s?.simHour ?? 5.5,
-        currentNodeId: s?.currentNodeId ?? 'spot_buzuluk_bridge',
+        currentNodeId: s?.currentNodeId ?? 'spot_chiganak',
         totalCaughtCount: s?.totalCaughtCount ?? 0,
         keepnetCount: initialEco.keepnet.length,
         personalBestWeightKg: s?.personalBestWeightKg ?? 0,
@@ -220,7 +220,7 @@ export class InMemorySessionStore implements SessionStore {
         money: reconciledEco.money,
         simDay: 1,
         simHour: 5.5,
-        currentNodeId: 'spot_buzuluk_bridge',
+        currentNodeId: 'spot_chiganak',
         totalCaughtCount: 0,
         keepnetCount: reconciledEco.keepnet.length,
         personalBestWeightKg: 0,
@@ -297,7 +297,7 @@ export class InMemorySessionStore implements SessionStore {
         topRecordPlayerName: topRec?.playerName ?? null,
       },
       dailyActivity: [{ day: '2026-12-23', newSessions: all.length, totalVisits: all.reduce((s, r) => s + r.visitsCount, 0) }],
-      locationBreakdown: [{ nodeId: 'spot_buzuluk_bridge', count: all.length }],
+      locationBreakdown: [{ nodeId: 'spot_chiganak', count: all.length }],
       sessions: filtered.slice(0, query.limit ?? 100),
     };
   }

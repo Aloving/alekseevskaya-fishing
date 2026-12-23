@@ -97,7 +97,7 @@ export class BaseClubScreen {
     tiers.className = 'af-base-tiers';
 
     const tier1: readonly MedallionSpec[] = [
-      { icon: '🎣', label: 'Купить снасть', hint: 'Магазин «У Михалыча»: снасти, наживки, еда, вода и бесплатный набор', onClick: cb.onOpenShop },
+      { icon: '🎣', label: 'Купить снасть', hint: 'Магазин «Клёвый»: снасти, наживки, еда, вода и бесплатный набор', onClick: cb.onOpenShop },
       {
         icon: '⚖️',
         label: 'Продать рыбу',
@@ -118,7 +118,7 @@ export class BaseClubScreen {
       },
       { icon: '🏆', label: 'Трофеи и копчение', hint: 'Открыть садок, зачётные трофеи и коптильню (+35% к цене)', onClick: cb.onOpenKeepnet },
       { icon: '📊', label: 'Рекорды', hint: 'Лидерборд сервера: крупнейшие уловы, рекорды по видам и лучшие рыбаки', onClick: cb.onOpenLeaderboard },
-      { icon: '🏡', label: 'Мой домик', hint: 'Сон до 100%, печь, сундук на 100 слотов, коптильня и барометр на 12 ч', onClick: cb.onOpenCabin },
+      { icon: '🏡', label: 'Дом охотника', hint: 'Сон до 100%, печь, сундук на 100 слотов, коптильня и барометр на 12 ч', onClick: cb.onOpenCabin },
     ];
 
     const tier2: readonly MedallionSpec[] = [

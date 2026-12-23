@@ -21,6 +21,7 @@ export interface ServerInventoryItem {
   quantity: number;
   durability: number;
   storedIn: 'backpack' | 'cabin_chest';
+  expiresAtHours?: number;
 }
 
 export interface ServerKeepnetFish {

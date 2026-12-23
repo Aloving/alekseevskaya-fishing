@@ -4,6 +4,7 @@
 import { recordFishOutcome } from '../ecosystem';
 import type { GameCatalogs, GameState, ItemCategory, KeepnetFish, ShopCatalog } from '../types';
 import { findBaitDef } from './catalogLookup';
+import { checkLiveBaitEligibility, computeBaitExpiresAtHours } from './liveBaitOps';
 import { addInventoryItem, hasPermanentItem } from './storageOps';
 
 interface ResolvedShopProduct {
@@ -75,7 +76,8 @@ export function buyShopItem(
   if (state.player.money < prod.price) return { ok: false, reason: 'NOT_ENOUGH_MONEY' };
 
   state.player.money -= prod.price;
-  addInventoryItem(state, category, itemId, prod.qty, 'backpack');
+  const expiresAtHours = category === 'bait' ? computeBaitExpiresAtHours(state, shop, itemId) : undefined;
+  addInventoryItem(state, category, itemId, prod.qty, 'backpack', expiresAtHours);
   return { ok: true, spent: prod.price, name: prod.name };
 }
 
@@ -155,12 +157,13 @@ export function convertFishToLiveBait(
   const fish = idx >= 0 ? state.keepnet[idx] : undefined;
   if (!fish) return { ok: false, reason: 'FISH_NOT_FOUND' };
   const sp = catalogs.speciesMap[fish.speciesId];
-  if (!sp || !sp.canBeLiveBait) return { ok: false, reason: 'NOT_LIVE_BAIT_SPECIES' };
+  const elig = checkLiveBaitEligibility(fish, sp);
+  if (!elig.ok) return { ok: false, reason: elig.reason };
 
   state.keepnet.splice(idx, 1);
-  const baitId = sp.id === 'bleak' || sp.id === 'rudd' ? 'bleak_live' : 'gudgeon_live';
-  addInventoryItem(state, 'bait', baitId, 1, 'backpack');
-  return { ok: true, baitId, baitName: findBaitDef(catalogs.shop, baitId)?.name ?? baitId };
+  const expiresAtHours = computeBaitExpiresAtHours(state, catalogs.shop, elig.baitId);
+  addInventoryItem(state, 'bait', elig.baitId, 1, 'backpack', expiresAtHours);
+  return { ok: true, baitId: elig.baitId, baitName: findBaitDef(catalogs.shop, elig.baitId)?.name ?? elig.baitId };
 }
 
 export function claimDailyStarterKit(

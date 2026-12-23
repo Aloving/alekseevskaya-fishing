@@ -2,6 +2,7 @@
  * HTTP router for Alekseevskaya Fishing session API, /admin dashboard, and optional static dist/ hosting.
  * Framework-free Node HTTP handler for minimal footprint and direct unit testing.
  */
+import { timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
@@ -49,9 +50,28 @@ const MIME_TYPES: Record<string, string> = {
 export interface RouterOptions {
   readonly corsOrigin?: string;
   readonly adminToken?: string;
+  readonly adminPath?: string;
+  readonly failClosedAdmin?: boolean;
   readonly staticDir?: string;
   readonly multiplayerStore?: MultiplayerStore;
   readonly hub?: MultiplayerHub;
+}
+
+function normalizeAdminPath(raw?: string): string | null {
+  const trimmed = (raw ?? '/admin').trim();
+  if (!trimmed || trimmed === 'disabled' || trimmed === 'none' || trimmed === 'false') {
+    return null;
+  }
+  const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withSlash.length > 1 ? withSlash.replace(/\/+$/, '') : '/admin';
+}
+
+function safeEqualSecret(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 function setCors(res: ServerResponse, origin: string): void {
@@ -111,7 +131,7 @@ function parseSummary(raw: unknown): SessionProgressSummary | null {
     simHour: clampNum(o['simHour'], 5.5, 0, 24),
     currentNodeId: typeof o['currentNodeId'] === 'string' && o['currentNodeId'].trim()
       ? o['currentNodeId'].trim().slice(0, 64)
-      : 'spot_buzuluk_bridge',
+      : 'spot_chiganak',
     totalCaughtCount: Math.round(clampNum(o['totalCaughtCount'], 0, 0, 10_000_000)),
     keepnetCount: Math.round(clampNum(o['keepnetCount'], 0, 0, 10_000)),
     personalBestWeightKg: clampNum(o['personalBestWeightKg'], 0, 0, 1000),
@@ -133,13 +153,21 @@ function extractVisitMeta(req: IncomingMessage, body: Record<string, unknown>) {
   };
 }
 
-function checkAdminAuth(req: IncomingMessage, url: URL, adminToken?: string): boolean {
-  if (!adminToken) return true;
+function checkAdminAuth(
+  req: IncomingMessage,
+  url: URL,
+  adminToken?: string,
+  failClosed = false,
+): boolean {
+  if (!adminToken) return !failClosed;
   const headerToken = req.headers['x-admin-token'];
-  if (typeof headerToken === 'string' && headerToken === adminToken) return true;
+  if (typeof headerToken === 'string' && safeEqualSecret(headerToken.trim(), adminToken)) return true;
   const auth = req.headers['authorization'];
-  if (typeof auth === 'string' && auth === `Bearer ${adminToken}`) return true;
-  if (url.searchParams.get('token') === adminToken) return true;
+  if (typeof auth === 'string' && auth.startsWith('Bearer ') && safeEqualSecret(auth.slice(7).trim(), adminToken)) {
+    return true;
+  }
+  const queryToken = url.searchParams.get('token');
+  if (queryToken && safeEqualSecret(queryToken.trim(), adminToken)) return true;
   return false;
 }
 
@@ -169,6 +197,8 @@ function tryServeStatic(res: ServerResponse, staticDir: string, pathname: string
 export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) {
   const corsOrigin = opts.corsOrigin ?? '*';
   const adminToken = opts.adminToken?.trim() || undefined;
+  const adminPath = normalizeAdminPath(opts.adminPath);
+  const failClosedAdmin = opts.failClosedAdmin ?? process.env['NODE_ENV'] === 'production';
   const mpStore = opts.multiplayerStore ?? new InMemoryMultiplayerStore();
   const hub = opts.hub ?? new MultiplayerHub();
   hub.startTimers();
@@ -212,18 +242,27 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         sendJson,
         readJsonBody,
         parseSummary,
-        checkAdminAuth: (r, u) => checkAdminAuth(r, u, adminToken),
+        checkAdminAuth: (r, u) => checkAdminAuth(r, u, adminToken, failClosedAdmin),
       });
       if (handledMp) return;
 
-      if (method === 'GET' && (pathname === '/admin' || pathname === '/admin/')) {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(renderAdminDashboardHtml(Boolean(adminToken)));
+      if (adminPath && method === 'GET' && (pathname === adminPath || pathname === `${adminPath}/`)) {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'X-Robots-Tag': 'noindex, nofollow',
+        });
+        res.end(renderAdminDashboardHtml(Boolean(adminToken) || failClosedAdmin));
+        return;
+      }
+
+      if (adminPath !== '/admin' && (pathname === '/admin' || pathname.startsWith('/admin/'))) {
+        sendJson(res, 404, { ok: false, error: 'NOT_FOUND' });
         return;
       }
 
       if (method === 'GET' && pathname === '/api/admin/stats') {
-        if (!checkAdminAuth(req, url, adminToken)) {
+        if (!checkAdminAuth(req, url, adminToken, failClosedAdmin)) {
           sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
           return;
         }

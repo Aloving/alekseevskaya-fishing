@@ -3,6 +3,7 @@
  */
 import { makeId } from '../rng';
 import type { GameState, InventoryItem, ItemCategory } from '../types';
+import { getSimHours, isItemExpired } from './liveBaitOps';
 
 export function addInventoryItem(
   state: GameState,
@@ -10,6 +11,7 @@ export function addInventoryItem(
   itemId: string,
   quantity: number,
   storedIn: 'backpack' | 'cabin_chest' = 'backpack',
+  expiresAtHours?: number,
 ): InventoryItem {
   const stackable =
     category === 'bait' || category === 'groundbait' || category === 'food' || category === 'hook';
@@ -19,7 +21,10 @@ export function addInventoryItem(
         i.itemId === itemId &&
         i.category === category &&
         i.storedIn === storedIn &&
-        i.durability > 0.99,
+        i.durability > 0.99 &&
+        (expiresAtHours === undefined
+          ? i.expiresAtHours === undefined
+          : i.expiresAtHours !== undefined && Math.abs(i.expiresAtHours - expiresAtHours) <= 1.0),
     );
     if (existing) {
       existing.quantity += quantity;
@@ -33,6 +38,7 @@ export function addInventoryItem(
     quantity,
     durability: 1.0,
     storedIn,
+    ...(expiresAtHours !== undefined ? { expiresAtHours } : {}),
   };
   state.inventory.push(created);
   return created;
@@ -51,9 +57,15 @@ export function hasPermanentItem(state: GameState, itemId: string): boolean {
 }
 
 export function countBaitQty(state: GameState, baitItemId: string): number {
+  const nowHours = getSimHours(state.player);
   let total = 0;
   for (const item of state.inventory) {
-    if (item.category === 'bait' && item.itemId === baitItemId && item.storedIn === 'backpack') {
+    if (
+      item.category === 'bait' &&
+      item.itemId === baitItemId &&
+      item.storedIn === 'backpack' &&
+      !isItemExpired(item, nowHours)
+    ) {
       total += item.quantity;
     }
   }
@@ -61,14 +73,18 @@ export function countBaitQty(state: GameState, baitItemId: string): number {
 }
 
 export function consumeOneBait(state: GameState, baitItemId: string): boolean {
-  const stack = state.inventory.find(
+  const nowHours = getSimHours(state.player);
+  const candidates = state.inventory.filter(
     (i) =>
       i.category === 'bait' &&
       i.itemId === baitItemId &&
       i.storedIn === 'backpack' &&
-      i.quantity > 0,
+      i.quantity > 0 &&
+      !isItemExpired(i, nowHours),
   );
-  if (!stack) return false;
+  if (candidates.length === 0) return false;
+  candidates.sort((a, b) => (a.expiresAtHours ?? Number.POSITIVE_INFINITY) - (b.expiresAtHours ?? Number.POSITIVE_INFINITY));
+  const stack = candidates[0]!;
   stack.quantity -= 1;
   if (stack.quantity <= 0) {
     state.inventory = state.inventory.filter((i) => i.instanceId !== stack.instanceId);

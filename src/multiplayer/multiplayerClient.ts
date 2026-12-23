@@ -59,6 +59,9 @@ export class MultiplayerClient {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private lastPresence: PresencePayload | null = null;
+  private activeNodeId: string | null = null;
+  private started = false;
+  private sseSeq = 0;
   private destroyed = false;
 
   private connected = false;
@@ -81,7 +84,9 @@ export class MultiplayerClient {
   private url(path: string): string { return `${this.baseUrl}${path}`; }
 
   start(initialPresence: PresencePayload): void {
+    this.started = true;
     this.lastPresence = initialPresence;
+    this.activeNodeId = initialPresence.currentNodeId;
     this.connectSse();
     void this.sendHeartbeat(initialPresence);
     if (!this.heartbeatTimer) {
@@ -102,7 +107,15 @@ export class MultiplayerClient {
 
   updatePresence(next: PresencePayload, forceHeartbeat = false): void {
     const prev = this.lastPresence;
+    const nodeChanged = this.activeNodeId !== next.currentNodeId;
     this.lastPresence = next;
+    this.activeNodeId = next.currentNodeId;
+    if (nodeChanged) {
+      this.chatMessages = this.chatMessages.filter((m) => m.nodeId === next.currentNodeId);
+      this.networkEvents = this.networkEvents.filter((e) => e.nodeId === next.currentNodeId);
+      this.emit();
+      if (this.started && !this.destroyed) this.connectSse();
+    }
     const changed =
       forceHeartbeat || !prev || prev.playerName !== next.playerName ||
       prev.isRegistered !== next.isRegistered || prev.currentNodeId !== next.currentNodeId ||
@@ -138,7 +151,7 @@ export class MultiplayerClient {
       const res = await fetch(this.url('/api/multiplayer/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ text, channel: meta.channel ?? 'global', nodeId: meta.nodeId, simHour: meta.simHour }),
+        body: JSON.stringify({ text, channel: meta.channel ?? 'location', nodeId: meta.nodeId, simHour: meta.simHour }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; message?: unknown };
       if (!res.ok || !json.ok) {
@@ -181,34 +194,53 @@ export class MultiplayerClient {
 
   private connectSse(): void {
     if (this.destroyed) return;
+    if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     this.eventSource?.close();
-    this.eventSource = openMultiplayerEventSource(this.url('/api/multiplayer/stream'), {
-      onOpen: () => { this.connected = true; this.emit(); },
+    const seq = ++this.sseSeq;
+    const nodeId = this.activeNodeId;
+    const streamPath = nodeId
+      ? `/api/multiplayer/stream?nodeId=${encodeURIComponent(nodeId)}`
+      : '/api/multiplayer/stream';
+    this.eventSource = openMultiplayerEventSource(this.url(streamPath), {
+      onOpen: () => { if (this.destroyed || seq !== this.sseSeq) return; this.connected = true; this.emit(); },
       onSnapshot: (data) => {
+        if (this.destroyed || seq !== this.sseSeq) return;
         if (Array.isArray(data.onlinePlayers)) this.onlinePlayers = data.onlinePlayers;
-        if (Array.isArray(data.chatMessages)) this.chatMessages = data.chatMessages;
-        if (Array.isArray(data.networkEvents)) this.networkEvents = data.networkEvents;
+        if (Array.isArray(data.chatMessages)) {
+          this.chatMessages = nodeId ? data.chatMessages.filter((m) => m.nodeId === nodeId) : data.chatMessages;
+        }
+        if (Array.isArray(data.networkEvents)) {
+          this.networkEvents = nodeId ? data.networkEvents.filter((e) => e.nodeId === nodeId) : data.networkEvents;
+        }
         if (Array.isArray(data.pools)) {
           for (const p of data.pools) { this.pools.set(p.waterbodyId, p); this.onPoolUpdate?.(p); }
         }
         this.connected = true;
         this.emit();
       },
-      onPresence: (list) => { this.onlinePlayers = list; this.emit(); },
+      onPresence: (list) => { if (this.destroyed || seq !== this.sseSeq) return; this.onlinePlayers = list; this.emit(); },
       onChat: (msg) => {
+        if (this.destroyed || seq !== this.sseSeq) return;
+        if (nodeId && msg.nodeId !== nodeId) return;
         if (!this.chatMessages.some((m) => m.id === msg.id)) {
           this.chatMessages = [...this.chatMessages.slice(-49), msg];
           this.emit();
         }
       },
       onEvent: (rec) => {
+        if (this.destroyed || seq !== this.sseSeq) return;
+        if (nodeId && rec.nodeId !== nodeId) return;
         if (!this.networkEvents.some((e) => e.id === rec.id)) {
           this.networkEvents = [...this.networkEvents.slice(-59), rec];
           this.emit();
         }
       },
-      onPoolUpdate: (pool) => { this.pools.set(pool.waterbodyId, pool); this.onPoolUpdate?.(pool); this.emit(); },
+      onPoolUpdate: (pool) => {
+        if (this.destroyed || seq !== this.sseSeq) return;
+        this.pools.set(pool.waterbodyId, pool); this.onPoolUpdate?.(pool); this.emit();
+      },
       onError: () => {
+        if (this.destroyed || seq !== this.sseSeq) return;
         this.connected = false;
         this.emit();
         this.eventSource?.close();

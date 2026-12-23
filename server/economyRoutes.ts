@@ -175,8 +175,13 @@ export async function handleEconomyRoute(
       sendJson(res, 400, { ok: false, error: 'INVALID_ITEM_REQUEST' });
       return true;
     }
+    const rawHours = typeof body['currentSimHours'] === 'number' && Number.isFinite(body['currentSimHours'])
+      ? body['currentSimHours']
+      : undefined;
+    const sessionRow = rawHours === undefined ? await store.getSession(sessionId, false) : null;
+    const simHours = rawHours ?? (sessionRow ? (sessionRow.simDay - 1) * 24 + sessionRow.simHour : undefined);
     const result = await store.runEconomyMutation(sessionId, (eco) => {
-      const r = applyServerBuyShopItem(eco, category, itemId);
+      const r = applyServerBuyShopItem(eco, category, itemId, undefined, simHours);
       return r.ok
         ? {
             result: r,
@@ -317,8 +322,13 @@ export async function handleEconomyRoute(
       sendJson(res, 400, { ok: false, error: 'INVALID_FISH_ID' });
       return true;
     }
+    const rawHours = typeof body['currentSimHours'] === 'number' && Number.isFinite(body['currentSimHours'])
+      ? body['currentSimHours']
+      : undefined;
+    const sessionRow = rawHours === undefined ? await store.getSession(sessionId, false) : null;
+    const simHours = rawHours ?? (sessionRow ? (sessionRow.simDay - 1) * 24 + sessionRow.simHour : undefined);
     const result = await store.runEconomyMutation(sessionId, (eco) => {
-      const r = applyServerConvertToLiveBait(eco, fishId);
+      const r = applyServerConvertToLiveBait(eco, fishId, undefined, simHours);
       return r.ok
         ? {
             result: r,
@@ -393,7 +403,7 @@ export async function handleEconomyRoute(
     const caughtWaterbodyId =
       typeof body['caughtWaterbodyId'] === 'string' && body['caughtWaterbodyId'].trim()
         ? body['caughtWaterbodyId'].trim()
-        : 'buzuluk_bridge';
+        : 'chiganak';
     const result = await store.runEconomyMutation(sessionId, (eco) => {
       const r = applyServerRegisterCatch(eco, {
         fishId: typeof body['fishId'] === 'number' ? body['fishId'] : undefined,

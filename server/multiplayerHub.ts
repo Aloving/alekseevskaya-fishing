@@ -51,7 +51,7 @@ interface PresenceEntry {
 
 export class MultiplayerHub {
   private readonly players = new Map<string, PresenceEntry>();
-  private readonly sseClients = new Set<ServerResponse>();
+  private readonly sseClients = new Map<ServerResponse, { nodeId: string | null }>();
   private pruneTimer: ReturnType<typeof setInterval> | null = null;
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -118,7 +118,7 @@ export class MultiplayerHub {
       sessionId,
       playerName: '',
       isRegistered: false,
-      currentNodeId: nodeId ?? 'spot_buzuluk_bridge',
+      currentNodeId: nodeId ?? 'spot_chiganak',
       screen: 'fishing',
       simDay: 1,
       simHour: simHour ?? 6,
@@ -131,8 +131,8 @@ export class MultiplayerHub {
     return all.filter((p) => arePlayersNearby(ref, p));
   }
 
-  addSseClient(res: ServerResponse): void {
-    this.sseClients.add(res);
+  addSseClient(res: ServerResponse, nodeId: string | null = null): void {
+    this.sseClients.set(res, { nodeId });
     res.on('close', () => {
       this.sseClients.delete(res);
     });
@@ -150,9 +150,12 @@ export class MultiplayerHub {
     }
   }
 
-  broadcast(event: string, data: unknown): void {
+  broadcast(event: string, data: unknown, targetNodeId?: string | null): void {
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const client of this.sseClients) {
+    for (const [client, meta] of this.sseClients) {
+      if (targetNodeId && meta.nodeId && meta.nodeId !== targetNodeId) {
+        continue;
+      }
       if (client.writableEnded || client.destroyed) {
         this.sseClients.delete(client);
         continue;
@@ -184,7 +187,7 @@ export class MultiplayerHub {
   }
 
   private sendKeepalive(): void {
-    for (const client of this.sseClients) {
+    for (const client of this.sseClients.keys()) {
       if (client.writableEnded || client.destroyed) {
         this.sseClients.delete(client);
         continue;

@@ -10,6 +10,7 @@ import {
   findBaitDef,
   getBestEchoSounder,
   getSelectedGroundbait,
+  pruneExpiredInventory,
 } from '../inventory';
 import { clamp, rngRange, type RngFn } from '../rng';
 import type { BakedBathymetry, GameCatalogs, GameEvent, GameState } from '../types';
@@ -73,6 +74,7 @@ export function castRig(
     return events;
   }
 
+  events.push(...pruneExpiredInventory(state, catalogs.shop));
   if (baitDef.isOrganic) {
     if (countBaitQty(state, baitDef.id) <= 0) {
       events.push({ kind: 'log', message: `Закончилась наживка «${baitDef.name}»!`, slotIndex });

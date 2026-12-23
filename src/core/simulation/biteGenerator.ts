@@ -107,12 +107,12 @@ export function pickCandidateFishForSpecies(
     if (c.speciesId !== species.id || c.count <= 0) continue;
     const shelterBoost = inSnagShelter ? 1 + shelterTrophyBonus : 1;
     let weightKg = clamp(
-      Math.round(c.avgWeightKg * rngRange(rng, 0.72, 1.38) * shelterBoost * 100) / 100,
+      Math.round(c.avgWeightKg * rngRange(rng, 0.72, 1.38) * shelterBoost * 1000) / 1000,
       species.minWeightKg,
       species.maxWeightKg,
     );
     if (maxSafe !== undefined && weightKg > maxSafe && species.minWeightKg <= maxSafe) {
-      weightKg = Math.round(rngRange(rng, species.minWeightKg, maxSafe) * 100) / 100;
+      weightKg = Math.round(rngRange(rng, species.minWeightKg, maxSafe) * 1000) / 1000;
     }
     const baseWeight = Math.min(8, 1 + Math.log10(c.count + 1) * 1.8);
     const sizeMult = hookSizeWeightFactor(weightKg, hookSize);

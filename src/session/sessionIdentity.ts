@@ -16,6 +16,7 @@ export interface LocalSessionMeta {
   readonly accountId?: string | null;
   readonly username?: string | null;
   readonly isRegistered?: boolean;
+  readonly isAdmin?: boolean;
   readonly savePromptDeclined?: boolean;
 }
 
@@ -121,6 +122,7 @@ export function getOrCreateLocalSession(
               accountId: typeof parsed.accountId === 'string' ? parsed.accountId : null,
               username: typeof parsed.username === 'string' ? parsed.username : null,
               isRegistered: Boolean(parsed.isRegistered && parsed.authToken),
+              isAdmin: Boolean(parsed.isAdmin && parsed.isRegistered && parsed.authToken),
               savePromptDeclined: Boolean(parsed.savePromptDeclined),
             },
             isNewLocal: false,
@@ -143,6 +145,7 @@ export function getOrCreateLocalSession(
     accountId: null,
     username: null,
     isRegistered: false,
+    isAdmin: false,
     savePromptDeclined: false,
   };
   saveLocalSessionMeta(kv, meta);

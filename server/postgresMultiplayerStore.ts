@@ -164,7 +164,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
           reconciledEco.money,
           s?.simDay ?? 1,
           s?.simHour ?? 5.5,
-          s?.currentNodeId ?? 'spot_buzuluk_bridge',
+          s?.currentNodeId ?? 'spot_chiganak',
           s?.totalCaughtCount ?? 0,
           reconciledEco.keepnet.length,
           s?.personalBestWeightKg ?? 0,
@@ -189,6 +189,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         account: {
           accountId: row.account_id,
           username: row.username,
+          isAdmin: false,
           createdAt: toIso(row.created_at),
           lastLoginAt: toIso(row.last_login_at),
         },
@@ -211,10 +212,11 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         account_id: string;
         username: string;
         password_hash: string;
+        is_admin: boolean;
         created_at: Date;
         last_login_at: Date;
       }>(
-        `SELECT account_id, username, password_hash, created_at, last_login_at
+        `SELECT account_id, username, password_hash, is_admin, created_at, last_login_at
          FROM player_accounts WHERE username_lower = $1`,
         [input.usernameLower],
       );
@@ -277,6 +279,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         account: {
           accountId: acc.account_id,
           username: acc.username,
+          isAdmin: Boolean(acc.is_admin),
           createdAt: toIso(acc.created_at),
           lastLoginAt: new Date().toISOString(),
         },
@@ -297,10 +300,11 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
       session_id: string;
       account_id: string;
       username: string;
+      is_admin: boolean;
       created_at: Date;
       last_login_at: Date;
     }>(
-      `SELECT s.session_id, a.account_id, a.username, a.created_at, a.last_login_at
+      `SELECT s.session_id, a.account_id, a.username, a.is_admin, a.created_at, a.last_login_at
        FROM player_sessions s
        JOIN player_accounts a ON a.account_id::text = s.account_id
        WHERE s.auth_token = $1 AND s.is_registered = TRUE
@@ -314,6 +318,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
       account: {
         accountId: r.account_id,
         username: r.username,
+        isAdmin: Boolean(r.is_admin),
         createdAt: toIso(r.created_at),
         lastLoginAt: toIso(r.last_login_at),
       },
@@ -323,6 +328,31 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
   async logoutSession(token: string): Promise<void> {
     if (!token) return;
     await this.pool.query(`UPDATE player_sessions SET auth_token = NULL WHERE auth_token = $1`, [token]);
+  }
+
+  async ensureAdminAccount(input: {
+    username: string;
+    usernameLower: string;
+    passwordHash: string;
+  }): Promise<{ accountId: string; username: string; created: boolean }> {
+    const existing = await this.pool.query<{ account_id: string; username: string; is_admin: boolean }>(
+      'SELECT account_id, username, is_admin FROM player_accounts WHERE username_lower = $1',
+      [input.usernameLower],
+    );
+    const row = existing.rows[0];
+    if (row) {
+      if (!row.is_admin) {
+        await this.pool.query('UPDATE player_accounts SET is_admin = TRUE WHERE account_id = $1', [row.account_id]);
+      }
+      return { accountId: row.account_id, username: row.username, created: false };
+    }
+    const accountId = generateUuid();
+    await this.pool.query(
+      `INSERT INTO player_accounts (account_id, username, username_lower, password_hash, is_admin)
+       VALUES ($1, $2, $3, $4, TRUE)`,
+      [accountId, input.username, input.usernameLower, input.passwordHash],
+    );
+    return { accountId, username: input.username, created: true };
   }
 
   async addChatMessage(input: Parameters<MultiplayerStore['addChatMessage']>[0]): Promise<ChatMessageRecord> {
@@ -356,22 +386,39 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
     };
   }
 
-  async getRecentChat(limit = 50): Promise<ChatMessageRecord[]> {
-    const res = await this.pool.query<{
-      id: string;
-      session_id: string;
-      account_id: string | null;
-      player_name: string;
-      channel: string;
-      node_id: string;
-      sim_hour: number;
-      text: string;
-      created_at: Date;
-    }>(
-      `SELECT id, session_id, account_id, player_name, channel, node_id, sim_hour, text, created_at
-       FROM chat_messages ORDER BY created_at DESC LIMIT $1`,
-      [Math.max(1, Math.min(200, limit))],
-    );
+  async getRecentChat(limit = 50, nodeId?: string): Promise<ChatMessageRecord[]> {
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const res = nodeId
+      ? await this.pool.query<{
+          id: string;
+          session_id: string;
+          account_id: string | null;
+          player_name: string;
+          channel: string;
+          node_id: string;
+          sim_hour: number;
+          text: string;
+          created_at: Date;
+        }>(
+          `SELECT id, session_id, account_id, player_name, channel, node_id, sim_hour, text, created_at
+           FROM chat_messages WHERE node_id = $1 ORDER BY created_at DESC LIMIT $2`,
+          [nodeId, safeLimit],
+        )
+      : await this.pool.query<{
+          id: string;
+          session_id: string;
+          account_id: string | null;
+          player_name: string;
+          channel: string;
+          node_id: string;
+          sim_hour: number;
+          text: string;
+          created_at: Date;
+        }>(
+          `SELECT id, session_id, account_id, player_name, channel, node_id, sim_hour, text, created_at
+           FROM chat_messages ORDER BY created_at DESC LIMIT $1`,
+          [safeLimit],
+        );
     return res.rows.reverse().map((r) => ({
       id: Number(r.id),
       sessionId: r.session_id,
@@ -427,23 +474,41 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
     };
   }
 
-  async getRecentEvents(limit = 60): Promise<NetworkEventRecord[]> {
-    const res = await this.pool.query<{
-      id: string;
-      session_id: string;
-      player_name: string;
-      event_kind: string;
-      node_id: string;
-      waterbody_id: string | null;
-      species_id: string | null;
-      weight_kg: number | null;
-      message: string;
-      created_at: Date;
-    }>(
-      `SELECT id, session_id, player_name, event_kind, node_id, waterbody_id, species_id, weight_kg, message, created_at
-       FROM network_events ORDER BY created_at DESC LIMIT $1`,
-      [Math.max(1, Math.min(200, limit))],
-    );
+  async getRecentEvents(limit = 60, nodeId?: string): Promise<NetworkEventRecord[]> {
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const res = nodeId
+      ? await this.pool.query<{
+          id: string;
+          session_id: string;
+          player_name: string;
+          event_kind: string;
+          node_id: string;
+          waterbody_id: string | null;
+          species_id: string | null;
+          weight_kg: number | null;
+          message: string;
+          created_at: Date;
+        }>(
+          `SELECT id, session_id, player_name, event_kind, node_id, waterbody_id, species_id, weight_kg, message, created_at
+           FROM network_events WHERE node_id = $1 ORDER BY created_at DESC LIMIT $2`,
+          [nodeId, safeLimit],
+        )
+      : await this.pool.query<{
+          id: string;
+          session_id: string;
+          player_name: string;
+          event_kind: string;
+          node_id: string;
+          waterbody_id: string | null;
+          species_id: string | null;
+          weight_kg: number | null;
+          message: string;
+          created_at: Date;
+        }>(
+          `SELECT id, session_id, player_name, event_kind, node_id, waterbody_id, species_id, weight_kg, message, created_at
+           FROM network_events ORDER BY created_at DESC LIMIT $1`,
+          [safeLimit],
+        );
     return res.rows.reverse().map((r) => ({
       id: Number(r.id),
       sessionId: r.session_id,
@@ -486,7 +551,11 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
   }
 
   async getAllWaterbodyPools(): Promise<WaterbodyPoolRecord[]> {
-    const res = await this.pool.query<PoolDbRow>(`SELECT * FROM waterbody_pools ORDER BY waterbody_id ASC`);
+    const activeIds = loadServerCatalogBundle().waterbodies.map((w) => w.id);
+    const res = await this.pool.query<PoolDbRow>(
+      `SELECT * FROM waterbody_pools WHERE waterbody_id = ANY($1::text[]) ORDER BY waterbody_id ASC`,
+      [activeIds],
+    );
     return res.rows.map(mapPoolRow);
   }
 

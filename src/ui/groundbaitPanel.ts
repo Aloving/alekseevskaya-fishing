@@ -169,7 +169,7 @@ export function buildGroundbaitPanel(params: {
       <div style="color:#cbd5e1;">Рыба: ${spNames}</div>
     `;
   } else {
-    previewBox.textContent = 'Купите основу прикормки в магазине «У Михалыча» (вкладка «Прикорм»), чтобы собрать замес.';
+    previewBox.textContent = 'Купите основу прикормки в магазине «Клёвый» (вкладка «Прикорм»), чтобы собрать замес.';
   }
   craftBox.appendChild(previewBox);
 

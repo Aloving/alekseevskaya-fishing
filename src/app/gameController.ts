@@ -5,7 +5,14 @@
  */
 import { SoundManager } from '../audio/soundManager';
 import { bakeBathymetry, sampleBathymetry } from '../core/bathymetry';
-import { createInitialGameState, getSelectedGroundbait, setSlotDepth, setSlotDrag } from '../core/inventory';
+import { syncWaterbodyCatalogConfigs } from '../core/ecosystemSync';
+import {
+  createInitialGameState,
+  getSelectedGroundbait,
+  pruneExpiredInventory,
+  setSlotDepth,
+  setSlotDrag,
+} from '../core/inventory';
 import { createRng, type RngFn } from '../core/rng';
 import {
   attemptSnagAction,
@@ -74,12 +81,13 @@ export class GameController {
     const loaded = savedRaw ? deserializeGameState(savedRaw) : null;
     this.state =
       loaded ??
-      createInitialGameState(catalogs, waterbodies, 20261223, opts?.initialNodeId ?? 'spot_buzuluk_bridge');
+      createInitialGameState(catalogs, waterbodies, 20261223, opts?.initialNodeId ?? 'spot_chiganak');
 
     this.applyWaterbodyMetadata();
 
-    if (opts?.initialNodeId && findWorldNode(catalogs.region, opts.initialNodeId)) {
-      this.state.player.currentNodeId = opts.initialNodeId;
+    const requestedNode = opts?.initialNodeId ? findWorldNode(catalogs.region, opts.initialNodeId) : null;
+    if (requestedNode && !requestedNode.locked) {
+      this.state.player.currentNodeId = requestedNode.id;
     }
 
     if (opts?.externalWeather) {
@@ -110,17 +118,7 @@ export class GameController {
   }
 
   private applyWaterbodyMetadata(): void {
-    for (const wb of this.waterbodies) {
-      const existing = this.state.waterbodyConfigs[wb.id];
-      this.state.waterbodyConfigs[wb.id] = existing
-        ? {
-            ...existing,
-            backgroundImage: existing.backgroundImage ?? wb.backgroundImage,
-            waterHorizonRatio: existing.waterHorizonRatio ?? wb.waterHorizonRatio,
-            waterSpanMeters: existing.waterSpanMeters ?? wb.waterSpanMeters,
-          }
-        : wb;
-    }
+    syncWaterbodyCatalogConfigs(this.state, this.waterbodies, this.catalogs);
   }
 
   hydrateState(restored: GameState): void {
@@ -159,6 +157,7 @@ export class GameController {
   }
 
   cycleActiveBait(): void {
+    pruneExpiredInventory(this.state, this.catalogs.shop);
     const slot = this.state.rigSlots[this.state.activeSlotIndex];
     const uniqueBaits = Array.from(
       new Set(

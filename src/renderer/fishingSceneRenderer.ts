@@ -13,6 +13,7 @@ import type {
 import { sampleBathymetry } from '../core/bathymetry';
 import { getCurrentSimHours } from '../core/simulation';
 import { clamp } from '../core/rng';
+import { DEFAULT_PHOTO_DIMS, isScreenPointInWater, type PhotoDimensions } from '../core/shoreline';
 import { drawPhotoBackdropWithAtmosphere, getLoadedBackdrop } from './backdropLoader';
 import { paintCastGuide } from './castGuidePainter';
 import { renderDepthOverlay } from './depthVisualizer';
@@ -60,6 +61,7 @@ function drawSubtlePhotoRipplesAndChum(
   waterbody: WaterbodyConfig,
   baked: BakedBathymetry,
   eco: WaterbodyEcosystem,
+  photoDims: PhotoDimensions,
 ): void {
   const top = h * waterTopRatio;
   const waterH = h * (WATER_BOTTOM_RATIO - waterTopRatio);
@@ -73,12 +75,14 @@ function drawSubtlePhotoRipplesAndChum(
     const ry = top + 12 + ny * (waterH - 18);
     const rx = ((i * 211 + nowMs * (0.012 + wind * 0.003)) % (w + 100)) - 50;
     const rw = 18 + ny * 34;
-    const midNx = clamp((rx + rw * 0.5) / Math.max(1, w), 0, 1);
+    const midX = rx + rw * 0.5;
+    const midNx = clamp(midX / Math.max(1, w), 0, 1);
     if (!isOpenWaterVisual(baked, waterbody, midNx, ny)) continue;
+    if (!isScreenPointInWater(midX, ry, w, h, waterbody, photoDims, waterTopRatio)) continue;
     ctx.fillRect(rx, ry, rw, 1.2);
   }
 
-  // Open-water raindrop splash rings (never drawn over foreground reeds)
+  // Open-water raindrop splash rings (never drawn over foreground reeds or dry shore)
   if (isRainy) {
     const drops = isStorm ? 14 : 9;
     for (let i = 0; i < drops; i++) {
@@ -88,6 +92,7 @@ function drawSubtlePhotoRipplesAndChum(
       if (!isOpenWaterVisual(baked, waterbody, nx, ny)) continue;
       const phase = (nowMs * 0.0014 + i * 0.37) % 1;
       const { sx, sy } = waterNormToScreen(nx, ny, w, h, waterTopRatio);
+      if (!isScreenPointInWater(sx, sy, w, h, waterbody, photoDims, waterTopRatio)) continue;
       ctx.beginPath();
       ctx.ellipse(sx, sy, phase * 13, phase * 5, 0, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(224,242,254,${(1 - phase) * 0.36})`;
@@ -123,6 +128,9 @@ export function renderFishingScene(params: FishingSceneRenderParams): void {
 
   const waterTopRatio = waterbody.waterHorizonRatio ?? WATER_TOP_RATIO;
   const photo = getLoadedBackdrop(waterbody.backgroundImage);
+  const photoDims: PhotoDimensions = photo
+    ? { width: photo.naturalWidth, height: photo.naturalHeight }
+    : DEFAULT_PHOTO_DIMS;
   if (photo) {
     drawPhotoBackdropWithAtmosphere({
       ctx,
@@ -132,19 +140,41 @@ export function renderFishingScene(params: FishingSceneRenderParams): void {
       simHour: state.player.simHour,
       condition: state.weather.condition,
       nowMs,
+      framing: waterbody.backdropFraming,
     });
-    drawSubtlePhotoRipplesAndChum(ctx, width, height, waterTopRatio, nowMs, state, waterbody, baked, eco);
+    drawSubtlePhotoRipplesAndChum(
+      ctx,
+      width,
+      height,
+      waterTopRatio,
+      nowMs,
+      state,
+      waterbody,
+      baked,
+      eco,
+      photoDims,
+    );
   } else {
     paintSkyAndFarBank(ctx, width, height, state.player.simHour, waterbody, isRainy, isStorm, nowMs);
     paintWaterSurface(ctx, width, height, nowMs, state, waterbody, eco, baked);
   }
 
   if (params.showDepthOverlay) {
-    renderDepthOverlay({ ctx, width, height, baked, eco, showsSnags: params.showsSnags, waterTopRatio });
+    renderDepthOverlay({
+      ctx,
+      width,
+      height,
+      baked,
+      eco,
+      showsSnags: params.showsSnags,
+      waterTopRatio,
+      waterbody,
+      photoDims,
+    });
   }
 
   paintUserPins(ctx, width, height, state.userPins, waterbody.id, waterTopRatio);
-  paintShorelineAndRods(ctx, width, height, nowMs, state, catalogs, waterTopRatio);
+  paintShorelineAndRods(ctx, width, height, nowMs, state, catalogs, waterTopRatio, waterbody, photoDims);
 
   if (hover.inWater) {
     const { sx, sy } = waterNormToScreen(hover.waterX, hover.waterY, width, height, waterTopRatio);

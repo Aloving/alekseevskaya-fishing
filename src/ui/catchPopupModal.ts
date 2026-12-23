@@ -3,7 +3,7 @@
  * Displays species illustration, weight, length, ЗАЧЁТ / ТРОФЕЙ stamp, value,
  * recovered embeddedGear, and Keep / Release / Live Bait actions.
  */
-import { getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
+import { checkLiveBaitEligibility, getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
 import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
@@ -23,6 +23,8 @@ export function openCatchPopupModal(params: {
   const sp = catalogs.speciesMap[fish.speciesId];
   const price = getFishSellPrice(fish, catalogs);
   const isKeepable = fish.weightKg >= (sp?.minWeightKg ?? 0) * 1.35;
+  const lbElig = checkLiveBaitEligibility(fish, sp);
+  const weightLabel = fish.weightKg < 1 ? `${Math.round(fish.weightKg * 1000)} г` : `${fish.weightKg.toFixed(2)} кг`;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'af-modal-backdrop';
@@ -56,7 +58,7 @@ export function openCatchPopupModal(params: {
     <div style="font-size:20px;font-weight:900;color:#fef3c7;">${sp?.name ?? fish.speciesId}</div>
     ${fish.nickname ? `<div style="font-size:12px;color:#fde68a;">«${fish.nickname}»</div>` : ''}
     <div style="margin-top:6px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-      <span class="af-pill">Вес: <b>${fish.weightKg.toFixed(2)} кг</b></span>
+      <span class="af-pill">Вес: <b>${weightLabel}</b></span>
       <span class="af-pill">Длина: <b>${fish.lengthCm.toFixed(1)} см</b></span>
       <span class="af-pill money">Цена: <b>~${price} ₽</b></span>
     </div>
@@ -103,10 +105,16 @@ export function openCatchPopupModal(params: {
   actions.append(keepBtn, relBtn);
 
   if (sp?.canBeLiveBait) {
+    const maxG = Math.round((lbElig.maxWeightKg ?? 0.1) * 1000);
     const lbBtn = document.createElement('button');
-    lbBtn.className = 'af-btn amber';
-    lbBtn.textContent = 'На живца';
+    lbBtn.className = lbElig.ok ? 'af-btn amber' : 'af-btn';
+    lbBtn.disabled = !lbElig.ok;
+    lbBtn.textContent = lbElig.ok ? 'На живца' : `На живца (≤${maxG} г)`;
+    lbBtn.title = lbElig.ok
+      ? `Сделать живца (подходят мелкие экземпляры до ${maxG} г)`
+      : `Для живца подходят только мелкие экземпляры до ${maxG} г`;
     lbBtn.onclick = async () => {
+      if (!lbElig.ok) return;
       lbBtn.disabled = true;
       const res = await economy.convertToLiveBait(state, fish.id);
       if (res.ok) state.eventFeed.unshift(`Подготовлен живец: ${res.baitName}.`);

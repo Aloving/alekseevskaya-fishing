@@ -22,8 +22,8 @@ export function isOpenWaterVisual(
     const dy = (ny - feat.y) / Math.max(0.01, feat.ry);
     if (dx * dx + dy * dy <= 1.0) return false;
   }
-  // Photo backdrop foreground reed clusters (buzuluk_summer.jpg & similar shoreline framing)
-  if (waterbody.backgroundImage) {
+  // Photo backdrop foreground reed clusters specific to legacy buzuluk_summer.jpg framing
+  if (waterbody.backgroundImage?.includes('buzuluk_summer')) {
     if (nx < 0.24 && ny > 0.12) return false;
     if (nx > 0.74 && ny > 0.08) return false;
   }

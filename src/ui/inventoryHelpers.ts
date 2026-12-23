@@ -9,7 +9,11 @@ import {
   findLineDef,
   findReelDef,
   findRodDef,
+  formatShelfLifeRu,
   getItemName,
+  getSimHours,
+  getSoonestBaitShelfLifeHours,
+  isItemExpired,
 } from '../core/inventory';
 import type { BaitCategory, GameCatalogs, GameState, InventoryItem, RigSlot } from '../core/types';
 
@@ -39,6 +43,7 @@ export interface TackleListEntry {
   readonly qty: number;
   readonly durabilityPct: number;
   readonly specLine: string;
+  readonly shelfLifeLabel?: string;
   readonly baitCategory?: BaitCategory;
   readonly image?: string;
   readonly equippedHere: boolean;
@@ -121,6 +126,18 @@ export function formatItemSpec(
   return `Класс: ${clsMap[b.category]}`;
 }
 
+function findTackleImage(
+  cat: TackleBoxCategory,
+  itemId: string,
+  catalogs: GameCatalogs,
+): string | undefined {
+  if (cat === 'reel') return findReelDef(catalogs.shop, itemId)?.image;
+  if (cat === 'line') return findLineDef(catalogs.shop, itemId)?.image;
+  if (cat === 'leader') return findLeaderDef(catalogs.shop, itemId)?.image;
+  if (cat === 'hook') return findHookOrToolDef(catalogs.shop, itemId)?.image;
+  return findBaitDef(catalogs.shop, itemId)?.image;
+}
+
 export function buildTackleListEntries(
   state: GameState,
   catalogs: GameCatalogs,
@@ -133,12 +150,17 @@ export function buildTackleListEntries(
   );
 
   if (category === 'bait') {
+    const nowHours = getSimHours(state.player);
     const qtyById = new Map<string, number>();
     for (const item of backpack) {
+      if (isItemExpired(item, nowHours)) continue;
       qtyById.set(item.itemId, (qtyById.get(item.itemId) ?? 0) + item.quantity);
     }
     return Array.from(qtyById.entries()).map(([itemId, qty]) => {
       const def = findBaitDef(catalogs.shop, itemId);
+      const shelfHours = getSoonestBaitShelfLifeHours(state, itemId, catalogs.shop);
+      const shelfLabel = shelfHours !== null ? formatShelfLifeRu(shelfHours) : undefined;
+      const baseSpec = formatItemSpec('bait', itemId, 1, catalogs);
       return {
         key: itemId,
         category,
@@ -146,7 +168,8 @@ export function buildTackleListEntries(
         name: getItemName(catalogs.shop, 'bait', itemId),
         qty,
         durabilityPct: 100,
-        specLine: formatItemSpec('bait', itemId, 1, catalogs),
+        specLine: shelfLabel ? `${baseSpec} · ⏳ Годен: ${shelfLabel}` : baseSpec,
+        shelfLifeLabel: shelfLabel,
         baitCategory: def?.category,
         image: def?.image,
         equippedHere: slot.baitItemId === itemId,
@@ -168,6 +191,7 @@ export function buildTackleListEntries(
       qty: item.quantity,
       durabilityPct: Math.round(item.durability * 100),
       specLine: formatItemSpec(category, item.itemId, item.durability, catalogs),
+      image: findTackleImage(category, item.itemId, catalogs),
       equippedHere: slot[field] === item.instanceId,
       otherSlotNum,
     };
@@ -175,7 +199,14 @@ export function buildTackleListEntries(
 }
 
 export function countBaitTotal(state: GameState, baitItemId: string): number {
+  const nowHours = getSimHours(state.player);
   return state.inventory
-    .filter((i) => i.category === 'bait' && i.storedIn === 'backpack' && i.itemId === baitItemId)
+    .filter(
+      (i) =>
+        i.category === 'bait' &&
+        i.storedIn === 'backpack' &&
+        i.itemId === baitItemId &&
+        !isItemExpired(i, nowHours),
+    )
     .reduce((sum, i) => sum + i.quantity, 0);
 }

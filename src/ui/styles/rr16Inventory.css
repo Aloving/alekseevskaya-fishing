@@ -138,7 +138,7 @@
 .rr-inv-rod-white {
   flex: 1;
   min-height: 0;
-  background: #ffffff;
+  background: #f7f1e3;
   border: 1px solid #2b420c;
   position: relative;
   display: flex;
@@ -146,6 +146,13 @@
   justify-content: center;
   overflow: hidden;
   padding: 4px;
+}
+
+.rr-inv-rod-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .rr-inv-rod-badge {
@@ -325,6 +332,14 @@
   text-align: center;
 }
 
+.rr-inv-callout-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #f7f1e3;
+}
+
 .rr-inv-callout-cap {
   position: absolute;
   bottom: 1px;
@@ -451,7 +466,8 @@
   align-items: center;
   justify-content: center;
 }
-.rr-inv-preview-art svg { max-width: 100%; max-height: 125px; }
+.rr-inv-preview-art svg,
+.rr-inv-preview-art img { max-width: 100%; max-height: 125px; object-fit: contain; }
 
 .rr-inv-preview-meta {
   width: 100%;
@@ -615,7 +631,27 @@
   padding-right: 2px;
 }
 
+.rr-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
 @media (max-width: 720px) {
   .rr-inv-modal { height: 96%; }
   .rr-inv-tackle-grid { grid-template-columns: 1fr 94px; overflow-y: auto; }
+  .rr-inv-footer {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .rr-inv-status {
+    flex: 1 1 100%;
+    white-space: normal;
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+  .rr-inv-footer-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
 }

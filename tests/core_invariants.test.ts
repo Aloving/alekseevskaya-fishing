@@ -126,14 +126,15 @@ describe('Core Invariants (T-01..T-10)', () => {
 
   it('T-04: Predator Night Shift — Zander surges at night; Roach drops on open sand, preserved in reeds', () => {
     const state = createInitialGameState(catalogs, waterbodies, 42);
-    const wb = state.waterbodyConfigs['buzuluk_bridge']!;
-    const eco = state.ecosystems['buzuluk_bridge']!;
+    const wb = state.waterbodyConfigs['ostroluchka_2']!;
+    const eco = state.ecosystems['ostroluchka_2']!;
+    eco.cohorts.push({ speciesId: 'zander', ageYears: 3, count: 40, avgWeightKg: 2.2 });
     const baked = bakeBathymetry(wb);
     const liveBait = catalogs.shop.baits.find((b) => b.id === 'gudgeon_live')!;
     const maggot = catalogs.shop.baits.find((b) => b.id === 'maggot')!;
 
-    const sandSample = sampleBathymetry(baked, 0.42, 0.62); // Open sandbar
-    const reedSample = sampleBathymetry(baked, 0.15, 0.74); // Reeds cover
+    const sandSample = sampleBathymetry(baked, 0.55, 0.36); // Open sandy slope (~1.5m)
+    const reedSample = sampleBathymetry(baked, 0.36, 0.04); // Far reeds cover
 
     const zanderDay = evaluateSpotSpeciesRates({
       eco,
@@ -272,58 +273,50 @@ describe('Core Invariants (T-01..T-10)', () => {
     expect(state.player.thirst).toBeGreaterThan(60);
   });
 
-  it('T-12: Waterbody Span & Rig Reach — float reaches mid-Buzuluk, feeder reaches anywhere, wind affects float only', () => {
-    const buzuluk = waterbodies.find((w) => w.id === 'buzuluk_bridge')!;
-    const mokhovets = waterbodies.find((w) => w.id === 'mokhovets_deep')!;
+  it('T-12: Waterbody Span & Rig Reach — float has unrestricted water cast, feeder covers whole waterbody, wind helper still computes penalty', () => {
+    const narrowWb = waterbodies.find((w) => w.id === 'ostroluchka_1')!;
+    const widerWb = waterbodies.find((w) => w.id === 'chiganak_oxbow')!;
     const bamboo = catalogs.shop.rods.find((r) => r.id === 'rod_bamboo_old')!;
     const feeder = catalogs.shop.rods.find((r) => r.id === 'rod_mikado_feeder_360')!;
 
-    // On Buzuluk (~30m), starter float reaches past visual center (~ny <= 0.48), but clamps far bank
-    const floatMid = evaluateCastTarget({
-      targetX: 0.5,
-      targetY: 0.5,
-      baseRangeMeters: bamboo.castRangeMeters,
-      rigType: 'float',
-      windSpeedMps: 2,
-      waterSpanMeters: buzuluk.waterSpanMeters!,
-    });
-    expect(floatMid.outOfRange).toBe(false);
-
+    // Float casts freely anywhere on the water without range clamping
     const floatFar = evaluateCastTarget({
       targetX: 0.5,
       targetY: 0.1,
       baseRangeMeters: bamboo.castRangeMeters,
       rigType: 'float',
       windSpeedMps: 2,
-      waterSpanMeters: buzuluk.waterSpanMeters!,
+      waterSpanMeters: narrowWb.waterSpanMeters!,
     });
-    expect(floatFar.outOfRange).toBe(true);
-    expect(floatFar.landY).toBeLessThanOrEqual(0.46);
+    expect(floatFar.coversWholeWaterbody).toBe(true);
+    expect(floatFar.outOfRange).toBe(false);
+    expect(floatFar.landX).toBe(0.5);
+    expect(floatFar.landY).toBe(0.1);
 
-    // Feeder reaches any spot on Buzuluk, including far bank corner
+    // Feeder reaches any spot on Ostroluchka 1, including far bank corner
     const feederFar = evaluateCastTarget({
       targetX: 0.12,
       targetY: 0.08,
       baseRangeMeters: feeder.castRangeMeters,
       rigType: 'feeder',
       windSpeedMps: 10,
-      waterSpanMeters: buzuluk.waterSpanMeters!,
+      waterSpanMeters: narrowWb.waterSpanMeters!,
     });
     expect(feederFar.coversWholeWaterbody).toBe(true);
     expect(feederFar.outOfRange).toBe(false);
 
-    // Same float covers smaller normalized radius on wide Mokhovets than narrow Buzuluk
-    const floatMokhovets = evaluateCastTarget({
+    // Same base range maps to smaller normalized radius on wider Zaton than narrower Ostroluchka 1
+    const floatWider = evaluateCastTarget({
       targetX: 0.5,
       targetY: 0.1,
       baseRangeMeters: bamboo.castRangeMeters,
       rigType: 'float',
       windSpeedMps: 2,
-      waterSpanMeters: mokhovets.waterSpanMeters!,
+      waterSpanMeters: widerWb.waterSpanMeters!,
     });
-    expect(floatMokhovets.maxNormRadius).toBeLessThan(floatFar.maxNormRadius);
+    expect(floatWider.maxNormRadius).toBeLessThan(floatFar.maxNormRadius);
 
-    // Strong wind penalizes float range but not heavy feeder range
+    // Strong wind penalizes float effective range helper but not heavy feeder range
     const floatWind = computeEffectiveCastRange(bamboo.castRangeMeters, 'float', 11);
     const feederWind = computeEffectiveCastRange(feeder.castRangeMeters, 'feeder', 11);
     expect(floatWind.effectiveRangeMeters).toBeLessThan(bamboo.castRangeMeters);
@@ -361,8 +354,8 @@ describe('Core Invariants (T-01..T-10)', () => {
     const a = createInitialGameState(catalogs, waterbodies, 1337);
     const b = createInitialGameState(catalogs, waterbodies, 1337);
     expect(a.weather).toEqual(b.weather);
-    expect(a.ecosystems['buzuluk_bridge']?.trackedFish).toEqual(
-      b.ecosystems['buzuluk_bridge']?.trackedFish,
+    expect(a.ecosystems['chiganak']?.trackedFish).toEqual(
+      b.ecosystems['chiganak']?.trackedFish,
     );
   });
 

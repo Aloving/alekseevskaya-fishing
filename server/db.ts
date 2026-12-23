@@ -52,6 +52,9 @@ export async function ensureSchema(pool: Pool): Promise<void> {
     '001_player_sessions.sql',
     '002_multiplayer_and_pools.sql',
     '003_authoritative_economy.sql',
+    '004_account_admin.sql',
+    '005_location_chat_event_indexes.sql',
+    '006_remove_legacy_spots.sql',
   ];
   for (const filename of migrations) {
     const localPath = join(__dirname, 'migrations', filename);

@@ -204,7 +204,8 @@
         "maturityAgeYears": 3.0,
         "maxAgeYears": 16,
         "promoteWeightKg": 3.5
-      }
+      },
+      "image": "./assets/fish/pike.jpg"
     },
     {
       "id": "perch",
@@ -306,7 +307,8 @@
         "maturityAgeYears": 2.5,
         "maxAgeYears": 12,
         "promoteWeightKg": 0.6
-      }
+      },
+      "image": "./assets/fish/perch.jpg"
     },
     {
       "id": "chub",
@@ -410,7 +412,8 @@
         "maturityAgeYears": 3.0,
         "maxAgeYears": 14,
         "promoteWeightKg": 1.3
-      }
+      },
+      "image": "./assets/fish/chub.jpg"
     },
     {
       "id": "ide",
@@ -523,6 +526,7 @@
       "role": "prey",
       "predatorFear": 0.9,
       "canBeLiveBait": true,
+      "liveBaitMaxWeightKg": 0.075,
       "minWeightKg": 0.02,
       "maxWeightKg": 0.12,
       "trophyWeightKg": 0.085,
@@ -621,6 +625,7 @@
       "role": "prey",
       "predatorFear": 0.92,
       "canBeLiveBait": true,
+      "liveBaitMaxWeightKg": 0.065,
       "minWeightKg": 0.015,
       "maxWeightKg": 0.11,
       "trophyWeightKg": 0.075,
@@ -711,7 +716,8 @@
         "maturityAgeYears": 1.5,
         "maxAgeYears": 6,
         "promoteWeightKg": 0.075
-      }
+      },
+      "image": "./assets/fish/bleak.jpg"
     },
     {
       "id": "roach",
@@ -719,7 +725,8 @@
       "role": "prey",
       "predatorFear": 0.85,
       "canBeLiveBait": true,
-      "minWeightKg": 0.06,
+      "liveBaitMaxWeightKg": 0.1,
+      "minWeightKg": 0.035,
       "maxWeightKg": 1.25,
       "trophyWeightKg": 0.55,
       "baseRatePerMin": 2.1,
@@ -811,7 +818,8 @@
         "maturityAgeYears": 2.5,
         "maxAgeYears": 12,
         "promoteWeightKg": 0.45
-      }
+      },
+      "image": "./assets/fish/roach.jpg"
     },
     {
       "id": "rudd",
@@ -820,7 +828,8 @@
       "role": "prey",
       "predatorFear": 0.8,
       "canBeLiveBait": true,
-      "minWeightKg": 0.06,
+      "liveBaitMaxWeightKg": 0.1,
+      "minWeightKg": 0.035,
       "maxWeightKg": 1.35,
       "trophyWeightKg": 0.55,
       "baseRatePerMin": 1.85,
@@ -1117,7 +1126,8 @@
         "maturityAgeYears": 3.0,
         "maxAgeYears": 12,
         "promoteWeightKg": 0.45
-      }
+      },
+      "image": "./assets/fish/silver_bream.jpg"
     },
     {
       "id": "crucian",
@@ -1125,7 +1135,8 @@
       "role": "prey",
       "predatorFear": 0.55,
       "canBeLiveBait": true,
-      "minWeightKg": 0.12,
+      "liveBaitMaxWeightKg": 0.1,
+      "minWeightKg": 0.04,
       "maxWeightKg": 2.3,
       "trophyWeightKg": 1.1,
       "baseRatePerMin": 1.8,
@@ -1217,7 +1228,8 @@
         "maturityAgeYears": 2.5,
         "maxAgeYears": 12,
         "promoteWeightKg": 0.85
-      }
+      },
+      "image": "./assets/fish/crucian.jpg"
     },
     {
       "id": "tench",
@@ -1316,7 +1328,8 @@
         "maturityAgeYears": 3.0,
         "maxAgeYears": 14,
         "promoteWeightKg": 1.2
-      }
+      },
+      "image": "./assets/fish/tench.jpg"
     },
     {
       "id": "carp",

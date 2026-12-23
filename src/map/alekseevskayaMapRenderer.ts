@@ -33,6 +33,8 @@ import {
   traceLine,
   traceRing,
 } from './mapProjection';
+import { MapHoverAnimator } from './mapHoverAnim';
+import { IDENTITY_VIEW, type MapView, applyViewToProjector } from './mapView';
 import { drawExtrudedBuilding25D, type ScreenPt } from './villageBuildings';
 import {
   getWatercolorPaletteForGame,
@@ -53,6 +55,8 @@ export interface MapRenderState {
   readonly currentNodeId: string;
   readonly selectedNodeId: string | null;
   readonly hoveredNodeId: string | null;
+  readonly mobile?: boolean;
+  readonly view?: MapView;
   readonly centerLat: number;
   readonly centerLon: number;
 }
@@ -69,6 +73,8 @@ const ACCENT_TREES: readonly { lon: number; lat: number; pine: boolean; s: numbe
 ];
 
 export class AlekseevskayaMapRenderer {
+  private readonly hover = new MapHoverAnimator();
+
   private drawTerrainAndWater(
     ctx: CanvasRenderingContext2D,
     p: MapProjector,
@@ -105,10 +111,8 @@ export class AlekseevskayaMapRenderer {
     ctx.fillStyle = pal.villageLand;
     ctx.fill();
     ctx.strokeStyle = pal.villageBorder;
-    ctx.lineWidth = Math.max(1.5, 2.2 * Math.min(1.5, p.zoom));
-    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = Math.max(1.2, 1.8 * Math.min(1.5, p.zoom));
     ctx.stroke();
-    ctx.setLineDash([]);
 
     traceRing(ctx, p, ALEX_PARK_POLY);
     ctx.fillStyle = pal.parkFill;
@@ -212,7 +216,7 @@ export class AlekseevskayaMapRenderer {
 
   render(ctx: CanvasRenderingContext2D, state: MapRenderState): ProjectedWorldNode[] {
     const pal = getWatercolorPaletteForGame(state.simHour, state.weatherCondition);
-    const proj = computeMapProjector(state);
+    const proj = applyViewToProjector(computeMapProjector(state), state.view ?? IDENTITY_VIEW, state.width, state.height);
 
     this.drawTerrainAndWater(ctx, proj, state.width, state.height, pal, state.now);
     this.drawRoadsAndStructures(ctx, proj, pal, state.now);
@@ -239,7 +243,12 @@ export class AlekseevskayaMapRenderer {
       roads: state.roads,
       currentNodeId: state.currentNodeId,
       selectedNodeId: state.selectedNodeId,
-      hoveredNodeId: state.hoveredNodeId,
+      mobile: state.mobile ?? false,
+      emphasis: this.hover.update(
+        state.now,
+        state.nodes.map((n) => n.id),
+        new Set([state.selectedNodeId, state.hoveredNodeId].filter((id): id is string => id !== null)),
+      ),
     });
   }
 }

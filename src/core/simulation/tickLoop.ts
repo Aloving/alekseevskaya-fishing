@@ -9,6 +9,7 @@ import {
   findHookOrToolDef,
   findReelDef,
   getInventoryItem,
+  pruneExpiredInventory,
 } from '../inventory';
 import { clamp, rngRange, rngWeightedPick, type RngFn } from '../rng';
 import type { BakedBathymetry, GameCatalogs, GameEvent, GameState } from '../types';
@@ -47,6 +48,7 @@ export function stepFishingTick(
   if (!options?.externalWeather) {
     state.weather = advanceWeather(state.weather, dtGameHours, state.player.simHour, rng);
   }
+  events.push(...pruneExpiredInventory(state, catalogs.shop));
 
   if (!baked) return events;
   const eco = state.ecosystems[baked.waterbodyId];

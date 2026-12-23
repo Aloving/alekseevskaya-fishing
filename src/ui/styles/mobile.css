@@ -18,13 +18,19 @@ html, body, #app {
 .af-wood-btn,
 .af-btn,
 .af-slot-tab,
-.af-bait-dish {
+.af-bait-dish,
+.af-compass-btn {
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
 
-@media (max-width: 960px) {
+.af-hold-btn {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+@media (max-width: 960px), (max-height: 540px) {
   .af-shell {
     padding: 0;
     height: 100dvh;
@@ -40,13 +46,32 @@ html, body, #app {
 }
 
 @media (max-width: 820px) {
-  .af-olive-box.left {
+  .af-top-left-stack {
     left: 6px;
     top: 6px;
-    width: 58%;
-    max-width: 58%;
+    width: 57%;
+    max-width: 57%;
+    gap: 5px;
+  }
+
+  .af-olive-box.left {
     padding: 4px 6px;
     font-size: 9.5px;
+  }
+
+  .af-hud-tools {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .af-hud-tools .af-btn {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 0;
+    padding: 3px 4px !important;
+    font-size: 9.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .af-olive-box.right {
@@ -58,13 +83,13 @@ html, body, #app {
     font-size: 9.5px;
   }
 
-  .af-needs-stack {
+  .af-coach-banner {
     left: 6px;
-    top: 130px;
-  }
-
-  .af-needs-stack.high {
-    top: 40px;
+    right: 6px;
+    bottom: 42px;
+    max-width: none;
+    font-size: 10.5px;
+    padding: 5px 8px;
   }
 
   .af-coach-banner button {
@@ -81,27 +106,6 @@ html, body, #app {
   .af-rr-need-track {
     width: 96px;
     height: 9px;
-  }
-
-  .af-mp-mobile-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .af-mp-panel {
-    display: none;
-    top: auto;
-    right: 8px;
-    bottom: 66px;
-    width: min(320px, calc(100% - 16px));
-    max-width: none;
-    max-height: 50%;
-    z-index: 25;
-  }
-
-  .af-mp-panel.mobile-open {
-    display: flex;
   }
 
   .af-wood-console {
@@ -175,10 +179,19 @@ html, body, #app {
     padding: 3px 6px;
   }
 
+  .af-compass-stack {
+    gap: 3px;
+  }
+
   .af-compass-btn {
-    width: 34px;
-    height: 34px;
-    font-size: 16px;
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+  }
+
+  .af-menu-btn {
+    padding: 2px 5px;
+    font-size: 9.5px;
   }
 
   /* Mobile Base Screen */
@@ -224,7 +237,141 @@ html, body, #app {
   }
 }
 
+/* Mobile Network Drawer & Map Card on both Portrait & Short Landscape */
+@media (max-width: 820px), (max-height: 500px) {
+  .af-mp-mobile-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .af-mp-panel {
+    display: none;
+    top: auto;
+    right: 8px;
+    bottom: 44px;
+    width: min(320px, calc(100% - 16px));
+    max-width: none;
+    max-height: 62%;
+    z-index: 25;
+  }
+
+  .af-mp-panel.mobile-open {
+    display: flex;
+  }
+
+  .af-map-card {
+    top: auto;
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+    width: auto;
+    max-width: none;
+    padding: 7px 10px;
+    gap: 4px;
+  }
+
+  .af-map-card-desc {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+}
+
+/* Short Landscape Phones (e.g. 844x390) */
+@media (max-height: 500px) and (min-width: 641px) {
+  .af-menu-top {
+    padding: 6px 14px 0;
+    gap: 8px;
+  }
+
+  .af-menu-brand svg {
+    width: 36px;
+    height: 42px;
+  }
+
+  .af-menu-title {
+    font-size: 20px;
+  }
+
+  .af-menu-ver {
+    font-size: 22px;
+  }
+
+  .af-menu-arc {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    padding: 8px 16px;
+    align-content: center;
+    align-content: safe center;
+    overflow-y: auto;
+  }
+
+  .af-wood-tile {
+    position: static;
+    transform: none !important;
+    width: 100%;
+    height: 66px;
+  }
+
+  .af-wood-tile:hover {
+    transform: none !important;
+  }
+
+  .af-wood-tile-ico {
+    font-size: 25px;
+  }
+
+  .af-menu-banner {
+    padding: 4px 14px;
+    height: 68px;
+  }
+
+  .af-menu-hint {
+    font-size: 12px;
+    line-height: 16px;
+    height: 16px;
+  }
+
+  .af-menu-sub {
+    font-size: 10.5px;
+    line-height: 14px;
+    height: 14px;
+  }
+
+  .af-menu-banner svg {
+    width: 112px;
+    height: auto;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 821px) {
+  .af-coach-banner {
+    left: 168px;
+    right: 114px;
+    bottom: 8px;
+    max-width: none;
+    font-size: 10.5px;
+    padding: 4px 8px;
+  }
+
+  .af-coach-banner button {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    padding: 0 !important;
+  }
+}
+
 @media (max-width: 640px) {
+  .af-col-hide-sm {
+    display: none;
+  }
+
+  .rr-misc-table th,
+  .rr-misc-table td {
+    padding: 4px 5px;
+  }
   .af-menu-top {
     padding: 10px 10px 0;
     flex-wrap: wrap;
@@ -245,6 +392,7 @@ html, body, #app {
     gap: 10px;
     padding: 12px;
     align-content: center;
+    align-content: safe center;
     overflow-y: auto;
   }
 
@@ -261,10 +409,38 @@ html, body, #app {
 
   .af-menu-banner {
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    height: calc(78px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+
+  .af-menu-banner-copy {
+    gap: 4px;
+  }
+
+  .af-menu-hint {
+    font-size: 11.5px;
+    line-height: 15px;
+    height: 30px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .af-menu-sub {
+    font-size: 10px;
+    line-height: 12.5px;
+    height: 25px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 
   .af-menu-banner svg {
-    width: 84px;
+    width: 104px;
     height: auto;
   }
 }

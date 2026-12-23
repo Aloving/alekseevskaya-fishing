@@ -182,12 +182,16 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
   <script>
     const REQUIRES_TOKEN = ${requiresToken ? 'true' : 'false'};
     const NODE_LABELS = {
-      home_cabin: 'Домик рыбака',
-      shop_mikhalyich: 'Магазин «У Михалыча»',
+      home_cabin: 'Дом охотника',
+      local_shop: 'Магазин «Клёвый»',
+      shop_mikhalyich: 'Магазин «Клёвый»',
       spot_buzuluk_bridge: 'р. Бузулук (мост)',
       spot_tsaplino_lake: 'оз. Цаплино',
       spot_mokhovets_deep: 'оз. Моховец',
-      spot_chiganak_oxbow: 'старица Чиганак',
+      spot_chiganak: 'Чиганак',
+      spot_chiganak_oxbow: 'Старица Чиганак (Затон)',
+      spot_ostroluchka_1: 'Остролучка 1',
+      spot_ostroluchka_2: 'Остролучка 2 (Пристань)',
     };
     const SPECIES_LABELS = {
       crucian: 'Карась', roach: 'Плотва', bleak: 'Уклейка', gudgeon: 'Пескарь',
@@ -207,6 +211,11 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
     const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—';
     const isOnline = (iso) => iso && (Date.now() - new Date(iso).getTime()) < 15 * 60 * 1000;
 
+    const urlToken = new URLSearchParams(window.location.search).get('token');
+    if (urlToken) {
+      sessionStorage.setItem('af_admin_token', urlToken.trim());
+      window.history.replaceState({}, '', window.location.pathname);
+    }
     let token = sessionStorage.getItem('af_admin_token') || '';
     if (REQUIRES_TOKEN && !token) $('authBox').classList.add('visible');
 
@@ -323,6 +332,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
       token = $('tokenInput').value.trim();
       sessionStorage.setItem('af_admin_token', token);
       loadStats();
+      loadEcosystem();
     };
 
     async function loadEcosystem() {
@@ -361,7 +371,10 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
         buzuluk_bridge: 'р. Бузулук (мост)',
         tsaplino_lake: 'оз. Цаплино',
         mokhovets_deep: 'оз. Моховец',
-        chiganak_oxbow: 'старица Чиганак',
+        chiganak: 'Чиганак',
+        chiganak_oxbow: 'Старица Чиганак (Затон)',
+        ostroluchka_1: 'Остролучка 1',
+        ostroluchka_2: 'Остролучка 2 (Пристань)',
       };
       const grid = $('ecoGrid');
       const pools = data.pools || [];

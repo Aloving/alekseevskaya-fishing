@@ -4,6 +4,7 @@
  */
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { hashPassword, validatePassword, validateUsername } from './authCrypto';
 import { createPgPool, ensureSchema, loadDotEnv } from './db';
 import { MultiplayerHub } from './multiplayerHub';
 import { PostgresMultiplayerStore } from './postgresMultiplayerStore';
@@ -20,11 +21,31 @@ async function main(): Promise<void> {
   const store = new PostgresSessionStore(pool);
   const mpStore = new PostgresMultiplayerStore(pool);
   await mpStore.ensureWaterbodyPools();
+  const adminUsername = process.env['ADMIN_USERNAME']?.trim();
+  const adminPassword = process.env['ADMIN_PASSWORD'];
+  if (adminUsername && adminPassword) {
+    const u = validateUsername(adminUsername);
+    const p = validatePassword(adminPassword);
+    if (u.ok && p.ok) {
+      const seededAdmin = await mpStore.ensureAdminAccount({
+        username: u.username,
+        usernameLower: u.lower,
+        passwordHash: hashPassword(p.password),
+      });
+      console.log(
+        `[alekseevskaya-server] admin account ready: ${seededAdmin.username} (${seededAdmin.created ? 'created' : 'existing'})`,
+      );
+    } else {
+      console.warn('[alekseevskaya-server] ADMIN_USERNAME / ADMIN_PASSWORD invalid; skipping admin seed.');
+    }
+  }
   const hub = new MultiplayerHub();
 
+  const adminPath = process.env['ADMIN_PATH'];
   const handler = createAppHandler(store, {
     corsOrigin: process.env['CORS_ORIGIN'] ?? '*',
     adminToken: process.env['ADMIN_TOKEN'],
+    adminPath,
     staticDir: join(process.cwd(), 'dist'),
     multiplayerStore: mpStore,
     hub,
@@ -58,7 +79,14 @@ async function main(): Promise<void> {
 
   server.listen(port, host, () => {
     console.log(`[alekseevskaya-server] listening on http://${host}:${port}`);
-    console.log(`[alekseevskaya-server] admin dashboard: http://${host}:${port}/admin`);
+    const normalizedPath = (adminPath ?? '/admin').trim();
+    if (!normalizedPath || normalizedPath === 'disabled' || normalizedPath === 'none' || normalizedPath === 'false') {
+      console.log('[alekseevskaya-server] admin dashboard: disabled');
+    } else if (normalizedPath === '/admin') {
+      console.log(`[alekseevskaya-server] admin dashboard: http://${host}:${port}/admin`);
+    } else {
+      console.log('[alekseevskaya-server] admin dashboard: enabled (custom hidden path)');
+    }
   });
 
   const shutdown = async () => {

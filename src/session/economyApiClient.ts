@@ -130,8 +130,14 @@ export class EconomyApiClient {
     category: ItemCategory,
     itemId: string,
     creds: EconomyAuthCredentials,
+    currentSimHours?: number,
   ): Promise<EconomyApiResponse<{ readonly spent: number; readonly name: string; readonly item: InventoryItem }>> {
-    return this.post(sessionId, 'buy', { category, itemId }, creds);
+    return this.post(
+      sessionId,
+      'buy',
+      currentSimHours !== undefined ? { category, itemId, currentSimHours } : { category, itemId },
+      creds,
+    );
   }
 
   async buyCabinUpgrade(
@@ -169,8 +175,14 @@ export class EconomyApiClient {
     sessionId: string,
     fishId: number,
     creds: EconomyAuthCredentials,
+    currentSimHours?: number,
   ): Promise<EconomyApiResponse<{ readonly baitId: string; readonly baitName: string }>> {
-    return this.post(sessionId, 'live-bait', { fishId }, creds);
+    return this.post(
+      sessionId,
+      'live-bait',
+      currentSimHours !== undefined ? { fishId, currentSimHours } : { fishId },
+      creds,
+    );
   }
 
   async releaseFish(

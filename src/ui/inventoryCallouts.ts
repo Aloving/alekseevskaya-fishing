@@ -90,7 +90,11 @@ export function buildRigCalloutsColumn(params: {
   const hookItem = getInventoryItem(state, slot.hookInstanceId);
   const hookDef = hookItem ? findHookOrToolDef(catalogs.shop, hookItem.itemId) : null;
   if (hookItem && hookDef) {
-    hookIn.innerHTML = `${renderSmallHookSvg(hookItem.itemId)}<div class="rr-inv-callout-cap">№${hookDef.size ?? '?'} ×${hookItem.quantity}</div>`;
+    const hookVisual = hookDef.image
+      ? `<img src="${hookDef.image}" alt="${hookDef.name.replace(/"/g, '&quot;')}" class="rr-inv-callout-img" loading="lazy" />`
+      : renderSmallHookSvg(hookItem.itemId);
+    if (hookDef.image) hookIn.style.padding = '0';
+    hookIn.innerHTML = `${hookVisual}<div class="rr-inv-callout-cap">№${hookDef.size ?? '?'} ×${hookItem.quantity}</div>`;
     addDetachBtn(hookIn, 'hook');
   } else {
     hookIn.innerHTML = '<span style="font-size:10.5px;color:#94a3b8;">Крючок</span>';
@@ -167,7 +171,11 @@ export function buildRigCalloutsColumn(params: {
   const reelItem = getInventoryItem(state, slot.reelInstanceId);
   const reelDef = reelItem ? findReelDef(catalogs.shop, reelItem.itemId) : null;
   if (reelItem && reelDef) {
-    reelIn.innerHTML = `${renderSmallReelSvg(reelItem.itemId)}<div class="rr-inv-callout-cap">${reelDef.dragPowerKg}кг · ${Math.round(reelItem.durability * 100)}%</div>`;
+    const reelVisual = reelDef.image
+      ? `<img src="${reelDef.image}" alt="${reelDef.name.replace(/"/g, '&quot;')}" class="rr-inv-callout-img" loading="lazy" />`
+      : renderSmallReelSvg(reelItem.itemId);
+    if (reelDef.image) reelIn.style.padding = '0';
+    reelIn.innerHTML = `${reelVisual}<div class="rr-inv-callout-cap">${reelDef.dragPowerKg}кг · ${Math.round(reelItem.durability * 100)}%</div>`;
     addDetachBtn(reelIn, 'reel');
   } else {
     reelIn.innerHTML = '<span style="font-size:10.5px;color:#94a3b8;">Катушка</span>';

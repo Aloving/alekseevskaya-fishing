@@ -91,7 +91,11 @@ export function buildInventoryTackleView(params: {
   rodWhite.className = 'rr-inv-rod-white';
   if (rodItem && rodDef) {
     const typeRu = rodDef.type === 'float' ? 'Поплавок' : rodDef.type === 'feeder' ? 'Фидер' : 'Спиннинг';
-    rodWhite.innerHTML = `${renderVerticalRodSvg(rodItem.itemId)}<span class="rr-inv-rod-badge">${typeRu} · ${rodDef.castRangeMeters} м</span>`;
+    const rodAlt = rodDef.name.replace(/"/g, '&quot;');
+    const rodVisual = rodDef.image
+      ? `<img src="${rodDef.image}" alt="${rodAlt}" class="rr-inv-rod-img" loading="lazy" />`
+      : renderVerticalRodSvg(rodItem.itemId);
+    rodWhite.innerHTML = `${rodVisual}<span class="rr-inv-rod-badge">${typeRu} · ${rodDef.castRangeMeters} м</span>`;
   } else {
     rodWhite.innerHTML = '<div style="font-size:11px;color:#64748b;text-align:center;padding:8px;">Слот пуст.<br/>Выберите удилище сверху.</div>';
   }
@@ -167,7 +171,8 @@ export function buildInventoryTackleView(params: {
     for (const entry of entries) {
       const row = document.createElement('div');
       row.className = entry.key === view.selectedKey ? 'rr-inv-list-row selected' : 'rr-inv-list-row';
-      const tag = entry.equippedHere ? '●' : entry.otherSlotNum ? `сл.#${entry.otherSlotNum}` : entry.qty > 1 ? `×${entry.qty}` : '';
+      const baseTag = entry.equippedHere ? '●' : entry.otherSlotNum ? `сл.#${entry.otherSlotNum}` : entry.qty > 1 ? `×${entry.qty}` : '';
+      const tag = entry.shelfLifeLabel ? `⏳${entry.shelfLifeLabel}${baseTag ? ` ${baseTag}` : ''}` : baseTag;
       row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;">${entry.name}</span><span class="tag">${tag}</span>`;
       row.onclick = () => { view.selectedKey = entry.key; onRedraw(); };
       row.ondblclick = () => {
@@ -203,7 +208,7 @@ export function buildInventoryTackleView(params: {
     meta.appendChild(eqBtn);
     previewBox.append(art, meta);
   } else {
-    previewBox.innerHTML = '<div style="margin:auto;font-size:11.5px;color:#64748b;text-align:center;">Нет предметов в этой категории.<br/>Загляните в магазин «У Михалыча».</div>';
+    previewBox.innerHTML = '<div style="margin:auto;font-size:11.5px;color:#64748b;text-align:center;">Нет предметов в этой категории.<br/>Загляните в магазин «Клёвый».</div>';
   }
   listCol.append(listbox, previewBox);
 

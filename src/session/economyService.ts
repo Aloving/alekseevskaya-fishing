@@ -4,6 +4,7 @@
  * executes on the backend and reconciles local GameState to the server's authoritative snapshot.
  * Never falls back to unverified client-side money/item minting when the server rejects or is unreachable.
  */
+import { getSimHours } from '../core/inventory';
 import type { GameState, ItemCategory, KeepnetFish } from '../core/types';
 import {
   applyAuthoritativeEconomy,
@@ -41,7 +42,13 @@ export class EconomyService {
     category: ItemCategory,
     itemId: string,
   ): Promise<{ readonly ok: true; readonly spent: number; readonly name: string } | { readonly ok: false; readonly reason: string }> {
-    const res = await this.api.buyShopItem(this.ctx.getSessionId(), category, itemId, this.ctx.getCredentials());
+    const res = await this.api.buyShopItem(
+      this.ctx.getSessionId(),
+      category,
+      itemId,
+      this.ctx.getCredentials(),
+      getSimHours(state.player),
+    );
     this.reconcile(state, res.economy);
     if (!res.ok) return { ok: false, reason: res.error };
     return { ok: true, spent: res.spent, name: res.name };
@@ -90,7 +97,12 @@ export class EconomyService {
     state: GameState,
     fishId: number,
   ): Promise<{ readonly ok: true; readonly baitId: string; readonly baitName: string } | { readonly ok: false; readonly reason: string }> {
-    const res = await this.api.convertToLiveBait(this.ctx.getSessionId(), fishId, this.ctx.getCredentials());
+    const res = await this.api.convertToLiveBait(
+      this.ctx.getSessionId(),
+      fishId,
+      this.ctx.getCredentials(),
+      getSimHours(state.player),
+    );
     this.reconcile(state, res.economy);
     if (!res.ok) return { ok: false, reason: res.error };
     return { ok: true, baitId: res.baitId, baitName: res.baitName };
@@ -143,6 +155,7 @@ export function formatEconomyErrorRu(reason: string): string {
     case 'SMOKER_REQUIRED': return 'Сначала постройте коптильню в домике.';
     case 'ALREADY_SMOKED': return 'Эта рыба уже закопчена.';
     case 'NOT_LIVE_BAIT_SPECIES': return 'Из этой рыбы нельзя сделать живца.';
+    case 'FISH_TOO_LARGE_FOR_LIVE_BAIT': return 'Эта рыба слишком крупная для живца — подходят только мелкие экземпляры.';
     case 'SERVER_UNAVAILABLE': return 'Нет связи с сервером — операции с магазином и деньгами недоступны оффлайн.';
     case 'AUTH_TOKEN_REQUIRED':
     case 'SESSION_SECRET_REQUIRED': return 'Ошибка авторизации сессии — обновите страницу или войдите в аккаунт.';

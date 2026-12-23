@@ -20,6 +20,7 @@ export interface InventoryItem {
   quantity: number;
   durability: number;
   storedIn: 'backpack' | 'cabin_chest';
+  expiresAtHours?: number;
 }
 
 export interface PreparedGroundbait {

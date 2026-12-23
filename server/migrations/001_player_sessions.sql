@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS player_sessions (
   money INTEGER NOT NULL DEFAULT 350,
   sim_day INTEGER NOT NULL DEFAULT 1,
   sim_hour REAL NOT NULL DEFAULT 5.5,
-  current_node_id TEXT NOT NULL DEFAULT 'spot_buzuluk_bridge',
+  current_node_id TEXT NOT NULL DEFAULT 'spot_chiganak',
   total_caught_count INTEGER NOT NULL DEFAULT 0,
   keepnet_count INTEGER NOT NULL DEFAULT 0,
   personal_best_weight_kg REAL NOT NULL DEFAULT 0,

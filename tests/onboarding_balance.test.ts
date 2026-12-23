@@ -203,7 +203,7 @@ describe('Starter Gear Balance & Onboarding Entry', () => {
 
   it('Hook size №10 favors lighter fish than carp hook №2', () => {
     const state = createInitialGameState(catalogs, waterbodies, 505);
-    const eco = state.ecosystems['tsaplino_lake']!;
+    const eco = state.ecosystems['chiganak_oxbow']!;
     const carp = catalogs.speciesMap['carp']!;
 
     let sumSmallHook = 0;
@@ -228,7 +228,7 @@ describe('Starter Gear Balance & Onboarding Entry', () => {
 
   it('End-to-end beginner session catches the first 3 fish cleanly on starter gear', () => {
     const state = createInitialGameState(catalogs, waterbodies, 20261223);
-    const wb = state.waterbodyConfigs['buzuluk_bridge']!;
+    const wb = state.waterbodyConfigs['chiganak']!;
     const baked = bakeBathymetry(wb);
     const rng = createRng(20261223);
 

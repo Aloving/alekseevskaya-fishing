@@ -1,8 +1,11 @@
 /**
  * Pointer input controller for the fishing canvas (hover water coordinates, casting,
- * click-to-strike, hold-to-reel, groundbait spot throwing, and placing user depth pins).
+ * click-to-strike, hold-to-reel, groundbait spot throwing, and placing / removing user depth pins).
  */
 import type { GameController } from '../../app/gameController';
+import { removePinNear } from '../../core/pins';
+import { DEFAULT_PHOTO_DIMS, isScreenPointInWater } from '../../core/shoreline';
+import { getLoadedBackdrop } from '../../renderer/backdropLoader';
 import {
   WATER_TOP_RATIO,
   screenToWaterNorm,
@@ -37,20 +40,24 @@ export function bindFishingCanvasInput(params: {
   } = params;
   let pointerDownOnCanvas = false;
 
-  const getHorizonRatio = (): number => {
+  const samplePointer = (e: PointerEvent): { nx: number; ny: number; inWater: boolean } => {
+    const r = canvas.getBoundingClientRect();
+    const lx = e.clientX - r.left;
+    const ly = e.clientY - r.top;
     const wbId = ctrl.getActiveWaterbodyId();
-    return (wbId ? ctrl.state.waterbodyConfigs[wbId]?.waterHorizonRatio : undefined) ?? WATER_TOP_RATIO;
+    const wb = wbId ? ctrl.state.waterbodyConfigs[wbId] : undefined;
+    const horizonRatio = wb?.waterHorizonRatio ?? WATER_TOP_RATIO;
+    const res = screenToWaterNorm(lx, ly, r.width, r.height, horizonRatio);
+    if (!wb) return res;
+    const img = getLoadedBackdrop(wb.backgroundImage);
+    const dims = img ? { width: img.naturalWidth, height: img.naturalHeight } : DEFAULT_PHOTO_DIMS;
+    const inWater = isScreenPointInWater(lx, ly, r.width, r.height, wb, dims, horizonRatio);
+    return { nx: res.nx, ny: res.ny, inWater };
   };
 
   const onMove = (e: PointerEvent): void => {
-    const r = canvas.getBoundingClientRect();
-    const res = screenToWaterNorm(
-      e.clientX - r.left,
-      e.clientY - r.top,
-      r.width,
-      r.height,
-      getHorizonRatio(),
-    );
+    const res = samplePointer(e);
+    canvas.style.cursor = res.inWater ? 'crosshair' : 'default';
     onHover({ waterX: res.nx, waterY: res.ny, inWater: res.inWater });
   };
 
@@ -63,15 +70,28 @@ export function bindFishingCanvasInput(params: {
     }
     if (e.button !== 0) return;
     ctrl.sound.unlock();
-    const r = canvas.getBoundingClientRect();
-    const res = screenToWaterNorm(
-      e.clientX - r.left,
-      e.clientY - r.top,
-      r.width,
-      r.height,
-      getHorizonRatio(),
-    );
-    if (!res.inWater) return;
+    const res = samplePointer(e);
+
+    const activeRs = ctrl.state.rodStates[ctrl.state.activeSlotIndex];
+    if (activeRs.phase === 'fighting') {
+      pointerDownOnCanvas = true;
+      onReelHold(true);
+      return;
+    }
+    if (activeRs.phase === 'strike' || activeRs.phase === 'nibble') {
+      ctrl.strike();
+      if (ctrl.state.rodStates[ctrl.state.activeSlotIndex].phase === 'fighting') {
+        pointerDownOnCanvas = true;
+        onReelHold(true);
+      }
+      onSync();
+      return;
+    }
+
+    if (!res.inWater) {
+      onHover({ waterX: res.nx, waterY: res.ny, inWater: false });
+      return;
+    }
 
     if (isChumMode()) {
       onChumSpotClick(res.nx, res.ny);
@@ -80,30 +100,29 @@ export function bindFishingCanvasInput(params: {
     }
 
     if (isPinMode()) {
-      ctrl.addPinAt(res.nx, res.ny);
+      // Tapping an existing pin removes it; tapping empty water places a new one.
+      const wbId = ctrl.getActiveWaterbodyId();
+      const removed = wbId ? removePinNear(ctrl.state.userPins, wbId, res.nx, res.ny) : null;
+      if (removed) {
+        ctrl.state.eventFeed.unshift(`📍 Булавка «${removed.label}» убрана.`);
+        ctrl.persist();
+      } else {
+        ctrl.addPinAt(res.nx, res.ny);
+      }
       onPinPlaced();
       onSync();
       return;
     }
 
-    const activeRs = ctrl.state.rodStates[ctrl.state.activeSlotIndex];
-    if (activeRs.phase === 'fighting') {
-      pointerDownOnCanvas = true;
-      onReelHold(true);
-    } else if (activeRs.phase === 'strike' || activeRs.phase === 'nibble') {
-      ctrl.strike();
-      if (ctrl.state.rodStates[ctrl.state.activeSlotIndex].phase === 'fighting') {
-        pointerDownOnCanvas = true;
-        onReelHold(true);
-      }
-      onSync();
-    } else {
-      ctrl.castAt(res.nx, res.ny);
-      onSync();
-    }
+    ctrl.castAt(res.nx, res.ny);
+    onSync();
   };
 
   const onContextMenu = (e: MouseEvent): void => {
+    if (pointerDownOnCanvas) {
+      e.preventDefault();
+      return;
+    }
     if (isChumMode() || isPinMode()) {
       e.preventDefault();
       onCancelModes();

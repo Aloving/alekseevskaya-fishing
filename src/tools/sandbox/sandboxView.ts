@@ -36,7 +36,7 @@ export function openSandboxModal(params: {
   let activeWbId =
     catalogs.region.nodes.find((n) => n.id === state.player.currentNodeId)?.waterbodyId ??
     wbIds[0] ??
-    'buzuluk_bridge';
+    'chiganak';
 
   let config = JSON.parse(exportWaterbodyJson(state.waterbodyConfigs[activeWbId]!)) as WaterbodyConfig;
   let baked = bakeBathymetry(config);

@@ -127,7 +127,7 @@ export function createInitialGameState(
   catalogs: GameCatalogs,
   waterbodies: readonly WaterbodyConfig[],
   seed = 20261223,
-  initialNodeId = 'spot_buzuluk_bridge',
+  initialNodeId = 'spot_chiganak',
 ): GameState {
   const rng = createRng(seed);
   const waterbodyConfigs: Record<string, WaterbodyConfig> = {};

@@ -47,9 +47,39 @@
   transition: height 0.15s;
 }
 
-.af-olive-box.left { left: 10px; width: 356px; max-width: 50%; }
+.af-top-left-stack {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 356px;
+  max-width: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.af-top-left-stack > * {
+  pointer-events: auto;
+}
+
+.af-olive-box.left {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: 100%;
+  max-width: none;
+}
 .af-olive-box.right { right: 10px; width: 235px; max-width: 34%; }
 .af-olive-box.collapsed .af-olive-body { display: none; }
+
+.af-hud-tools {
+  margin-top: 5px;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
 
 .af-olive-head {
   display: flex;
@@ -79,17 +109,12 @@
 
 /* --- Food & Water Bars Under Top-Left Box --- */
 .af-needs-stack {
-  position: absolute;
-  left: 10px;
-  top: 112px;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 5px;
   z-index: 14;
-  transition: top 0.15s;
 }
-
-.af-needs-stack.high { top: 44px; }
 
 .af-rr-need {
   display: flex;
@@ -349,15 +374,23 @@
 .af-wood-btn:hover { filter: brightness(1.15); border-color: #fde68a; }
 .af-wood-btn.alert { color: #fca5a5; border-color: #f87171; }
 
+.af-compass-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
 .af-compass-btn {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: 3px solid #94a3b8;
   background: radial-gradient(circle at 35% 30%, #f8fafc, #334155);
   box-shadow: 0 0 0 2px #261509, 0 4px 10px rgba(0, 0, 0, 0.65);
   cursor: pointer;
-  font-size: 20px;
+  font-size: 19px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -365,6 +398,13 @@
 }
 
 .af-compass-btn:hover { transform: scale(1.07); }
+
+.af-menu-btn {
+  padding: 3px 6px;
+  font-size: 10.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
 
 /* --- Floating Groundbait Spot-Selection & Alert Banner --- */
 .af-chum-overlay {

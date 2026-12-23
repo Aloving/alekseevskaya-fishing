@@ -9,6 +9,7 @@ import { extractProgressSummary, type FetchLike } from './sessionApiClient';
 export interface AuthAccountInfo {
   readonly accountId: string;
   readonly username: string;
+  readonly isAdmin?: boolean;
   readonly createdAt: string;
   readonly lastLoginAt: string;
 }

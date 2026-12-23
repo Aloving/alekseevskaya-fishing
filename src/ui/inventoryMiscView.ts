@@ -3,7 +3,13 @@
  * Food & Water quick provisions, owned Tools/Camping gear, Tackle Tune link, and Backpack/Cabin Chest table.
  */
 import { eatFood } from '../core/camping';
-import { getItemName, transferInventoryLocation } from '../core/inventory';
+import {
+  formatShelfLifeRu,
+  getItemName,
+  getRemainingShelfLifeHours,
+  getSimHours,
+  transferInventoryLocation,
+} from '../core/inventory';
 import type { GameCatalogs, GameState, ItemCategory } from '../core/types';
 
 const CAT_RU: Readonly<Record<ItemCategory, string>> = {
@@ -50,7 +56,7 @@ export function buildInventoryMiscView(params: {
     (i) => i.category === 'food' && i.storedIn === 'backpack' && i.quantity > 0,
   );
   if (edibles.length === 0) {
-    foodBtns.innerHTML = '<small style="color:#fef3c7;">Еды и воды нет — купите в магазине «У Михалыча».</small>';
+    foodBtns.innerHTML = '<small style="color:#fef3c7;">Еды и воды нет — купите в магазине «Клёвый».</small>';
   } else {
     for (const item of edibles) {
       const btn = document.createElement('button');
@@ -87,7 +93,7 @@ export function buildInventoryMiscView(params: {
   const gearList = document.createElement('div');
   gearList.style.cssText = 'font-size:11px;color:#ecfccb;display:flex;flex-direction:column;gap:3px;';
   if (gear.length === 0) {
-    gearList.textContent = 'Эхолот, отцеп, котелок и палатка продаются в магазине «У Михалыча».';
+    gearList.textContent = 'Эхолот, отцеп, котелок и палатка продаются в магазине «Клёвый».';
   } else {
     for (const g of gear) {
       const row = document.createElement('div');
@@ -113,21 +119,26 @@ export function buildInventoryMiscView(params: {
   storagePanel.style.padding = '8px';
   storagePanel.innerHTML = `<h4>${chestUnlocked ? '📦 Рюкзак и сундук домика (100 слотов)' : '📦 Все вещи в рюкзаке (купите «Сундук» в домике для хранения)'}</h4>`;
 
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'rr-table-wrap';
   const table = document.createElement('table');
-  table.className = 'af-table';
+  table.className = 'af-table rr-misc-table';
   table.style.fontSize = '11px';
   table.innerHTML =
-    '<thead><tr><th>Предмет</th><th>Тип</th><th>Кол-во</th><th>Прочн.</th><th>Место</th><th></th></tr></thead>';
+    '<thead><tr><th>Предмет</th><th class="af-col-hide-sm">Тип</th><th>Кол-во</th><th>Прочн.</th><th class="af-col-hide-sm">Место</th><th></th></tr></thead>';
   const tbody = document.createElement('tbody');
+  const nowHours = getSimHours(state.player);
   for (const item of state.inventory) {
     const tr = document.createElement('tr');
     const name = getItemName(catalogs.shop, item.category, item.itemId);
+    const leftHours = getRemainingShelfLifeHours(item, nowHours);
+    const condLabel = leftHours !== null ? `⏳ ${formatShelfLifeRu(leftHours)}` : `${Math.round(item.durability * 100)}%`;
     tr.innerHTML = `
       <td>${name}</td>
-      <td>${CAT_RU[item.category]}</td>
+      <td class="af-col-hide-sm">${CAT_RU[item.category]}</td>
       <td>${item.quantity}</td>
-      <td>${Math.round(item.durability * 100)}%</td>
-      <td>${item.storedIn === 'backpack' ? 'Рюкзак' : 'Сундук'}</td>
+      <td>${condLabel}</td>
+      <td class="af-col-hide-sm">${item.storedIn === 'backpack' ? 'Рюкзак' : 'Сундук'}</td>
     `;
     const tdAct = document.createElement('td');
     if (chestUnlocked) {
@@ -151,7 +162,8 @@ export function buildInventoryMiscView(params: {
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
-  storagePanel.appendChild(table);
+  tableWrap.appendChild(table);
+  storagePanel.appendChild(tableWrap);
 
   wrap.append(topRow, storagePanel);
   return wrap;

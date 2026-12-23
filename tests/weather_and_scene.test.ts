@@ -41,8 +41,8 @@ describe('Weather, Reed-Safe Masking, Custom Bottom & Edge Cases', () => {
 
   it('weather condition changes species bite rates (e.g. storm vs clear)', () => {
     const state = createInitialGameState(catalogs, waterbodies, 101);
-    const wb = state.waterbodyConfigs['buzuluk_bridge']!;
-    const eco = state.ecosystems['buzuluk_bridge']!;
+    const wb = state.waterbodyConfigs['chiganak']!;
+    const eco = state.ecosystems['chiganak']!;
     const baked = bakeBathymetry(wb);
     const sample = sampleBathymetry(baked, 0.5, 0.5);
     const bait = catalogs.shop.baits.find((b) => b.id === 'worm')!;
@@ -66,21 +66,21 @@ describe('Weather, Reed-Safe Masking, Custom Bottom & Edge Cases', () => {
   });
 
   it('keeps water ripple & raindrop splash animations off foreground reeds', () => {
-    const buzuluk = waterbodies.find((w) => w.id === 'buzuluk_bridge')!;
-    const baked = bakeBathymetry(buzuluk);
+    const chiganak = waterbodies.find((w) => w.id === 'chiganak')!;
+    const baked = bakeBathymetry(chiganak);
     // Open center channel must allow water animations
-    expect(isOpenWaterVisual(baked, buzuluk, 0.5, 0.5)).toBe(true);
-    // Foreground left/right photo reeds must block ripples/splash rings
-    expect(isOpenWaterVisual(baked, buzuluk, 0.1, 0.6)).toBe(false);
-    expect(isOpenWaterVisual(baked, buzuluk, 0.9, 0.5)).toBe(false);
+    expect(isOpenWaterVisual(baked, chiganak, 0.5, 0.5)).toBe(true);
+    // Left/right lily & reed belts must block ripples/splash rings
+    expect(isOpenWaterVisual(baked, chiganak, 0.18, 0.44)).toBe(false);
+    expect(isOpenWaterVisual(baked, chiganak, 0.8, 0.5)).toBe(false);
     // Out of bounds blocked
-    expect(isOpenWaterVisual(baked, buzuluk, 0.0, 0.5)).toBe(false);
+    expect(isOpenWaterVisual(baked, chiganak, 0.0, 0.5)).toBe(false);
   });
 
   it('supports painting custom bottom (pit, sandbar, reed, snag) via sandbox tools', () => {
     const state = createInitialGameState(catalogs, waterbodies, 77);
-    const eco = state.ecosystems['buzuluk_bridge']!;
-    let cfg = state.waterbodyConfigs['buzuluk_bridge']!;
+    const eco = state.ecosystems['chiganak']!;
+    let cfg = state.waterbodyConfigs['chiganak']!;
     const baseDepth = sampleBathymetry(bakeBathymetry(cfg), 0.5, 0.45).depthMeters;
     const rng = createRng(9);
 
@@ -101,7 +101,7 @@ describe('Weather, Reed-Safe Masking, Custom Bottom & Edge Cases', () => {
 
   it('handles snag break, pike bite-off without steel leader, and rod break edge cases', () => {
     const state = createInitialGameState(catalogs, waterbodies, 33);
-    const baked = bakeBathymetry(state.waterbodyConfigs['buzuluk_bridge']!);
+    const baked = bakeBathymetry(state.waterbodyConfigs['chiganak']!);
     const rng = createRng(11);
     castRig(state, 0, 0.5, 0.6, baked, catalogs, rng);
     state.rodStates[0].phase = 'snagged';

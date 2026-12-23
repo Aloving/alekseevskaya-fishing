@@ -17,6 +17,7 @@ import type {
 export const STARTING_MONEY = 350;
 export const MAX_MONEY = 100_000_000;
 export const MAX_KEEPNET_SIZE = 200;
+export const DEFAULT_LIVE_BAIT_MAX_WEIGHT_KG = 0.1;
 
 interface ServerShopItemBase {
   readonly id: string;
@@ -26,6 +27,7 @@ interface ServerShopItemBase {
 
 interface ServerBaitDef extends ServerShopItemBase {
   readonly packQty: number;
+  readonly shelfLifeGameHours?: number;
 }
 
 interface ServerFoodCampDef extends ServerShopItemBase {
@@ -62,6 +64,7 @@ export interface ServerEconomySpeciesDef {
   readonly id: string;
   readonly name: string;
   readonly canBeLiveBait: boolean;
+  readonly liveBaitMaxWeightKg?: number;
   readonly minWeightKg: number;
   readonly maxWeightKg: number;
   readonly trophyWeightKg: number;
@@ -136,12 +139,28 @@ export function cloneServerEconomy(eco: ServerEconomyState): ServerEconomyState 
   };
 }
 
+function normalizeSimHours(raw: number | undefined): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 5.5;
+  return Math.max(0, Math.min(2_400_000, raw));
+}
+
+function computeServerBaitExpiresAt(
+  shop: ServerShopCatalog,
+  itemId: string,
+  currentSimHours: number | undefined,
+): number | undefined {
+  const def = shop.baits.find((b) => b.id === itemId);
+  if (!def || !def.shelfLifeGameHours || def.shelfLifeGameHours <= 0) return undefined;
+  return Math.round((normalizeSimHours(currentSimHours) + def.shelfLifeGameHours) * 100) / 100;
+}
+
 function addServerItem(
   eco: ServerEconomyState,
   category: ServerItemCategory,
   itemId: string,
   quantity: number,
   storedIn: 'backpack' | 'cabin_chest' = 'backpack',
+  expiresAtHours?: number,
 ): ServerInventoryItem {
   const stackable =
     category === 'bait' || category === 'groundbait' || category === 'food' || category === 'hook';
@@ -151,7 +170,10 @@ function addServerItem(
         i.itemId === itemId &&
         i.category === category &&
         i.storedIn === storedIn &&
-        i.durability > 0.99,
+        i.durability > 0.99 &&
+        (expiresAtHours === undefined
+          ? i.expiresAtHours === undefined
+          : i.expiresAtHours !== undefined && Math.abs(i.expiresAtHours - expiresAtHours) <= 1.0),
     );
     if (existing) {
       existing.quantity += quantity;
@@ -165,6 +187,7 @@ function addServerItem(
     quantity,
     durability: 1.0,
     storedIn,
+    ...(expiresAtHours !== undefined ? { expiresAtHours } : {}),
   };
   eco.inventory.push(created);
   return created;
@@ -253,6 +276,9 @@ export function hydrateServerEconomy(
                 ? Math.max(0, Math.min(1, it['durability']))
                 : 1,
             storedIn: it['storedIn'] === 'cabin_chest' && upgrades['cabin_chest'] ? 'cabin_chest' : 'backpack',
+            ...(typeof it['expiresAtHours'] === 'number' && Number.isFinite(it['expiresAtHours'])
+              ? { expiresAtHours: Math.round(it['expiresAtHours'] * 100) / 100 }
+              : {}),
           });
         }
       }
@@ -279,7 +305,7 @@ export function hydrateServerEconomy(
             caughtDay:
               typeof f['caughtDay'] === 'number' && Number.isFinite(f['caughtDay']) ? Math.max(1, Math.floor(f['caughtDay'])) : 1,
             caughtWaterbodyId:
-              typeof f['caughtWaterbodyId'] === 'string' ? f['caughtWaterbodyId'] : 'buzuluk_bridge',
+              typeof f['caughtWaterbodyId'] === 'string' ? f['caughtWaterbodyId'] : 'chiganak',
             isTrophy: clampedW >= sp.trophyWeightKg,
             usedAsLiveBait: false,
             smoked: Boolean(f['smoked']) && Boolean(upgrades['cabin_smoker']),
@@ -390,6 +416,7 @@ export function applyServerBuyShopItem(
   category: ServerItemCategory,
   itemId: string,
   catalogs = loadServerEconomyCatalogs(),
+  currentSimHours?: number,
 ): EconomyOpResult<{ readonly spent: number; readonly name: string; readonly item: ServerInventoryItem }> {
   const prod = resolveServerShopProduct(eco, catalogs.shop, category, itemId);
   if (!prod) return { ok: false, error: 'ITEM_NOT_FOUND', economy: cloneServerEconomy(eco) };
@@ -397,7 +424,8 @@ export function applyServerBuyShopItem(
   if (eco.money < prod.price) return { ok: false, error: 'NOT_ENOUGH_MONEY', economy: cloneServerEconomy(eco) };
 
   eco.money = Math.max(0, eco.money - prod.price);
-  const item = addServerItem(eco, category, itemId, prod.qty, 'backpack');
+  const expiresAtHours = category === 'bait' ? computeServerBaitExpiresAt(catalogs.shop, itemId, currentSimHours) : undefined;
+  const item = addServerItem(eco, category, itemId, prod.qty, 'backpack', expiresAtHours);
   return { ok: true, spent: prod.price, name: prod.name, item: { ...item }, economy: cloneServerEconomy(eco) };
 }
 
@@ -468,7 +496,7 @@ export function applyServerRegisterCatch(
 
   const wbId = catalogs.waterbodyIds.has(input.caughtWaterbodyId)
     ? input.caughtWaterbodyId
-    : 'buzuluk_bridge';
+    : 'chiganak';
 
   const fish: ServerKeepnetFish = {
     id: fishId,
@@ -538,6 +566,7 @@ export function applyServerConvertToLiveBait(
   eco: ServerEconomyState,
   fishId: number,
   catalogs = loadServerEconomyCatalogs(),
+  currentSimHours?: number,
 ): EconomyOpResult<{ readonly baitId: string; readonly baitName: string }> {
   const idx = eco.keepnet.findIndex((f) => f.id === fishId);
   const fish = idx >= 0 ? eco.keepnet[idx] : undefined;
@@ -546,9 +575,14 @@ export function applyServerConvertToLiveBait(
   if (!sp || !sp.canBeLiveBait || fish.smoked) {
     return { ok: false, error: 'NOT_LIVE_BAIT_SPECIES', economy: cloneServerEconomy(eco) };
   }
+  const maxLiveBaitKg = sp.liveBaitMaxWeightKg ?? DEFAULT_LIVE_BAIT_MAX_WEIGHT_KG;
+  if (fish.weightKg > maxLiveBaitKg + 1e-6) {
+    return { ok: false, error: 'FISH_TOO_LARGE_FOR_LIVE_BAIT', economy: cloneServerEconomy(eco) };
+  }
   eco.keepnet.splice(idx, 1);
   const baitId = sp.id === 'bleak' || sp.id === 'rudd' ? 'bleak_live' : 'gudgeon_live';
-  addServerItem(eco, 'bait', baitId, 1, 'backpack');
+  const expiresAtHours = computeServerBaitExpiresAt(catalogs.shop, baitId, currentSimHours);
+  addServerItem(eco, 'bait', baitId, 1, 'backpack', expiresAtHours);
   const baitDef = catalogs.shop.baits.find((b) => b.id === baitId);
   return { ok: true, baitId, baitName: baitDef?.name ?? baitId, economy: cloneServerEconomy(eco) };
 }
@@ -612,8 +646,20 @@ export function reconcileClientSync(
 
   const raw = clientState as Record<string, unknown>;
   const hasChest = Boolean(nextEco.cabinUpgrades['cabin_chest']);
+  const rawPlayerObj =
+    raw['player'] && typeof raw['player'] === 'object' && !Array.isArray(raw['player'])
+      ? (raw['player'] as Record<string, unknown>)
+      : null;
+  const clientSimHours =
+    rawPlayerObj &&
+    typeof rawPlayerObj['simDay'] === 'number' &&
+    Number.isFinite(rawPlayerObj['simDay']) &&
+    typeof rawPlayerObj['simHour'] === 'number' &&
+    Number.isFinite(rawPlayerObj['simHour'])
+      ? Math.max(0, (rawPlayerObj['simDay'] - 1) * 24 + rawPlayerObj['simHour'])
+      : null;
 
-  // 1. Reconcile inventory: only keep items already owned on the server, never increase qty/durability
+  // 1. Reconcile inventory: only keep items already owned on the server, never increase qty/durability/expiry
   if (Array.isArray(raw['inventory'])) {
     const clientById = new Map<string, Record<string, unknown>>();
     for (const entry of raw['inventory'] as unknown[]) {
@@ -623,9 +669,12 @@ export function reconcileClientSync(
     }
     const reconciledInv: ServerInventoryItem[] = [];
     for (const sItem of nextEco.inventory) {
+      if (sItem.expiresAtHours !== undefined && clientSimHours !== null && clientSimHours >= sItem.expiresAtHours) {
+        continue;
+      }
       const cItem = clientById.get(sItem.instanceId);
       if (!cItem) {
-        // Legitimate consumption/breakage (e.g., broke hook/leader/rod, ate last food, used last bait)
+        // Legitimate consumption/breakage/spoilage (e.g., broke hook/leader/rod, ate last food, expired bait)
         continue;
       }
       const cQty = typeof cItem['quantity'] === 'number' && Number.isFinite(cItem['quantity'])
@@ -647,6 +696,7 @@ export function reconcileClientSync(
         quantity: safeQty,
         durability: safeDur,
         storedIn: safeLoc,
+        ...(sItem.expiresAtHours !== undefined ? { expiresAtHours: sItem.expiresAtHours } : {}),
       });
     }
     nextEco.inventory = reconciledInv;

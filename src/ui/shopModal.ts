@@ -1,5 +1,5 @@
 /**
- * Russian Fishing 1.6 Classic Shop «У Михалыча» Modal (ref: russkaya-ribalka-big-7.jpg):
+ * Russian Fishing 1.6 Classic Shop «Клёвый» Modal (ref: russkaya-ribalka-big-7.jpg):
  * - Top 3 columns: Left olive price/info/buy panel | Center white product showcase | Right classic listbox
  * - Double-click item in listbox OR click "Купить" to buy immediately!
  * - Bottom grassy meadow strip with wooden category tiles (including dedicated Food & Water tab!),
@@ -30,21 +30,18 @@ export function openShopModal(params: {
   const backdrop = document.createElement('div');
   backdrop.className = 'af-modal-backdrop';
   const modal = document.createElement('div');
-  modal.className = 'af-modal rr-modal';
-  modal.style.width = 'min(860px, 100%)';
-  modal.style.height = 'min(610px, 100%)';
+  modal.className = 'af-modal rr-modal rr-shop-modal';
 
   const header = document.createElement('div');
   header.className = 'af-modal-header';
-  header.innerHTML = '<h3>🛒 Магазин «У Михалыча» (ст. Алексеевская)</h3>';
+  header.innerHTML = '<h3>🛒 Магазин «Клёвый» (ст. Алексеевская)</h3>';
   const headClose = document.createElement('button');
   headClose.className = 'rr-green-btn';
   headClose.textContent = 'Назад ▸';
   header.appendChild(headClose);
 
   const body = document.createElement('div');
-  body.className = 'af-modal-body';
-  body.style.overflow = 'hidden';
+  body.className = 'af-modal-body rr-shop-body';
 
   const meadow = document.createElement('div');
   meadow.className = 'rr-meadow-bar';
@@ -95,7 +92,7 @@ export function openShopModal(params: {
       ? state.inventory.filter((i) => i.itemId === sel.id).reduce((s, i) => s + i.quantity, 0)
       : 0;
     leftTop.innerHTML = `
-      <div style="font-size:15px;font-weight:900;color:#fef08a;line-height:1.15;">АЛЕКСЕЕВСКАЯ<br/><span style="font-size:11px;color:#d9f99d;">У МИХАЛЫЧА</span></div>
+      <div style="font-size:15px;font-weight:900;color:#fef08a;line-height:1.15;">АЛЕКСЕЕВСКАЯ<br/><span style="font-size:11px;color:#d9f99d;">МАГАЗИН «КЛЁВЫЙ»</span></div>
       ${sel ? `
         <div style="font-size:16px;font-weight:900;color:#ffffff;">Цена: ${sel.price} ₽</div>
         <div style="font-size:11px;color:#d9f99d;">В наличии у вас: <b>${ownedQty}</b></div>

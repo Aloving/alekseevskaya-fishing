@@ -100,7 +100,7 @@ export function openPlayerMenuModal(params: PlayerMenuParams): () => void {
     sumLeft.append(sumName, sumMeta);
     const sumBadge = document.createElement('span');
     sumBadge.className = `af-badge-pill ${snap.isRegistered ? 'reg' : 'guest'}`;
-    sumBadge.textContent = snap.isRegistered ? '✓ Зарегистрирован' : 'Гость (сессия)';
+    sumBadge.textContent = snap.isAdmin ? '👑 Администратор' : snap.isRegistered ? '✓ Зарегистрирован' : 'Гость (сессия)';
     sumRow.append(sumLeft, sumBadge);
     summary.appendChild(sumRow);
     body.appendChild(summary);
@@ -112,7 +112,9 @@ export function openPlayerMenuModal(params: PlayerMenuParams): () => void {
       rH4.textContent = 'Аккаунт активен';
       const rP = document.createElement('p');
       rP.style.cssText = 'margin:0 0 10px;font-size:12px;color:#cbd5e1;';
-      rP.textContent = `Ник: ${snap.username ?? snap.playerName}. Вам доступен общий чат и облачное сохранение прогресса между устройствами.`;
+      rP.textContent = snap.isAdmin
+        ? `Ник: ${snap.username ?? snap.playerName}. Аккаунт с правами администратора — открыты общий чат, облачное сохранение и раздел «Экосистема».`
+        : `Ник: ${snap.username ?? snap.playerName}. Вам доступен общий чат и облачное сохранение прогресса между устройствами.`;
       regCard.append(rH4, rP);
       const row = document.createElement('div');
       row.className = 'af-row';

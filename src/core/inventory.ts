@@ -1,4 +1,5 @@
 export * from './inventory/catalogLookup';
+export * from './inventory/liveBaitOps';
 export * from './inventory/storageOps';
 export * from './inventory/rigBuilder';
 export * from './inventory/shopEconomy';

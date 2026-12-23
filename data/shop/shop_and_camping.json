@@ -10,7 +10,8 @@
       "lengthMeters": 3.5,
       "castRangeMeters": 11.5,
       "durability": 1.0,
-      "price": 0
+      "price": 0,
+      "image": "./assets/shop/rod_bamboo_old.jpg"
     },
     "guaranteedItems": [
       {
@@ -53,7 +54,8 @@
       "maxLoadKg": 3.5,
       "lengthMeters": 3.6,
       "castRangeMeters": 13.5,
-      "price": 120
+      "price": 120,
+      "image": "./assets/shop/rod_bamboo_old.jpg"
     },
     {
       "id": "rod_volzhanka_500",
@@ -62,7 +64,8 @@
       "maxLoadKg": 5.5,
       "lengthMeters": 5.0,
       "castRangeMeters": 17,
-      "price": 850
+      "price": 850,
+      "image": "./assets/shop/rod_volzhanka_500.jpg"
     },
     {
       "id": "rod_match_600",
@@ -71,7 +74,8 @@
       "maxLoadKg": 7.5,
       "lengthMeters": 6.0,
       "castRangeMeters": 26,
-      "price": 1850
+      "price": 1850,
+      "image": "./assets/shop/rod_match_600.jpg"
     },
     {
       "id": "rod_mikado_feeder_360",
@@ -80,7 +84,8 @@
       "maxLoadKg": 10.5,
       "lengthMeters": 3.6,
       "castRangeMeters": 45,
-      "price": 2400
+      "price": 2400,
+      "image": "./assets/shop/rod_mikado_feeder_360.jpg"
     },
     {
       "id": "rod_carp_heavy_390",
@@ -89,7 +94,8 @@
       "maxLoadKg": 18.0,
       "lengthMeters": 3.9,
       "castRangeMeters": 60,
-      "price": 5200
+      "price": 5200,
+      "image": "./assets/shop/rod_carp_heavy_390.jpg"
     },
     {
       "id": "rod_spin_local_240",
@@ -98,7 +104,8 @@
       "maxLoadKg": 8.5,
       "lengthMeters": 2.4,
       "castRangeMeters": 42,
-      "price": 1950
+      "price": 1950,
+      "image": "./assets/shop/rod_spin_local_240.jpg"
     }
   ],
   "reels": [
@@ -107,28 +114,32 @@
       "name": "Инерционная «Невская»",
       "dragPowerKg": 2.5,
       "retrieveSpeedMps": 0.95,
-      "price": 250
+      "price": 250,
+      "image": "./assets/shop/reel_nevskaya.jpg"
     },
     {
       "id": "reel_cobra_240",
       "name": "Кобра CB-240",
       "dragPowerKg": 5.5,
       "retrieveSpeedMps": 1.4,
-      "price": 680
+      "price": 680,
+      "image": "./assets/shop/reel_cobra_240.jpg"
     },
     {
       "id": "reel_feeder_4000",
       "name": "Силовая фидерная 4000",
       "dragPowerKg": 11.0,
       "retrieveSpeedMps": 1.65,
-      "price": 2300
+      "price": 2300,
+      "image": "./assets/shop/reel_feeder_4000.jpg"
     },
     {
       "id": "reel_carp_6000",
       "name": "Карповая с байтраннером 6000",
       "dragPowerKg": 16.5,
       "retrieveSpeedMps": 1.8,
-      "price": 4600
+      "price": 4600,
+      "image": "./assets/shop/reel_carp_6000.jpg"
     }
   ],
   "lines": [
@@ -138,7 +149,8 @@
       "breakLoadKg": 1.7,
       "diameterMm": 0.16,
       "lengthMeters": 100,
-      "price": 55
+      "price": 55,
+      "image": "./assets/shop/line_mono.jpg"
     },
     {
       "id": "line_klinskaya_018",
@@ -146,7 +158,8 @@
       "breakLoadKg": 2.1,
       "diameterMm": 0.18,
       "lengthMeters": 100,
-      "price": 65
+      "price": 65,
+      "image": "./assets/shop/line_mono.jpg"
     },
     {
       "id": "line_klinskaya_022",
@@ -154,7 +167,8 @@
       "breakLoadKg": 4.2,
       "diameterMm": 0.22,
       "lengthMeters": 100,
-      "price": 95
+      "price": 95,
+      "image": "./assets/shop/line_mono.jpg"
     },
     {
       "id": "line_mono_028",
@@ -162,7 +176,8 @@
       "breakLoadKg": 7.8,
       "diameterMm": 0.28,
       "lengthMeters": 150,
-      "price": 190
+      "price": 190,
+      "image": "./assets/shop/line_mono.jpg"
     },
     {
       "id": "line_braid_018",
@@ -170,7 +185,8 @@
       "breakLoadKg": 13.5,
       "diameterMm": 0.18,
       "lengthMeters": 150,
-      "price": 620
+      "price": 620,
+      "image": "./assets/shop/line_braid.jpg"
     }
   ],
   "leaders": [
@@ -180,7 +196,8 @@
       "breakLoadKg": 1.5,
       "diameterMm": 0.14,
       "antiBiteOff": false,
-      "price": 40
+      "price": 40,
+      "image": "./assets/shop/leader_mono.jpg"
     },
     {
       "id": "leader_mono_020",
@@ -188,7 +205,8 @@
       "breakLoadKg": 3.4,
       "diameterMm": 0.2,
       "antiBiteOff": false,
-      "price": 55
+      "price": 55,
+      "image": "./assets/shop/leader_mono.jpg"
     },
     {
       "id": "leader_steel_12",
@@ -196,7 +214,8 @@
       "breakLoadKg": 12.0,
       "diameterMm": 0.3,
       "antiBiteOff": true,
-      "price": 110
+      "price": 110,
+      "image": "./assets/shop/leader_steel.jpg"
     }
   ],
   "hooksAndTools": [
@@ -205,21 +224,24 @@
       "name": "Крючок №10 (уклейка/плотва/пескарь)",
       "size": 10,
       "weedless": false,
-      "price": 25
+      "price": 25,
+      "image": "./assets/shop/hook_pack.jpg"
     },
     {
       "id": "hook_universal_6",
       "name": "Крючок №6 (карась/лещ/голавль)",
       "size": 6,
       "weedless": false,
-      "price": 40
+      "price": 40,
+      "image": "./assets/shop/hook_pack.jpg"
     },
     {
       "id": "hook_carp_2",
       "name": "Карповый крючок №2",
       "size": 2,
       "weedless": false,
-      "price": 65
+      "price": 65,
+      "image": "./assets/shop/hook_pack.jpg"
     },
     {
       "id": "hook_offset_weedless",
@@ -228,27 +250,31 @@
       "weedless": true,
       "snagFactor": 0.35,
       "hookupPenalty": 0.15,
-      "price": 90
+      "price": 90,
+      "image": "./assets/shop/hook_offset.jpg"
     },
     {
       "id": "tool_lure_retriever",
       "name": "Отцеп для коряг (спасает приманки)",
       "snagEscapeBonus": 0.55,
-      "price": 380
+      "price": 380,
+      "image": "./assets/shop/tool_lure_retriever.jpg"
     },
     {
       "id": "tool_echo_basic",
       "name": "Эхолот «Практик» (глубина и бровки)",
       "revealRadiusNorm": 0.06,
       "showsSnags": false,
-      "price": 1600
+      "price": 1600,
+      "image": "./assets/shop/tool_echo_basic.jpg"
     },
     {
       "id": "tool_echo_pro",
       "name": "Эхолот структурный (видит коряги)",
       "revealRadiusNorm": 0.11,
       "showsSnags": true,
-      "price": 4200
+      "price": 4200,
+      "image": "./assets/shop/tool_echo_pro.jpg"
     }
   ],
   "baits": [
@@ -258,7 +284,8 @@
       "category": "dough",
       "isOrganic": true,
       "packQty": 30,
-      "price": 20
+      "price": 20,
+      "image": "./assets/baits/bread.jpg"
     },
     {
       "id": "pearl_barley",
@@ -275,7 +302,8 @@
       "category": "dough",
       "isOrganic": true,
       "packQty": 25,
-      "price": 45
+      "price": 45,
+      "image": "./assets/baits/mastyrka.jpg"
     },
     {
       "id": "curd_dough",
@@ -301,7 +329,8 @@
       "category": "dough",
       "isOrganic": true,
       "packQty": 30,
-      "price": 55
+      "price": 55,
+      "image": "./assets/baits/corn.jpg"
     },
     {
       "id": "worm",
@@ -309,7 +338,8 @@
       "category": "worm",
       "isOrganic": true,
       "packQty": 30,
-      "price": 40
+      "price": 40,
+      "image": "./assets/baits/worm.jpg"
     },
     {
       "id": "nightcrawler",
@@ -317,7 +347,8 @@
       "category": "worm",
       "isOrganic": true,
       "packQty": 15,
-      "price": 85
+      "price": 85,
+      "image": "./assets/baits/nightcrawler.jpg"
     },
     {
       "id": "maggot",
@@ -325,7 +356,8 @@
       "category": "larva",
       "isOrganic": true,
       "packQty": 40,
-      "price": 45
+      "price": 45,
+      "image": "./assets/baits/maggot.jpg"
     },
     {
       "id": "bloodworm",
@@ -333,7 +365,8 @@
       "category": "larva",
       "isOrganic": true,
       "packQty": 40,
-      "price": 65
+      "price": 65,
+      "image": "./assets/baits/bloodworm.jpg"
     },
     {
       "id": "grasshopper",
@@ -341,7 +374,8 @@
       "category": "insect",
       "isOrganic": true,
       "packQty": 20,
-      "price": 75
+      "price": 75,
+      "image": "./assets/baits/grasshopper.jpg"
     },
     {
       "id": "may_beetle",
@@ -349,7 +383,8 @@
       "category": "insect",
       "isOrganic": true,
       "packQty": 15,
-      "price": 95
+      "price": 95,
+      "image": "./assets/baits/may_beetle.jpg"
     },
     {
       "id": "boilie_sweet",
@@ -357,7 +392,8 @@
       "category": "boilie",
       "isOrganic": true,
       "packQty": 20,
-      "price": 140
+      "price": 140,
+      "image": "./assets/baits/boilie_sweet.jpg"
     },
     {
       "id": "gudgeon_live",
@@ -366,6 +402,7 @@
       "category": "live_bait",
       "isOrganic": true,
       "packQty": 10,
+      "shelfLifeGameHours": 36,
       "price": 120
     },
     {
@@ -374,7 +411,9 @@
       "category": "live_bait",
       "isOrganic": true,
       "packQty": 10,
-      "price": 100
+      "shelfLifeGameHours": 24,
+      "price": 100,
+      "image": "./assets/baits/bleak_live.jpg"
     },
     {
       "id": "jig_silicone",
@@ -382,7 +421,8 @@
       "category": "lure",
       "isOrganic": false,
       "packQty": 3,
-      "price": 160
+      "price": 160,
+      "image": "./assets/baits/jig_silicone.jpg"
     },
     {
       "id": "spoon_metal",
@@ -390,7 +430,8 @@
       "category": "lure",
       "isOrganic": false,
       "packQty": 1,
-      "price": 190
+      "price": 190,
+      "image": "./assets/baits/spoon_metal.jpg"
     },
     {
       "id": "wobbler_crank",
@@ -398,7 +439,8 @@
       "category": "lure",
       "isOrganic": false,
       "packQty": 1,
-      "price": 320
+      "price": 320,
+      "image": "./assets/baits/wobbler_crank.jpg"
     }
   ],
   "groundbaits": [
@@ -414,7 +456,8 @@
         "crucian",
         "bleak"
       ],
-      "price": 45
+      "price": 45,
+      "image": "./assets/shop/groundbait_pack.jpg"
     },
     {
       "id": "gb_bream_garlic",
@@ -427,7 +470,8 @@
         "silver_bream",
         "ide"
       ],
-      "price": 135
+      "price": 135,
+      "image": "./assets/shop/groundbait_pack.jpg"
     },
     {
       "id": "gb_crucian_tench",
@@ -440,7 +484,8 @@
         "tench",
         "rudd"
       ],
-      "price": 120
+      "price": 120,
+      "image": "./assets/shop/groundbait_pack.jpg"
     },
     {
       "id": "gb_carp_sweet",
@@ -453,7 +498,8 @@
         "ide",
         "bream"
       ],
-      "price": 190
+      "price": 190,
+      "image": "./assets/shop/groundbait_pack.jpg"
     }
   ],
   "groundbaitFlavors": [
@@ -539,21 +585,24 @@
       "hungerRestore": 36,
       "thirstRestore": 10,
       "energyRestore": 8,
-      "price": 40
+      "price": 40,
+      "image": "./assets/shop/food_boiled_eggs.jpg"
     },
     {
       "id": "food_salo_bread",
       "name": "Бутерброд с салом и луком",
       "hungerRestore": 48,
       "energyRestore": 14,
-      "price": 50
+      "price": 50,
+      "image": "./assets/shop/food_salo_bread.jpg"
     },
     {
       "id": "drink_spring_water",
       "name": "Родниковая вода 1.5 л",
       "thirstRestore": 58,
       "energyRestore": 8,
-      "price": 25
+      "price": 25,
+      "image": "./assets/shop/drink_spring_water.jpg"
     },
     {
       "id": "drink_kvas",
@@ -578,13 +627,15 @@
       "hungerRestore": 80,
       "energyRestore": 25,
       "requiresFishKg": 0.4,
-      "price": 0
+      "price": 0,
+      "image": "./assets/shop/food_campfire_ukha.jpg"
     },
     {
       "id": "camp_kettle",
       "name": "Котелок и спички (готовка ухи на берегу)",
       "permanentTool": true,
-      "price": 320
+      "price": 320,
+      "image": "./assets/shop/camp_kettle.jpg"
     },
     {
       "id": "camp_tent_basic",
@@ -592,7 +643,8 @@
       "permanentTool": true,
       "maxSleepEnergy": 75,
       "rainProtection": 0.65,
-      "price": 1100
+      "price": 1100,
+      "image": "./assets/shop/camp_tent_basic.jpg"
     }
   ],
   "cabinUpgrades": [

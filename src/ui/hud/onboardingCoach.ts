@@ -4,6 +4,7 @@
  * then automatically hides (and can be dismissed anytime).
  */
 import type { GameState } from '../../core/types';
+import { pickHint } from './touchHints';
 
 type CoachTone = 'info' | 'strike' | 'fight' | 'danger';
 
@@ -24,14 +25,20 @@ function resolveCoachPrompt(state: GameState): CoachPrompt | null {
   if (rs.phase === 'strike') {
     return {
       tone: 'strike',
-      html: '⚡ <b>ПОКЛЁВКА!</b> Нажмите <b>[Space]</b> или кликните по воде прямо сейчас!',
+      html: pickHint(
+        '⚡ <b>ПОКЛЁВКА!</b> Нажмите <b>[Space]</b> или кликните по воде прямо сейчас!',
+        '⚡ <b>ПОКЛЁВКА!</b> Жмите <b>«Подсечь»</b>!',
+      ),
     };
   }
 
   if (rs.phase === 'nibble') {
     return {
       tone: 'info',
-      html: '👀 <b>Рыба пробует наживку...</b> Подождите 1–2 сек до уверенной поклёвки, затем <b>[Space]</b>.',
+      html: pickHint(
+        '👀 <b>Рыба пробует наживку...</b> Подождите 1–2 сек до уверенной поклёвки, затем <b>[Space]</b>.',
+        '👀 <b>Рыба пробует наживку…</b> Ждите уверенной поклёвки.',
+      ),
     };
   }
 
@@ -40,39 +47,57 @@ function resolveCoachPrompt(state: GameState): CoachPrompt | null {
     if (peak >= 0.8) {
       return {
         tone: 'danger',
-        html: `⚠ <b>Красная зона!</b> Отпустите <b>[G]/[H]</b> на секунду или ослабьте фрикцион <b>[Q / −]</b> (сейчас ${slot.dragLevel}/10).`,
+        html: pickHint(
+          `⚠ <b>Красная зона!</b> Отпустите <b>[G]/[H]</b> на секунду или ослабьте фрикцион <b>[Q / −]</b> (сейчас ${slot.dragLevel}/10).`,
+          '⚠ <b>Красная зона!</b> Отпустите «Тянуть» на секунду.',
+        ),
       };
     }
     return {
       tone: 'fight',
-      html: `🎣 <b>Шаг 3/3 · Вываживание:</b> удерживайте <b>[G]</b> или <b>ЛКМ</b>. <b>[H]</b> ускоряет подтяжку, <b>[Q]/[E]</b> — фрикцион (${slot.dragLevel}/10).`,
+      html: pickHint(
+        `🎣 <b>Шаг 3/3 · Вываживание:</b> удерживайте <b>[G]</b> или <b>ЛКМ</b>. <b>[H]</b> ускоряет подтяжку, <b>[Q]/[E]</b> — фрикцион (${slot.dragLevel}/10).`,
+        '🎣 <b>Вываживание:</b> удерживайте <b>«Тянуть»</b>, в красной зоне отпускайте.',
+      ),
     };
   }
 
   if (rs.phase === 'snagged') {
     return {
       tone: 'danger',
-      html: '🪵 <b>Зацеп за корягу!</b> Жмите <b>[Space]</b> (отстрел) или <b>«Отцеп»</b> на панели снизу.',
+      html: pickHint(
+        '🪵 <b>Зацеп за корягу!</b> Жмите <b>[Space]</b> (отстрел) или <b>«Отцеп»</b> на панели снизу.',
+        '🪵 <b>Зацеп!</b> «Отстрел» или «Отцеп» на панели.',
+      ),
     };
   }
 
   if (rs.phase === 'waiting') {
     return {
       tone: 'info',
-      html: '⏳ <b>Шаг 2/3 · Ожидание:</b> следите за поплавком — как уйдёт под воду или в сторону, жмите <b>[Space]</b> или кликните.',
+      html: pickHint(
+        '⏳ <b>Шаг 2/3 · Ожидание:</b> следите за поплавком — как уйдёт под воду или в сторону, жмите <b>[Space]</b> или кликните.',
+        '⏳ <b>Ожидание:</b> как уйдёт поплавок — жмите «Подсечь».',
+      ),
     };
   }
 
   if (caught === 0) {
     return {
       tone: 'info',
-      html: '🎯 <b>Шаг 1/3 · Первый заброс:</b> кликните по воде ближе к берегу (крючок №10 + опарыш уже готовы).',
+      html: pickHint(
+        '🎯 <b>Шаг 1/3 · Первый заброс:</b> кликните по воде ближе к берегу (крючок №10 + опарыш уже готовы).',
+        '🎯 <b>Первый заброс:</b> тапните по воде у берега.',
+      ),
     };
   }
 
   return {
     tone: 'info',
-    html: `🎯 <b>Освоение (${caught}/${ONBOARDING_TARGET_CATCHES}):</b> кликните по воде для заброса · <b>[Space]</b> подсечь · <b>[G]/ЛКМ</b> тянуть.`,
+    html: pickHint(
+      `🎯 <b>Освоение (${caught}/${ONBOARDING_TARGET_CATCHES}):</b> кликните по воде для заброса · <b>[Space]</b> подсечь · <b>[G]/ЛКМ</b> тянуть.`,
+      `🎯 <b>Освоение (${caught}/${ONBOARDING_TARGET_CATCHES}):</b> тап по воде — заброс.`,
+    ),
   };
 }
 

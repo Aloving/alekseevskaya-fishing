@@ -92,7 +92,7 @@ export function openProvisionsModal(params: {
     if (edibles.length === 0) {
       const empty = document.createElement('div');
       empty.style.cssText = 'font-size:12.5px;color:#fef3c7;padding:6px 0;';
-      empty.textContent = 'Запасы еды и воды закончились! Загляните в магазин «У Михалыча» за провизией.';
+      empty.textContent = 'Запасы еды и воды закончились! Загляните в магазин «Клёвый» за провизией.';
       listPanel.appendChild(empty);
     } else {
       const grid = document.createElement('div');

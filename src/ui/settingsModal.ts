@@ -29,7 +29,7 @@ export function openSettingsModal(params: {
   onToggleMute: () => boolean;
   onTestBell?: () => boolean;
   onToggleDepthOverlay: () => boolean;
-  onOpenSandbox: () => void;
+  onOpenSandbox?: () => void;
   onSaveNow: () => void | Promise<boolean>;
   onBackToMenu: () => void;
   onClose: () => void;
@@ -194,11 +194,6 @@ export function openSettingsModal(params: {
       render();
     };
 
-    const sbBtn = document.createElement('button');
-    sbBtn.className = 'af-btn';
-    sbBtn.textContent = '🧪 Редактор дна и песочница';
-    sbBtn.onclick = () => { backdrop.remove(); params.onOpenSandbox(); };
-
     const saveBtn = document.createElement('button');
     saveBtn.className = 'af-btn primary';
     saveBtn.textContent = '💾 Сохранить сейчас';
@@ -215,7 +210,15 @@ export function openSettingsModal(params: {
     menuBtn.textContent = 'Главное меню';
     menuBtn.onclick = () => { backdrop.remove(); params.onBackToMenu(); };
 
-    btnRow.append(bellBtn, sbBtn, saveBtn, menuBtn);
+    btnRow.append(bellBtn);
+    if (params.getSession?.().isAdmin && params.onOpenSandbox) {
+      const sbBtn = document.createElement('button');
+      sbBtn.className = 'af-btn';
+      sbBtn.textContent = '🧪 Редактор дна и песочница';
+      sbBtn.onclick = () => { backdrop.remove(); params.onOpenSandbox?.(); };
+      btnRow.append(sbBtn);
+    }
+    btnRow.append(saveBtn, menuBtn);
     tools.appendChild(btnRow);
     body.append(profileCard, card, tools);
 

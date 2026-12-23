@@ -9,6 +9,7 @@ import { getBestEchoSounder, getSelectedGroundbait } from '../../core/inventory'
 import type { BakedBathymetry, GameCatalogs, GameState, WaterbodyEcosystem } from '../../core/types';
 import { getWeatherEmoji, getWeatherLabelRu } from '../../core/weather';
 import { findWorldNode } from '../../core/worldMap';
+import { isTouchUi, setTextIfChanged, touchify } from './touchHints';
 
 export interface RrOverlayCallbacks {
   readonly onSelectSlot: (idx: 0 | 1 | 2) => void;
@@ -20,11 +21,13 @@ export interface RrOverlayCallbacks {
 }
 
 export class RrHudOverlay {
+  readonly leftColumn: HTMLElement;
   readonly leftBox: HTMLElement;
   readonly rightBox: HTMLElement;
   readonly needsStack: HTMLElement;
 
   private readonly leftTitle: HTMLElement;
+  private readonly rightTitle: HTMLElement;
   private readonly leftBody: HTMLElement;
   private readonly rightBody: HTMLElement;
   private readonly feedList: HTMLElement;
@@ -36,7 +39,9 @@ export class RrHudOverlay {
   private readonly btnChum: HTMLButtonElement;
 
   constructor(cb: RrOverlayCallbacks) {
-    // --- Top-Left Olive Telemetry Panel ---
+    // --- Top-Left Olive Telemetry Panel + Food/Water Stack ---
+    this.leftColumn = document.createElement('div');
+    this.leftColumn.className = 'af-top-left-stack';
     this.leftBox = document.createElement('div');
     this.leftBox.className = 'af-olive-box left';
     const lHead = document.createElement('div');
@@ -57,8 +62,7 @@ export class RrHudOverlay {
     this.leftBody.style.marginTop = '4px';
 
     const toolStrip = document.createElement('div');
-    toolStrip.className = 'af-row';
-    toolStrip.style.cssText = 'margin-top:5px;flex-wrap:nowrap;gap:4px;';
+    toolStrip.className = 'af-row af-hud-tools';
     this.btnDepth = this.mkMiniBtn('Слой дна [O]', () => {
       const on = cb.onToggleDepthMap();
       this.setDepthActive(on);
@@ -94,6 +98,7 @@ export class RrHudOverlay {
     this.foodFill = foodFill;
     this.waterFill = waterFill;
     this.needsStack.append(foodRow, waterRow);
+    this.leftColumn.append(this.leftBox, this.needsStack);
 
     // --- Top-Right Olive Events & Slots Panel ---
     this.rightBox = document.createElement('div');
@@ -101,6 +106,7 @@ export class RrHudOverlay {
     const rHead = document.createElement('div');
     rHead.className = 'af-olive-head';
     const rTitle = document.createElement('span');
+    this.rightTitle = rTitle;
     rTitle.textContent = 'События и удочки:';
     const rToggle = document.createElement('button');
     rToggle.className = 'af-olive-toggle';
@@ -129,8 +135,18 @@ export class RrHudOverlay {
     this.feedList = document.createElement('div');
     this.feedList.style.cssText =
       'background:rgba(28,32,30,0.82);border:1px solid #3c2815;border-radius:3px;padding:5px;max-height:92px;overflow-y:auto;font-size:10.5px;line-height:1.35;color:#e2e8f0;';
-    this.rightBody.append(slotsRow, this.feedList);
-    this.rightBox.append(rHead, this.rightBody);
+    this.rightBody.append(this.feedList);
+    // Slot tabs stay visible even when the events box is collapsed (3 rods are watched at once).
+    this.rightBox.append(rHead, slotsRow, this.rightBody);
+
+    // On phones both top boxes start collapsed; the right one shows the latest event in its header.
+    if (isTouchUi()) {
+      this.leftBox.classList.add('collapsed');
+      this.needsStack.classList.add('high');
+      this.rightBox.classList.add('collapsed');
+      lToggle.textContent = '▼';
+      rToggle.textContent = '▼';
+    }
   }
 
   private mkMiniBtn(label: string, fn: () => void): HTMLButtonElement {
@@ -207,7 +223,11 @@ export class RrHudOverlay {
     this.waterFill.style.width = `${Math.round(state.player.thirst)}%`;
 
     const selGb = getSelectedGroundbait(state);
-    this.btnChum.textContent = selGb ? `🥣 Прикорм (${selGb.portions})` : '🥣 Прикорм [B]';
+    setTextIfChanged(this.btnChum, selGb ? `🥣 Прикорм (${selGb.portions})` : touchify('🥣 Прикорм [B]'));
+    setTextIfChanged(this.btnDepth, touchify('Слой дна [O]'));
+    const pinCount = baked ? state.userPins.filter((p) => p.waterbodyId === baked.waterbodyId).length : 0;
+    setTextIfChanged(this.btnPin, pinCount > 0 ? `📍 Булавка (${pinCount})` : '📍 Булавка');
+    this.btnPin.title = 'Режим булавки: тап по воде — поставить, тап по булавке — убрать';
     this.btnChum.title = selGb
       ? `Выбрана: ${selGb.name} (${selGb.portions} ш.) — нажмите, чтобы выбрать место на воде`
       : 'Прикормка не выбрана — соберите и выберите в рюкзаке [I]';
@@ -225,9 +245,15 @@ export class RrHudOverlay {
         rs.phase === 'strike' ? `[${idx + 1}] !` : rs.phase === 'fighting' ? `[${idx + 1}] ⚡` : `[${idx + 1}]`;
     }
 
+    const latest = (state.eventFeed[0] ?? '').replace(/<[^>]+>/g, '');
+    setTextIfChanged(
+      this.rightTitle,
+      this.rightBox.classList.contains('collapsed') && latest ? touchify(latest) : 'События и удочки:',
+    );
+
     this.feedList.innerHTML = state.eventFeed
       .slice(0, 6)
-      .map((line, i) => `<div style="${i === 0 ? 'color:#fde68a;font-weight:700;' : ''}">${line}</div>`)
+      .map((line, i) => `<div style="${i === 0 ? 'color:#fde68a;font-weight:700;' : ''}">${touchify(line)}</div>`)
       .join('');
   }
 }

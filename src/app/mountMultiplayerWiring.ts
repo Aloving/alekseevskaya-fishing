@@ -44,6 +44,7 @@ export function createMultiplayerWiring(params: {
       client.sendChat(text, {
         nodeId: ctrl.state.player.currentNodeId,
         simHour: ctrl.state.player.simHour,
+        channel: 'location',
       }),
     onPromptRegister,
     isRegistered: () => session.getSnapshot(ctrl.state).isRegistered,

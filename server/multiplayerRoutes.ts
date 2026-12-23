@@ -198,7 +198,7 @@ export async function handleMultiplayerRoute(
       sessionId,
       playerName,
       isRegistered,
-      currentNodeId: sanitizeShortText(body['currentNodeId'], 'spot_buzuluk_bridge', 64),
+      currentNodeId: sanitizeShortText(body['currentNodeId'], 'spot_chiganak', 64),
       screen: sanitizeScreen(body['screen']),
       simDay: Number.isFinite(Number(body['simDay'])) ? Math.max(1, Math.round(Number(body['simDay']))) : 1,
       simHour: Number.isFinite(Number(body['simHour'])) ? Number(body['simHour']) : 5.5,
@@ -226,13 +226,16 @@ export async function handleMultiplayerRoute(
   }
 
   if (method === 'GET' && pathname === '/api/multiplayer/state') {
+    const rawNodeId = url.searchParams.get('nodeId');
+    const nodeId = rawNodeId ? sanitizeShortText(rawNodeId, '', 64) || undefined : undefined;
     const [chatMessages, networkEvents, pools] = await Promise.all([
-      mpStore.getRecentChat(50),
-      mpStore.getRecentEvents(60),
+      mpStore.getRecentChat(50, nodeId),
+      mpStore.getRecentEvents(60, nodeId),
       mpStore.getAllWaterbodyPools(),
     ]);
     sendJson(res, 200, {
       ok: true,
+      nodeId: nodeId ?? null,
       onlinePlayers: hub.getOnlinePlayers(),
       chatMessages,
       networkEvents,
@@ -242,6 +245,8 @@ export async function handleMultiplayerRoute(
   }
 
   if (method === 'GET' && pathname === '/api/multiplayer/stream') {
+    const rawNodeId = url.searchParams.get('nodeId');
+    const nodeId = rawNodeId ? sanitizeShortText(rawNodeId, '', 64) || undefined : undefined;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
@@ -249,13 +254,14 @@ export async function handleMultiplayerRoute(
       'X-Accel-Buffering': 'no',
     });
     res.flushHeaders?.();
-    hub.addSseClient(res);
+    hub.addSseClient(res, nodeId ?? null);
     const [chatMessages, networkEvents, pools] = await Promise.all([
-      mpStore.getRecentChat(50),
-      mpStore.getRecentEvents(60),
+      mpStore.getRecentChat(50, nodeId),
+      mpStore.getRecentEvents(60, nodeId),
       mpStore.getAllWaterbodyPools(),
     ]);
     hub.sendSseEvent(res, 'snapshot', {
+      nodeId: nodeId ?? null,
       onlinePlayers: hub.getOnlinePlayers(),
       chatMessages,
       networkEvents,
@@ -286,12 +292,12 @@ export async function handleMultiplayerRoute(
       sessionId: verified.sessionId,
       accountId: verified.account.accountId,
       playerName: verified.account.username,
-      channel: sanitizeShortText(body['channel'], 'global', 32),
-      nodeId: sanitizeShortText(body['nodeId'], 'spot_buzuluk_bridge', 64),
+      channel: sanitizeShortText(body['channel'], 'location', 32),
+      nodeId: sanitizeShortText(body['nodeId'], 'spot_chiganak', 64),
       simHour: Number.isFinite(Number(body['simHour'])) ? Number(body['simHour']) : 5.5,
       text,
     });
-    hub.broadcast('chat', msg);
+    hub.broadcast('chat', msg, msg.nodeId);
     sendJson(res, 201, { ok: true, message: msg });
     return true;
   }
@@ -311,7 +317,7 @@ export async function handleMultiplayerRoute(
     }
     const eventKind = kindRaw as NetworkEventKind;
     const playerName = sanitizeShortText(body['playerName'], `Рыбак-${sessionId.slice(0, 4).toUpperCase()}`, 32);
-    const nodeId = sanitizeShortText(body['nodeId'], 'spot_buzuluk_bridge', 64);
+    const nodeId = sanitizeShortText(body['nodeId'], 'spot_chiganak', 64);
     const waterbodyId = typeof body['waterbodyId'] === 'string' && body['waterbodyId'].trim()
       ? body['waterbodyId'].trim().slice(0, 64)
       : null;
@@ -345,7 +351,7 @@ export async function handleMultiplayerRoute(
       weightKg,
       message,
     });
-    hub.broadcast('event', record);
+    hub.broadcast('event', record, record.nodeId);
 
     let updatedPool: WaterbodyPoolRecord | null = null;
     if (waterbodyId && speciesId) {

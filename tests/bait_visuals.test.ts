@@ -2,33 +2,78 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadGameData } from '../src/data/catalogs';
+import { renderFishVisual } from '../src/ui/fishArt';
 import { renderBaitDishSvg, renderBaitVisual } from '../src/ui/hud/baitPlateArt';
+import { renderShopItemArt } from '../src/ui/shopArt';
 
 const { catalogs } = loadGameData();
 
-describe('Bait Visuals & Data-Driven Assets', () => {
-  it('every configured bait image in shop_and_camping.json exists under public/', () => {
-    const withImages = catalogs.shop.baits.filter((b) => Boolean(b.image));
-    expect(withImages.length).toBeGreaterThanOrEqual(4);
-    for (const bait of withImages) {
-      const rel = bait.image!.replace(/^\.\//, '');
-      const abs = join(process.cwd(), 'public', rel);
-      expect(existsSync(abs), `Missing bait asset ${abs}`).toBe(true);
+function assertPublicAssetExists(imagePath: string | undefined, label: string): void {
+  expect(imagePath, `Missing image field for ${label}`).toBeTruthy();
+  const rel = imagePath!.replace(/^\.\//, '');
+  const abs = join(process.cwd(), 'public', rel);
+  expect(existsSync(abs), `Missing asset file ${abs} for ${label}`).toBe(true);
+}
+
+describe('Visuals & Data-Driven Assets', () => {
+  it('every fish species in species_14_catalog.json has an existing image under public/', () => {
+    expect(catalogs.species.length).toBe(14);
+    for (const sp of catalogs.species) {
+      assertPublicAssetExists(sp.image, `species:${sp.id}`);
+      const html = renderFishVisual(sp, sp.id);
+      expect(html).toContain('<img');
+      expect(html).toContain(sp.image!);
+    }
+  });
+
+  it('every bait and shop item in shop_and_camping.json has an existing image under public/', () => {
+    assertPublicAssetExists(
+      catalogs.shop.dailyStarterKit.grantRodIfNoneWorking.image,
+      'dailyStarterKit:rod',
+    );
+    for (const rod of catalogs.shop.rods) {
+      assertPublicAssetExists(rod.image, `rod:${rod.id}`);
+      expect(renderShopItemArt('rod', rod.id, rod.image, rod.name)).toContain(rod.image!);
+    }
+    for (const reel of catalogs.shop.reels) {
+      assertPublicAssetExists(reel.image, `reel:${reel.id}`);
+      expect(renderShopItemArt('reel', reel.id, reel.image, reel.name)).toContain(reel.image!);
+    }
+    for (const line of catalogs.shop.lines) {
+      assertPublicAssetExists(line.image, `line:${line.id}`);
+      expect(renderShopItemArt('line', line.id, line.image, line.name)).toContain(line.image!);
+    }
+    for (const leader of catalogs.shop.leaders) {
+      assertPublicAssetExists(leader.image, `leader:${leader.id}`);
+      expect(renderShopItemArt('leader', leader.id, leader.image, leader.name)).toContain(leader.image!);
+    }
+    for (const ht of catalogs.shop.hooksAndTools) {
+      assertPublicAssetExists(ht.image, `hookOrTool:${ht.id}`);
+      const cat = ht.id.startsWith('tool_') ? 'tool' : 'hook';
+      expect(renderShopItemArt(cat, ht.id, ht.image, ht.name)).toContain(ht.image!);
+    }
+    for (const gb of catalogs.shop.groundbaits) {
+      assertPublicAssetExists(gb.image, `groundbait:${gb.id}`);
+      expect(renderShopItemArt('groundbait', gb.id, gb.image, gb.name)).toContain(gb.image!);
+    }
+    for (const item of catalogs.shop.campingAndFood) {
+      assertPublicAssetExists(item.image, `campingAndFood:${item.id}`);
+      const cat = item.permanentTool ? 'camp' : 'food';
+      expect(renderShopItemArt(cat, item.id, item.image, item.name)).toContain(item.image!);
+    }
+    expect(catalogs.shop.baits.length).toBe(18);
+    for (const bait of catalogs.shop.baits) {
+      assertPublicAssetExists(bait.image, `bait:${bait.id}`);
     }
   });
 
   it('renderBaitVisual uses <img> when configured and watercolor <svg> fallback otherwise', () => {
     for (const bait of catalogs.shop.baits) {
       const html = renderBaitVisual(bait, 'shop');
-      if (bait.image) {
-        expect(html).toContain('<img');
-        expect(html).toContain(bait.image);
-        expect(html).toContain('af-bait-img--shop');
-      } else {
-        expect(html).toContain('<svg');
-        expect(html).toContain('af-bait-svg--shop');
-      }
-      // Watercolor SVG fallback must render cleanly for every bait ID
+      expect(html).toContain('<img');
+      expect(html).toContain(bait.image!);
+      expect(html).toContain('af-bait-img--shop');
+      // Watercolor SVG fallback must still render cleanly for every bait ID
       const svg = renderBaitDishSvg(bait.id, bait.category);
       expect(svg).toContain('<svg');
       expect(svg).toContain('viewBox="0 0 120 120"');

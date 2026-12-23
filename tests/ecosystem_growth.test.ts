@@ -28,13 +28,13 @@ const neutralWeather: WeatherState = {
 
 describe('Ecosystem Growth & Memory (T-05..T-07)', () => {
   it('T-05: Cohort Depletion — zero cohorts + zero tracked fish => strictly 0 bite rate', () => {
-    const wb = waterbodies[1]!;
+    const wb = waterbodies.find((w) => w.id === 'ostroluchka_2')!;
     const eco = initWaterbodyEcosystem(wb, catalogs.species, catalogs.speciesMap, createRng(10));
     eco.cohorts = eco.cohorts.filter((c) => c.speciesId !== 'bream');
     eco.trackedFish = eco.trackedFish.filter((t) => t.speciesId !== 'bream');
 
     const baked = bakeBathymetry(wb);
-    const sample = sampleBathymetry(baked, 0.71, 0.42);
+    const sample = sampleBathymetry(baked, 0.64, 0.14);
     const worm = catalogs.shop.baits.find((b) => b.id === 'worm')!;
     const evalRes = evaluateSpotSpeciesRates({
       eco,
@@ -54,7 +54,7 @@ describe('Ecosystem Growth & Memory (T-05..T-07)', () => {
   });
 
   it('T-06: Bait Trauma Decay — high insect fear right after escape, larva unaffected, decays after 14 days', () => {
-    const wb = waterbodies[1]!;
+    const wb = waterbodies.find((w) => w.id === 'ostroluchka_2')!;
     const chub = catalogs.speciesMap['chub']!;
     const eco = initWaterbodyEcosystem(wb, catalogs.species, catalogs.speciesMap, createRng(20));
 

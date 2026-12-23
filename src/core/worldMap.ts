@@ -3,6 +3,7 @@
  * Pure TypeScript — zero DOM, zero Math.random, zero Date.now.
  */
 import { advanceEcosystemDays } from './ecosystem';
+import { pruneExpiredInventory } from './inventory';
 import { retrieveToIdle } from './simulation';
 import { clamp, type RngFn } from './rng';
 import type { GameCatalogs, GameState, RegionMapConfig, WorldNode } from './types';
@@ -53,6 +54,7 @@ export function travelToNode(
 ): { ok: true; node: WorldNode; cost: TravelCost; message: string } | { ok: false; reason: string } {
   const target = findWorldNode(catalogs.region, targetNodeId);
   if (!target) return { ok: false, reason: 'NODE_NOT_FOUND' };
+  if (target.locked) return { ok: false, reason: 'NODE_LOCKED' };
   if (state.player.currentNodeId === targetNodeId) {
     return {
       ok: true,
@@ -84,6 +86,7 @@ export function travelToNode(
   for (const eco of Object.values(state.ecosystems)) {
     advanceEcosystemDays(eco, dtHours / 24, catalogs.speciesMap);
   }
+  pruneExpiredInventory(state, catalogs.shop);
 
   const message = `Переход: ${target.name} (${cost.minutes} мин, -${cost.energyCost}% бодрости, -${cost.hungerCost}% сытости).`;
   state.eventFeed.unshift(message);

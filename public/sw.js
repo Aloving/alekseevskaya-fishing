@@ -1,4 +1,4 @@
-const CACHE_NAME = 'af-pwa-v1';
+const CACHE_NAME = 'af-pwa-v4';
 const CORE_ASSETS = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -28,8 +28,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const clone = res.clone();
-          void caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+          const cc = res.headers.get('cache-control') || '';
+          if (res.ok && !cc.includes('no-store')) {
+            const clone = res.clone();
+            void caches.open(CACHE_NAME).then((c) => c.put(req, clone));
+          }
           return res;
         })
         .catch(() => caches.match(req).then((hit) => hit || caches.match('./'))),

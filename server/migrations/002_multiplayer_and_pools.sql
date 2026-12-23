@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   account_id UUID NULL,
   player_name TEXT NOT NULL,
   channel TEXT NOT NULL DEFAULT 'global',
-  node_id TEXT NOT NULL DEFAULT 'spot_buzuluk_bridge',
+  node_id TEXT NOT NULL DEFAULT 'spot_chiganak',
   sim_hour REAL NOT NULL DEFAULT 5.5,
   text TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS network_events (
   session_id UUID NOT NULL,
   player_name TEXT NOT NULL,
   event_kind TEXT NOT NULL,
-  node_id TEXT NOT NULL DEFAULT 'spot_buzuluk_bridge',
+  node_id TEXT NOT NULL DEFAULT 'spot_chiganak',
   waterbody_id TEXT NULL,
   species_id TEXT NULL,
   weight_kg REAL NULL,

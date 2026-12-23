@@ -31,6 +31,7 @@ interface StoredAccount {
   username: string;
   usernameLower: string;
   passwordHash: string;
+  isAdmin: boolean;
   createdAt: string;
   lastLoginAt: string;
   sessionId: string;
@@ -66,6 +67,7 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
       username: input.username,
       usernameLower: input.usernameLower,
       passwordHash: input.passwordHash,
+      isAdmin: false,
       createdAt: now,
       lastLoginAt: now,
       sessionId: input.sessionId,
@@ -80,6 +82,7 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
       account: {
         accountId,
         username: stored.username,
+        isAdmin: false,
         createdAt: now,
         lastLoginAt: now,
       },
@@ -102,6 +105,7 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
       account: {
         accountId: acc.accountId,
         username: acc.username,
+        isAdmin: acc.isAdmin,
         createdAt: acc.createdAt,
         lastLoginAt: acc.lastLoginAt,
       },
@@ -119,6 +123,7 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
           account: {
             accountId: acc.accountId,
             username: acc.username,
+            isAdmin: acc.isAdmin,
             createdAt: acc.createdAt,
             lastLoginAt: acc.lastLoginAt,
           },
@@ -130,6 +135,53 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
 
   async logoutSession(token: string): Promise<void> {
     this.tokens.delete(token);
+  }
+
+  async ensureAdminAccount(input: {
+    username: string;
+    usernameLower: string;
+    passwordHash: string;
+  }): Promise<{ accountId: string; username: string; created: boolean }> {
+    const existing = this.accountsByLower.get(input.usernameLower);
+    if (existing) {
+      existing.isAdmin = true;
+      return { accountId: existing.accountId, username: existing.username, created: false };
+    }
+    const now = new Date().toISOString();
+    const accountId = generateUuid();
+    this.accountsByLower.set(input.usernameLower, {
+      accountId,
+      username: input.username,
+      usernameLower: input.usernameLower,
+      passwordHash: input.passwordHash,
+      isAdmin: true,
+      createdAt: now,
+      lastLoginAt: now,
+      sessionId: generateUuid(),
+      stateJson: null,
+    });
+    return { accountId, username: input.username, created: true };
+  }
+
+  private pruneByNode<T extends { readonly nodeId: string }>(
+    list: T[],
+    nodeId: string,
+    perNodeLimit = 100,
+    totalLimit = 1000,
+  ): void {
+    let nodeCount = 0;
+    for (const item of list) {
+      if (item.nodeId === nodeId) nodeCount += 1;
+    }
+    while (nodeCount > perNodeLimit) {
+      const idx = list.findIndex((item) => item.nodeId === nodeId);
+      if (idx < 0) break;
+      list.splice(idx, 1);
+      nodeCount -= 1;
+    }
+    if (list.length > totalLimit) {
+      list.splice(0, list.length - totalLimit);
+    }
   }
 
   async addChatMessage(input: Parameters<MultiplayerStore['addChatMessage']>[0]): Promise<ChatMessageRecord> {
@@ -145,12 +197,14 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
       createdAt: new Date().toISOString(),
     };
     this.chat.push(rec);
-    if (this.chat.length > 200) this.chat.shift();
+    this.pruneByNode(this.chat, input.nodeId);
     return rec;
   }
 
-  async getRecentChat(limit = 50): Promise<ChatMessageRecord[]> {
-    return this.chat.slice(-Math.max(1, Math.min(200, limit)));
+  async getRecentChat(limit = 50, nodeId?: string): Promise<ChatMessageRecord[]> {
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const filtered = nodeId ? this.chat.filter((m) => m.nodeId === nodeId) : this.chat;
+    return filtered.slice(-safeLimit);
   }
 
   async addNetworkEvent(input: Parameters<MultiplayerStore['addNetworkEvent']>[0]): Promise<NetworkEventRecord> {
@@ -167,12 +221,14 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
       createdAt: new Date().toISOString(),
     };
     this.events.push(rec);
-    if (this.events.length > 200) this.events.shift();
+    this.pruneByNode(this.events, input.nodeId);
     return rec;
   }
 
-  async getRecentEvents(limit = 60): Promise<NetworkEventRecord[]> {
-    return this.events.slice(-Math.max(1, Math.min(200, limit)));
+  async getRecentEvents(limit = 60, nodeId?: string): Promise<NetworkEventRecord[]> {
+    const safeLimit = Math.max(1, Math.min(200, limit));
+    const filtered = nodeId ? this.events.filter((e) => e.nodeId === nodeId) : this.events;
+    return filtered.slice(-safeLimit);
   }
 
   async ensureWaterbodyPools(): Promise<void> {

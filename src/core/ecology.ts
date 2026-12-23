@@ -156,6 +156,7 @@ export function evaluateSpotSpeciesRates(params: {
     const shelterMult = sample.inShelter ? sp.likesSnagShelter : 1;
     const lineMult = clamp(1 - Math.max(0, lineDiameterMm - 0.16) * sp.lineShyness * 2.4, 0.28, 1.0);
     const abundanceMult = clamp(Math.log10(cCount + tCount * 2 + 1) / 1.45, 0.25, 1.35);
+    const zoneMult = sample.zoneSpeciesMultipliers?.[sp.id] ?? 1;
 
     rates.push({
       speciesId: sp.id,
@@ -173,7 +174,8 @@ export function evaluateSpotSpeciesRates(params: {
           dropOffBonus *
           shelterMult *
           lineMult *
-          abundanceMult,
+          abundanceMult *
+          zoneMult,
       ),
       predatorFearMult,
       baitMult,

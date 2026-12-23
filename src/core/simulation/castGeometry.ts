@@ -102,7 +102,7 @@ export function evaluateCastTarget(params: {
   );
   const maxNormRadius = distanceMetersToNormRadius(effectiveRangeMeters, span);
   const rNorm = waterNormRadius(nx, ny);
-  const coversWholeWaterbody = maxNormRadius >= 1.0;
+  const coversWholeWaterbody = params.rigType === 'float' || maxNormRadius >= 1.0;
 
   let landX = nx;
   let landY = ny;

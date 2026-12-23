@@ -21,11 +21,13 @@ export class RightNetworkPanel {
   private collapsed = false;
   private mobileOpen = false;
   private lastSnap: MultiplayerSnapshot | null = null;
+  private lastRenderedNodeId = '';
   private chatNotice = '';
 
   private readonly tabLogBtn: HTMLButtonElement;
   private readonly tabChatBtn: HTMLButtonElement;
   private readonly tabNearBtn: HTMLButtonElement;
+  private readonly toggleBtn: HTMLButtonElement;
   private readonly contentEl: HTMLElement;
   private readonly chatForm: HTMLFormElement;
   private readonly chatInput: HTMLInputElement;
@@ -44,17 +46,22 @@ export class RightNetworkPanel {
     this.statusDot.className = 'af-mp-dot';
     titleWrap.append(this.statusDot, document.createTextNode('Сеть'));
 
-    const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'af-olive-toggle';
-    toggleBtn.textContent = '▲';
-    toggleBtn.onclick = () => {
+    this.toggleBtn = document.createElement('button');
+    this.toggleBtn.className = 'af-olive-toggle';
+    this.toggleBtn.textContent = '▲';
+    this.toggleBtn.onclick = () => {
+      if (this.mobileOpen) {
+        this.mobileOpen = false;
+        this.collapsed = false;
+        this.element.classList.remove('mobile-open', 'collapsed');
+        this.toggleBtn.textContent = '▲';
+        return;
+      }
       this.collapsed = !this.collapsed;
       this.element.classList.toggle('collapsed', this.collapsed);
-      this.element.classList.remove('mobile-open');
-      this.mobileOpen = false;
-      toggleBtn.textContent = this.collapsed ? '▼' : '▲';
+      this.toggleBtn.textContent = this.collapsed ? '▼' : '▲';
     };
-    head.append(titleWrap, toggleBtn);
+    head.append(titleWrap, this.toggleBtn);
 
     const body = document.createElement('div');
     body.className = 'af-mp-body';
@@ -77,7 +84,7 @@ export class RightNetworkPanel {
     this.chatInput = document.createElement('input');
     this.chatInput.type = 'text';
     this.chatInput.maxLength = 280;
-    this.chatInput.placeholder = 'Сообщение...';
+    this.chatInput.placeholder = 'Сообщение на локацию...';
     const sendBtn = document.createElement('button');
     sendBtn.type = 'submit';
     sendBtn.className = 'af-btn primary';
@@ -124,6 +131,7 @@ export class RightNetworkPanel {
       this.collapsed = false;
       this.element.classList.remove('collapsed');
       this.element.classList.toggle('mobile-open', this.mobileOpen);
+      this.toggleBtn.textContent = '▲';
     };
   }
 
@@ -154,25 +162,28 @@ export class RightNetworkPanel {
   }
 
   refreshNearby(): void {
+    const nodeChanged = this.cb.getSelfContext().nodeId !== this.lastRenderedNodeId;
     this.syncTabs();
-    if (this.tab === 'nearby' || this.tab === 'chat') this.renderBody();
+    if (nodeChanged || this.tab === 'nearby' || this.tab === 'chat') this.renderBody();
   }
 
   private renderBody(): void {
     this.contentEl.innerHTML = '';
     this.chatForm.style.display = this.tab === 'chat' ? 'flex' : 'none';
     this.chatBanner.style.display = 'none';
+    const self = this.cb.getSelfContext();
+    this.lastRenderedNodeId = self.nodeId;
     if (this.tab === 'log') {
-      renderNetworkLogTab(this.contentEl, this.lastSnap);
+      renderNetworkLogTab(this.contentEl, this.catalogs, this.lastSnap, self);
     } else if (this.tab === 'chat') {
-      renderNetworkChatTab(this.contentEl, this.lastSnap, {
+      renderNetworkChatTab(this.contentEl, this.catalogs, this.lastSnap, self, {
         banner: this.chatBanner,
         isRegistered: this.cb.isRegistered(),
         notice: this.chatNotice,
         onPromptRegister: this.cb.onPromptRegister,
       });
     } else {
-      renderNetworkNearbyTab(this.contentEl, this.catalogs, this.lastSnap, this.cb.getSelfContext(), this.cb.getNearbyPlayers());
+      renderNetworkNearbyTab(this.contentEl, this.catalogs, this.lastSnap, self, this.cb.getNearbyPlayers());
     }
   }
 }

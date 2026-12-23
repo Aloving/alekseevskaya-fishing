@@ -4,7 +4,8 @@
  */
 import { getNightBlend } from '../core/ecology';
 import { clamp } from '../core/rng';
-import type { WeatherCondition } from '../core/types';
+import { computeBackdropCrop } from '../core/shoreline';
+import type { BackdropFraming, WeatherCondition } from '../core/types';
 
 const imageCache = new Map<string, HTMLImageElement | 'loading' | 'error'>();
 
@@ -30,22 +31,16 @@ export function drawPhotoBackdropWithAtmosphere(params: {
   simHour: number;
   condition: WeatherCondition;
   nowMs: number;
+  framing?: BackdropFraming;
 }): void {
-  const { ctx, img, width, height, simHour, condition, nowMs } = params;
-  const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
-  const viewRatio = width / Math.max(1, height);
-
-  let sx = 0;
-  let sy = 0;
-  let sw = img.naturalWidth;
-  let sh = img.naturalHeight;
-  if (imgRatio > viewRatio) {
-    sw = img.naturalHeight * viewRatio;
-    sx = (img.naturalWidth - sw) * 0.5;
-  } else {
-    sh = img.naturalWidth / viewRatio;
-    sy = (img.naturalHeight - sh) * 0.5;
-  }
+  const { ctx, img, width, height, simHour, condition, nowMs, framing } = params;
+  const { sx, sy, sw, sh } = computeBackdropCrop(
+    img.naturalWidth,
+    img.naturalHeight,
+    width,
+    height,
+    framing,
+  );
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
 
   // Subtle 24-hour diurnal lighting tint over the photo

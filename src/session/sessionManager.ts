@@ -22,6 +22,7 @@ export interface SessionStatusSnapshot {
   readonly source: SessionSource;
   readonly isNewLocal: boolean;
   readonly isRegistered: boolean;
+  readonly isAdmin: boolean;
   readonly accountId: string | null;
   readonly username: string | null;
   readonly savePromptDeclined: boolean;
@@ -96,7 +97,7 @@ export class SessionManager {
       playerName: curState?.player.name || this.meta.username || this.meta.defaultName,
       visitsCount: this.visitsCount, syncStatus: this.syncStatus, lastSyncedAt: this.lastSyncedAt,
       source: this.meta.source, isNewLocal: this.isNewLocal,
-      isRegistered: Boolean(this.meta.isRegistered && this.meta.authToken),
+      isRegistered: Boolean(this.meta.isRegistered && this.meta.authToken), isAdmin: Boolean(this.meta.isAdmin && this.meta.isRegistered && this.meta.authToken),
       accountId: this.meta.accountId ?? null, username: this.meta.username ?? null,
       savePromptDeclined: Boolean(this.meta.savePromptDeclined),
     };
@@ -118,10 +119,10 @@ export class SessionManager {
     if (this.meta.authToken) {
       const me = await this.auth.verifyMe(this.meta.authToken);
       if (me) {
-        this.updateMeta({ isRegistered: true, accountId: me.account.accountId, username: me.account.username, source: 'account' });
+        this.updateMeta({ isRegistered: true, isAdmin: Boolean(me.account.isAdmin), accountId: me.account.accountId, username: me.account.username, source: 'account' });
         state.player.name = me.account.username;
       } else {
-        this.updateMeta({ authToken: null, isRegistered: false, accountId: null, username: null });
+        this.updateMeta({ authToken: null, isRegistered: false, isAdmin: false, accountId: null, username: null });
       }
     }
     const includeState = !this.storage.hadLocalSave();
@@ -158,7 +159,7 @@ export class SessionManager {
       this.updateMeta({
         authToken: res.authToken, sessionSecret: res.sessionSecret ?? this.meta.sessionSecret ?? null,
         accountId: res.account.accountId, username: res.account.username,
-        isRegistered: true, source: 'account', savePromptDeclined: false,
+        isRegistered: true, isAdmin: Boolean(res.account.isAdmin), source: 'account', savePromptDeclined: false,
       });
       this.syncStatus = 'synced'; this.lastSyncedAt = new Date(this.nowMs()).toISOString();
       this.lastSyncedFingerprint = this.buildFingerprint(state); this.onStatusChange?.();
@@ -173,7 +174,7 @@ export class SessionManager {
         sessionId: res.sessionId || this.meta.sessionId, authToken: res.authToken,
         sessionSecret: res.sessionSecret ?? this.meta.sessionSecret ?? null,
         accountId: res.account.accountId, username: res.account.username,
-        isRegistered: true, source: 'account', savePromptDeclined: false,
+        isRegistered: true, isAdmin: Boolean(res.account.isAdmin), source: 'account', savePromptDeclined: false,
       });
       if (res.remoteState && typeof res.remoteState === 'object') {
         const restored = deserializeGameState(JSON.stringify(res.remoteState));
@@ -194,7 +195,7 @@ export class SessionManager {
 
   async logout(): Promise<void> {
     if (this.meta.authToken) await this.auth.logout(this.meta.authToken);
-    this.updateMeta({ authToken: null, accountId: null, username: null, isRegistered: false, source: 'browser' });
+    this.updateMeta({ authToken: null, accountId: null, username: null, isRegistered: false, isAdmin: false, source: 'browser' });
     this.onStatusChange?.();
   }
 

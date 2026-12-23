@@ -48,7 +48,7 @@ describe('Session Backend HTTP API & /admin Dashboard', () => {
         sessionId: sessionA,
         playerName: 'Рыбак-1111',
         summary: {
-          money: 350, simDay: 1, simHour: 6.0, currentNodeId: 'spot_buzuluk_bridge',
+          money: 350, simDay: 1, simHour: 6.0, currentNodeId: 'spot_chiganak',
           totalCaughtCount: 0, keepnetCount: 0, personalBestWeightKg: 0, personalBestSpeciesId: null, saveVersion: 1,
         },
         state: { version: 1, marker: 'initial' },
@@ -66,7 +66,7 @@ describe('Session Backend HTTP API & /admin Dashboard', () => {
       body: JSON.stringify({
         playSecondsDelta: 45,
         summary: {
-          money: 820, simDay: 2, simHour: 14.5, currentNodeId: 'spot_tsaplino_lake',
+          money: 820, simDay: 2, simHour: 14.5, currentNodeId: 'spot_ostroluchka_1',
           totalCaughtCount: 7, keepnetCount: 3, personalBestWeightKg: 4.85, personalBestSpeciesId: 'zander', saveVersion: 1,
         },
         state: { version: 1, marker: 'after-catch' },
@@ -84,7 +84,7 @@ describe('Session Backend HTTP API & /admin Dashboard', () => {
       body: JSON.stringify({
         playSecondsDelta: 15,
         summary: {
-          money: 900, simDay: 2, simHour: 15.0, currentNodeId: 'spot_tsaplino_lake',
+          money: 900, simDay: 2, simHour: 15.0, currentNodeId: 'spot_ostroluchka_1',
           totalCaughtCount: 8, keepnetCount: 4, personalBestWeightKg: 4.85, personalBestSpeciesId: 'zander', saveVersion: 1,
         },
       }),
@@ -136,5 +136,42 @@ describe('Session Backend HTTP API & /admin Dashboard', () => {
     const html = await htmlRes.text();
     expect(html).toContain('Алексеевская рыбалка — Сессии и прогресс');
     expect(html).toContain('/api/admin/stats');
+  });
+
+  it('hides /admin behind a custom adminPath and fails closed when failClosedAdmin is enabled without token', async () => {
+    const store2 = new InMemorySessionStore();
+    const hiddenPath = '/_ops-secret-panel';
+    const handler2 = createAppHandler(store2, {
+      adminToken: 'super-strong-token',
+      adminPath: hiddenPath,
+      failClosedAdmin: true,
+    });
+    const srv2 = createServer((req, res) => void handler2(req, res));
+    await new Promise<void>((resolve) => srv2.listen(0, '127.0.0.1', resolve));
+    const url2 = `http://127.0.0.1:${(srv2.address() as AddressInfo).port}`;
+
+    const handlerClosed = createAppHandler(store2, { failClosedAdmin: true });
+    const srvClosed = createServer((req, res) => void handlerClosed(req, res));
+    await new Promise<void>((resolve) => srvClosed.listen(0, '127.0.0.1', resolve));
+    const urlClosed = `http://127.0.0.1:${(srvClosed.address() as AddressInfo).port}`;
+
+    try {
+      const oldAdmin = await fetch(`${url2}/admin`);
+      expect(oldAdmin.status).toBe(404);
+
+      const oldAdminSlash = await fetch(`${url2}/admin/`);
+      expect(oldAdminSlash.status).toBe(404);
+
+      const hiddenRes = await fetch(`${url2}${hiddenPath}`);
+      expect(hiddenRes.status).toBe(200);
+      expect(hiddenRes.headers.get('cache-control')).toContain('no-store');
+      expect(hiddenRes.headers.get('x-robots-tag')).toContain('noindex');
+
+      const closedStats = await fetch(`${urlClosed}/api/admin/stats`);
+      expect(closedStats.status).toBe(401);
+    } finally {
+      await new Promise<void>((resolve) => srv2.close(() => resolve()));
+      await new Promise<void>((resolve) => srvClosed.close(() => resolve()));
+    }
   });
 });

@@ -13,7 +13,7 @@
       {
         "id": "home_cabin",
         "type": "cabin",
-        "name": "Мой домик (ул. Набережная)",
+        "name": "Дом охотника",
         "lat": 50.2924,
         "lon": 42.1815,
         "travelMinutesFromBase": 0,
@@ -24,7 +24,7 @@
       {
         "id": "local_shop",
         "type": "shop",
-        "name": "Рыболовный магазин «У Михалыча»",
+        "name": "Рыболовный магазин «Клёвый»",
         "lat": 50.2904,
         "lon": 42.185,
         "travelMinutesFromBase": 10,
@@ -43,20 +43,24 @@
         "energyCost": 6,
         "hungerCost": 5,
         "description": "Тихое станичное озеро на восточном краю Алексеевской. Заросли камыша, мягкий ил и утренние выходы карася, линя и засадной щуки.",
-        "knownSpecies": ["crucian", "tench", "rudd", "roach", "carp", "pike", "perch"]
+        "knownSpecies": ["crucian", "tench", "rudd", "roach", "carp", "pike", "perch"],
+        "locked": true,
+        "lockedReason": "Скоро откроется!"
       },
       {
         "id": "spot_buzuluk_bridge",
         "type": "fishing_spot",
         "waterbodyId": "buzuluk_bridge",
-        "name": "Река Бузулук у моста (Остролучка)",
+        "name": "Река Бузулук у моста",
         "lat": 50.2896,
         "lon": 42.1759,
         "travelMinutesFromBase": 20,
         "energyCost": 8,
         "hungerCost": 6,
-        "description": "Мост в сторону Поклоновского хутора. Струя на перекате, песчаные косы пляжа Остролучка, старая ива и коряжник с голавлём и ночным судаком.",
-        "knownSpecies": ["chub", "ide", "gudgeon", "bleak", "roach", "perch", "bream", "silver_bream", "zander", "pike"]
+        "description": "Мост в сторону Поклоновского хутора. Струя на перекате, песчаные косы, старая ива и коряжник с голавлём и ночным судаком.",
+        "knownSpecies": ["chub", "ide", "gudgeon", "bleak", "roach", "perch", "bream", "silver_bream", "zander", "pike"],
+        "locked": true,
+        "lockedReason": "Скоро откроется!"
       },
       {
         "id": "spot_mokhovets_deep",
@@ -69,29 +73,74 @@
         "energyCost": 15,
         "hungerCost": 11,
         "description": "Глубокая пойменная старица к юго-востоку от станицы. Крутые бровки с ракушечником, завалы деревьев и крупные лещи, карпы и судаки.",
-        "knownSpecies": ["bream", "silver_bream", "zander", "perch", "carp", "ide", "pike", "roach"]
+        "knownSpecies": ["bream", "silver_bream", "zander", "perch", "carp", "ide", "pike", "roach"],
+        "locked": true,
+        "lockedReason": "Скоро откроется!"
+      },
+      {
+        "id": "spot_chiganak",
+        "type": "fishing_spot",
+        "waterbodyId": "chiganak",
+        "name": "Чиганак",
+        "lat": 50.29778,
+        "lon": 42.172657,
+        "travelMinutesFromBase": 8,
+        "energyCost": 3,
+        "hungerCost": 2,
+        "description": "Уютный Чиганак прямо у жилых домов — самая доступная локация станицы. По краям кувшинок держится линь и карась, по центру стоит плотва, изредка заходит карп.",
+        "knownSpecies": ["crucian", "roach", "tench", "carp"]
       },
       {
         "id": "spot_chiganak_oxbow",
         "type": "fishing_spot",
         "waterbodyId": "chiganak_oxbow",
-        "name": "Старица Чиганак (Пойменная протока)",
-        "lat": 50.3045,
-        "lon": 42.1625,
-        "travelMinutesFromBase": 50,
-        "energyCost": 18,
-        "hungerCost": 14,
-        "description": "Дикая северо-западная протока в пойме Бузулука. Закоряженные окна в кувшинках, осторожный линь, трофейный карп и щука.",
-        "knownSpecies": ["tench", "crucian", "carp", "rudd", "pike", "perch", "bream", "gudgeon"]
+        "name": "Старица Чиганак (Затон)",
+        "lat": 50.297856,
+        "lon": 42.169352,
+        "travelMinutesFromBase": 22,
+        "energyCost": 9,
+        "hungerCost": 7,
+        "description": "Глубокий затон старицы: 3–4 м почти сразу в двух-трёх метрах от берега, в середине ещё глубже. За камышом держатся карп и линь, на свалах много плотвы, меньше карася и есть крупная щука.",
+        "knownSpecies": ["roach", "pike", "carp", "tench", "crucian"]
+      },
+      {
+        "id": "spot_ostroluchka_1",
+        "type": "fishing_spot",
+        "waterbodyId": "ostroluchka_1",
+        "name": "Остролучка 1 (Мелководье)",
+        "lat": 50.296086,
+        "lon": 42.169878,
+        "travelMinutesFromBase": 16,
+        "energyCost": 6,
+        "hungerCost": 5,
+        "description": "Мелководный участок Бузулука ниже по течению. Справа мель ~0.8 м, слева у камышей поглубже до 1.3 м (плотва, краснопёрка, окунь), вдоль дальнего берега на 0.6 м ходят косяки голавля, иногда проходит крупный хищник.",
+        "knownSpecies": ["roach", "rudd", "perch", "chub", "pike", "gudgeon", "bleak"]
+      },
+      {
+        "id": "spot_ostroluchka_2",
+        "type": "fishing_spot",
+        "waterbodyId": "ostroluchka_2",
+        "name": "Остролучка 2 (Пристань)",
+        "lat": 50.295794,
+        "lon": 42.165458,
+        "travelMinutesFromBase": 24,
+        "energyCost": 9,
+        "hungerCost": 7,
+        "description": "Пристань Остролучка 2 выше по течению Бузулука. У берега 1.5 м, дальше около 2 м, под обрывом ямка 2.2 м с язём и лещом, а правее серия ямок до 3 м с щукой, окунем, голавлём и язём.",
+        "knownSpecies": ["rudd", "perch", "chub", "roach", "ide", "bream", "pike"]
       }
     ],
     "roads": [
       ["home_cabin", "local_shop"],
       ["home_cabin", "spot_buzuluk_bridge"],
-      ["home_cabin", "spot_chiganak_oxbow"],
+      ["home_cabin", "spot_chiganak"],
+      ["spot_chiganak", "spot_chiganak_oxbow"],
+      ["spot_chiganak", "spot_ostroluchka_1"],
+      ["spot_buzuluk_bridge", "spot_ostroluchka_1"],
+      ["spot_ostroluchka_1", "spot_ostroluchka_2"],
+      ["spot_chiganak_oxbow", "spot_ostroluchka_2"],
       ["local_shop", "spot_tsaplino_lake"],
-      ["spot_tsaplino_lake", "spot_mokhovets_deep"],
-      ["spot_buzuluk_bridge", "spot_chiganak_oxbow"]
+      ["spot_tsaplino_lake", "spot_mokhovets_deep"]
     ]
   },
   "waterbodies": [
@@ -138,7 +187,7 @@
     },
     {
       "id": "buzuluk_bridge",
-      "name": "Река Бузулук у моста (Остролучка)",
+      "name": "Река Бузулук у моста",
       "visualTheme": "river_bridge",
       "backgroundImage": "./assets/spots/buzuluk_summer.jpg",
       "waterHorizonRatio": 0.34,
@@ -224,45 +273,255 @@
       ]
     },
     {
-      "id": "chiganak_oxbow",
-      "name": "Старица Чиганак (Пойменная протока)",
-      "visualTheme": "wild_backwater",
-      "backgroundImage": "./assets/spots/buzuluk_summer.jpg",
-      "waterHorizonRatio": 0.34,
+      "id": "chiganak",
+      "name": "Чиганак",
+      "visualTheme": "lake_reeds",
+      "backgroundImage": "./assets/spots/chiganak.jpg",
+      "farBankLine": [[0.0, 0.4], [0.25, 0.395], [0.55, 0.385], [0.8, 0.365], [1.0, 0.36]],
+      "nearShoreLine": [[0.0, 0.69], [0.14, 0.71], [0.28, 0.75], [0.4, 0.84], [0.52, 0.835], [0.65, 0.79], [0.82, 0.76], [1.0, 0.72]],
+      "rodAnchors": [
+        { "x": 0.3, "bottomRatio": 0.985 },
+        { "x": 0.46, "bottomRatio": 1.0 },
+        { "x": 0.62, "bottomRatio": 0.985 }
+      ],
+      "waterHorizonRatio": 0.37,
       "waterSpanMeters": 26,
+      "areaHa": 3.4,
+      "trophicClass": "eutrophic",
+      "carryingCapacityKgPerHa": 330,
+      "spawningQuality": 0.9,
+      "npcFishingPressure": 0.28,
+      "winterkillRisk": 0.22,
+      "baseShoreSlopeMeters": 1.55,
+      "shoreDropPower": 0.82,
+      "defaultSubstrate": "silt",
+      "currentStrength": 0.08,
+      "features": [
+        { "id": "chg_lilies_l", "type": "reed_belt", "x": 0.18, "y": 0.44, "rx": 0.16, "ry": 0.13, "depthOffset": -0.25, "substrate": "silt", "coverBonus": 0.82 },
+        { "id": "chg_lilies_r", "type": "reed_belt", "x": 0.8, "y": 0.5, "rx": 0.16, "ry": 0.14, "depthOffset": -0.25, "substrate": "silt", "coverBonus": 0.82 },
+        { "id": "chg_channel", "type": "channel", "x": 0.5, "y": 0.22, "rx": 0.42, "ry": 0.16, "depthOffset": 0.35, "edgeSharpness": 1.9, "substrate": "silt", "coverBonus": 0.12 }
+      ],
+      "snags": [
+        { "id": "chg_snag_1", "x": 0.28, "y": 0.18, "radiusNorm": 0.04, "heightAboveBottomMeters": 0.55, "density": 0.45, "shelterRadiusNorm": 0.08, "trophyWeightBonus": 0.18 }
+      ],
+      "speciesZones": [
+        { "id": "chg_tench_l", "label": "Линь (слева за кувшинками)", "x": 0.22, "y": 0.17, "rx": 0.15, "ry": 0.15, "speciesBoosts": { "tench": 2.6, "carp": 1.7 } },
+        { "id": "chg_crucian_l", "label": "Карась (левое окно)", "x": 0.22, "y": 0.12, "rx": 0.08, "ry": 0.08, "speciesBoosts": { "crucian": 2.7 } },
+        { "id": "chg_roach_cl", "label": "Плотва (центр-лево)", "x": 0.44, "y": 0.26, "rx": 0.1, "ry": 0.1, "speciesBoosts": { "roach": 2.5 } },
+        { "id": "chg_roach_cr", "label": "Плотва (центр-право)", "x": 0.59, "y": 0.21, "rx": 0.11, "ry": 0.11, "speciesBoosts": { "roach": 2.5 } },
+        { "id": "chg_tench_r", "label": "Линь (справа за кувшинками)", "x": 0.81, "y": 0.21, "rx": 0.17, "ry": 0.17, "speciesBoosts": { "tench": 2.6, "carp": 1.8 } },
+        { "id": "chg_crucian_r", "label": "Карась (правое окно)", "x": 0.85, "y": 0.24, "rx": 0.09, "ry": 0.1, "speciesBoosts": { "crucian": 2.7 } }
+      ],
+      "initialSpeciesMix": {
+        "crucian": 0.38,
+        "roach": 0.34,
+        "tench": 0.22,
+        "carp": 0.06
+      },
+      "starterTrophies": [
+        { "speciesId": "crucian", "weightKg": 1.45, "nickname": "Чиганакский лапоть", "x": 0.22, "y": 0.13 },
+        { "speciesId": "tench", "weightKg": 1.95, "nickname": "Линь из кувшинок", "x": 0.81, "y": 0.22 },
+        { "speciesId": "carp", "weightKg": 5.8, "nickname": "Редкий гость Чиганака", "x": 0.78, "y": 0.19 }
+      ]
+    },
+    {
+      "id": "chiganak_oxbow",
+      "name": "Старица Чиганак (Затон)",
+      "visualTheme": "wild_backwater",
+      "backgroundImage": "./assets/spots/chiganak_zaton.jpg",
+      "farBankLine": [[0.0, 0.395], [0.35, 0.4], [0.7, 0.405], [1.0, 0.41]],
+      "nearShoreLine": [[0.0, 0.85], [0.25, 0.86], [0.5, 0.86], [0.7, 0.9], [0.84, 0.94], [0.94, 0.88], [1.0, 0.85]],
+      "blockedCastPolygons": [
+        [
+          [0.0, 0.395],
+          [0.2, 0.405],
+          [0.25, 0.425],
+          [0.32, 0.445],
+          [0.37, 0.47],
+          [0.405, 0.525],
+          [0.435, 0.6],
+          [0.435, 0.68],
+          [0.405, 0.74],
+          [0.36, 0.79],
+          [0.3, 0.855],
+          [0.0, 0.855]
+        ]
+      ],
+      "rodAnchors": [
+        { "x": 0.32, "bottomRatio": 0.99 },
+        { "x": 0.49, "bottomRatio": 0.995 },
+        { "x": 0.66, "bottomRatio": 1.0 }
+      ],
+      "waterHorizonRatio": 0.38,
+      "waterSpanMeters": 30,
       "areaHa": 5.4,
       "trophicClass": "eutrophic",
       "carryingCapacityKgPerHa": 340,
       "spawningQuality": 0.92,
-      "npcFishingPressure": 0.09,
-      "winterkillRisk": 0.2,
-      "baseShoreSlopeMeters": 1.9,
+      "npcFishingPressure": 0.12,
+      "winterkillRisk": 0.14,
+      "baseShoreSlopeMeters": 2.95,
+      "shoreDropPower": 0.24,
       "defaultSubstrate": "silt",
-      "currentStrength": 0.24,
+      "currentStrength": 0.14,
       "features": [
-        { "id": "ch_reed_1", "type": "reed_belt", "x": 0.22, "y": 0.62, "rx": 0.17, "ry": 0.16, "depthOffset": -0.55, "substrate": "silt", "coverBonus": 0.9 },
-        { "id": "ch_reed_2", "type": "reed_belt", "x": 0.78, "y": 0.68, "rx": 0.16, "ry": 0.15, "depthOffset": -0.5, "substrate": "silt", "coverBonus": 0.85 },
-        { "id": "ch_pit", "type": "pit", "x": 0.48, "y": 0.38, "rx": 0.17, "ry": 0.14, "depthOffset": 2.4, "edgeSharpness": 2.4, "substrate": "silt", "coverBonus": 0.25 },
-        { "id": "ch_sand", "type": "sandbar", "x": 0.62, "y": 0.74, "rx": 0.13, "ry": 0.1, "depthOffset": -0.4, "substrate": "sand", "coverBonus": 0.05 }
+        { "id": "chz_reeds_l", "type": "reed_belt", "x": 0.18, "y": 0.56, "rx": 0.22, "ry": 0.32, "depthOffset": -1.5, "substrate": "silt", "coverBonus": 0.9 },
+        { "id": "chz_far_reeds", "type": "reed_belt", "x": 0.5, "y": 0.04, "rx": 0.48, "ry": 0.07, "depthOffset": -0.9, "substrate": "silt", "coverBonus": 0.65 },
+        { "id": "chz_basin", "type": "channel", "x": 0.62, "y": 0.48, "rx": 0.48, "ry": 0.48, "depthOffset": 0.85, "edgeSharpness": 3.2, "substrate": "silt", "coverBonus": 0.12 },
+        { "id": "chz_deep_mid", "type": "pit", "x": 0.54, "y": 0.38, "rx": 0.25, "ry": 0.22, "depthOffset": 0.85, "edgeSharpness": 2.2, "substrate": "silt", "coverBonus": 0.16 }
       ],
       "snags": [
-        { "id": "ch_snag_1", "x": 0.38, "y": 0.46, "radiusNorm": 0.06, "heightAboveBottomMeters": 1.0, "density": 0.85, "shelterRadiusNorm": 0.1, "trophyWeightBonus": 0.26 },
-        { "id": "ch_snag_2", "x": 0.64, "y": 0.44, "radiusNorm": 0.055, "heightAboveBottomMeters": 0.85, "density": 0.78, "shelterRadiusNorm": 0.095, "trophyWeightBonus": 0.22 }
+        { "id": "chz_snag_1", "x": 0.31, "y": 0.26, "radiusNorm": 0.05, "heightAboveBottomMeters": 0.95, "density": 0.72, "shelterRadiusNorm": 0.09, "trophyWeightBonus": 0.24 },
+        { "id": "chz_snag_2", "x": 0.74, "y": 0.58, "radiusNorm": 0.045, "heightAboveBottomMeters": 0.85, "density": 0.65, "shelterRadiusNorm": 0.085, "trophyWeightBonus": 0.2 }
+      ],
+      "speciesZones": [
+        { "id": "chz_carp_tench", "label": "Карп, линь (за камышом)", "x": 0.26, "y": 0.14, "rx": 0.13, "ry": 0.14, "speciesBoosts": { "carp": 2.5, "tench": 2.6 } },
+        { "id": "chz_crucian", "label": "Карась (край кувшинок)", "x": 0.46, "y": 0.17, "rx": 0.09, "ry": 0.14, "speciesBoosts": { "crucian": 2.6 } },
+        { "id": "chz_roach_mid", "label": "Плотва (центр-право)", "x": 0.64, "y": 0.2, "rx": 0.11, "ry": 0.13, "speciesBoosts": { "roach": 2.3 } },
+        { "id": "chz_roach_right", "label": "Плотва (правый свал)", "x": 0.84, "y": 0.44, "rx": 0.15, "ry": 0.32, "speciesBoosts": { "roach": 2.5, "pike": 1.7 } }
       ],
       "initialSpeciesMix": {
-        "tench": 0.18,
-        "crucian": 0.2,
-        "carp": 0.15,
-        "rudd": 0.14,
-        "pike": 0.13,
-        "perch": 0.08,
-        "bream": 0.07,
-        "gudgeon": 0.05
+        "roach": 0.38,
+        "pike": 0.18,
+        "carp": 0.18,
+        "tench": 0.16,
+        "crucian": 0.1
       },
       "starterTrophies": [
-        { "speciesId": "tench", "weightKg": 2.35, "nickname": "Золотой линь Чиганака", "x": 0.25, "y": 0.6 },
-        { "speciesId": "carp", "weightKg": 8.6, "nickname": "Коряжный карп", "x": 0.39, "y": 0.45 },
-        { "speciesId": "pike", "weightKg": 7.1, "nickname": "Трофейная щука-крокодил", "x": 0.66, "y": 0.47 }
+        { "speciesId": "tench", "weightKg": 2.35, "nickname": "Золотой линь Затона", "x": 0.26, "y": 0.15 },
+        { "speciesId": "carp", "weightKg": 8.6, "nickname": "Затонский карп", "x": 0.29, "y": 0.18 },
+        { "speciesId": "pike", "weightKg": 7.1, "nickname": "Глубинная щука Затона", "x": 0.72, "y": 0.48 }
+      ]
+    },
+    {
+      "id": "ostroluchka_1",
+      "name": "Остролучка 1 (Мелководье)",
+      "visualTheme": "river_bridge",
+      "backgroundImage": "./assets/spots/ostroluchka_1.jpg",
+      "farBankLine": [[0.0, 0.36], [0.25, 0.375], [0.55, 0.39], [0.8, 0.4], [1.0, 0.405]],
+      "nearShoreLine": [[0.0, 0.72], [0.15, 0.75], [0.35, 0.78], [0.55, 0.815], [0.75, 0.85], [0.9, 0.88], [1.0, 0.895]],
+      "blockedCastPolygons": [
+        [
+          [0.0, 0.36],
+          [0.08, 0.365],
+          [0.14, 0.39],
+          [0.19, 0.425],
+          [0.25, 0.445],
+          [0.3, 0.485],
+          [0.38, 0.515],
+          [0.44, 0.56],
+          [0.44, 0.595],
+          [0.41, 0.635],
+          [0.36, 0.675],
+          [0.31, 0.705],
+          [0.24, 0.73],
+          [0.15, 0.75],
+          [0.0, 0.72]
+        ]
+      ],
+      "rodAnchors": [
+        { "x": 0.32, "bottomRatio": 0.97 },
+        { "x": 0.5, "bottomRatio": 0.99 },
+        { "x": 0.68, "bottomRatio": 1.0 }
+      ],
+      "waterHorizonRatio": 0.35,
+      "waterSpanMeters": 24,
+      "areaHa": 4.8,
+      "trophicClass": "mesotrophic",
+      "carryingCapacityKgPerHa": 205,
+      "spawningQuality": 0.84,
+      "npcFishingPressure": 0.22,
+      "winterkillRisk": 0.1,
+      "baseShoreSlopeMeters": 0.32,
+      "shoreDropPower": 0.85,
+      "defaultSubstrate": "sand",
+      "currentStrength": 0.62,
+      "features": [
+        { "id": "os1_reeds_l", "type": "reed_belt", "x": 0.16, "y": 0.42, "rx": 0.18, "ry": 0.22, "depthOffset": 0.15, "substrate": "silt", "coverBonus": 0.85 },
+        { "id": "os1_green_pocket", "type": "pit", "x": 0.33, "y": 0.36, "rx": 0.21, "ry": 0.25, "depthOffset": 0.56, "edgeSharpness": 1.8, "substrate": "silt", "coverBonus": 0.42 },
+        { "id": "os1_red_bar", "type": "sandbar", "x": 0.58, "y": 0.12, "rx": 0.46, "ry": 0.16, "depthOffset": -0.26, "substrate": "pebble", "coverBonus": 0.0 },
+        { "id": "os1_orange_flat", "type": "sandbar", "x": 0.8, "y": 0.4, "rx": 0.21, "ry": 0.28, "depthOffset": 0.06, "substrate": "sand", "coverBonus": 0.0 }
+      ],
+      "snags": [
+        { "id": "os1_snag_1", "x": 0.29, "y": 0.26, "radiusNorm": 0.04, "heightAboveBottomMeters": 0.45, "density": 0.45, "shelterRadiusNorm": 0.08, "trophyWeightBonus": 0.18 }
+      ],
+      "speciesZones": [
+        { "id": "os1_chub_run", "label": "Косяки голавля (~0.6 м)", "x": 0.58, "y": 0.12, "rx": 0.44, "ry": 0.14, "speciesBoosts": { "chub": 3.0, "bleak": 1.6 } },
+        { "id": "os1_reed_pocket", "label": "Глубже у камыша (~1.3 м)", "x": 0.33, "y": 0.36, "rx": 0.2, "ry": 0.25, "speciesBoosts": { "roach": 2.2, "rudd": 2.4, "perch": 2.1, "pike": 1.9 } },
+        { "id": "os1_shallow_flat", "label": "Мелководье (~0.8 м)", "x": 0.8, "y": 0.39, "rx": 0.2, "ry": 0.27, "speciesBoosts": { "roach": 1.7, "rudd": 1.7, "gudgeon": 2.1, "perch": 1.5 } }
+      ],
+      "initialSpeciesMix": {
+        "roach": 0.26,
+        "rudd": 0.22,
+        "perch": 0.16,
+        "chub": 0.18,
+        "pike": 0.06,
+        "gudgeon": 0.06,
+        "bleak": 0.06
+      },
+      "starterTrophies": [
+        { "speciesId": "pike", "weightKg": 5.4, "nickname": "Проходная щука Остролучки", "x": 0.36, "y": 0.34 },
+        { "speciesId": "chub", "weightKg": 2.1, "nickname": "Вожак голавлей", "x": 0.58, "y": 0.12 },
+        { "speciesId": "perch", "weightKg": 0.95, "nickname": "Камышовый окунь", "x": 0.3, "y": 0.4 }
+      ]
+    },
+    {
+      "id": "ostroluchka_2",
+      "name": "Остролучка 2 (Пристань)",
+      "visualTheme": "river_bridge",
+      "backgroundImage": "./assets/spots/ostroluchka_2.jpg",
+      "backdropFraming": { "zoom": 1.08, "anchorX": 0.58, "anchorY": 0.44 },
+      "farBankLine": [[0.0, 0.46], [0.25, 0.455], [0.55, 0.45], [0.75, 0.455], [1.0, 0.47]],
+      "nearShoreLine": [[0.0, 0.56], [0.15, 0.585], [0.3, 0.61], [0.45, 0.655], [0.6, 0.705], [0.75, 0.76], [0.9, 0.8], [1.0, 0.805]],
+      "rodAnchors": [
+        { "x": 0.16, "bottomRatio": 0.93 },
+        { "x": 0.34, "bottomRatio": 0.965 },
+        { "x": 0.52, "bottomRatio": 1.0 }
+      ],
+      "waterHorizonRatio": 0.44,
+      "waterSpanMeters": 28,
+      "areaHa": 5.6,
+      "trophicClass": "mesotrophic",
+      "carryingCapacityKgPerHa": 215,
+      "spawningQuality": 0.8,
+      "npcFishingPressure": 0.18,
+      "winterkillRisk": 0.09,
+      "baseShoreSlopeMeters": 1.55,
+      "shoreDropPower": 0.45,
+      "defaultSubstrate": "sand",
+      "currentStrength": 0.72,
+      "features": [
+        { "id": "os2_far_reeds", "type": "reed_belt", "x": 0.36, "y": 0.04, "rx": 0.28, "ry": 0.07, "depthOffset": -0.45, "substrate": "silt", "coverBonus": 0.6 },
+        { "id": "os2_left_flat", "type": "sandbar", "x": 0.36, "y": 0.22, "rx": 0.22, "ry": 0.2, "depthOffset": -0.46, "substrate": "sand", "coverBonus": 0.08 },
+        { "id": "os2_blue_pit", "type": "pit", "x": 0.64, "y": 0.14, "rx": 0.12, "ry": 0.14, "depthOffset": 0.25, "edgeSharpness": 2.2, "substrate": "shell", "coverBonus": 0.14 },
+        { "id": "os2_red_pit_1", "type": "pit", "x": 0.77, "y": 0.26, "rx": 0.1, "ry": 0.13, "depthOffset": 1.05, "edgeSharpness": 2.3, "substrate": "shell", "coverBonus": 0.15 },
+        { "id": "os2_red_pit_2", "type": "pit", "x": 0.93, "y": 0.18, "rx": 0.08, "ry": 0.11, "depthOffset": 1.0, "edgeSharpness": 2.2, "substrate": "pebble", "coverBonus": 0.12 },
+        { "id": "os2_red_pit_3", "type": "pit", "x": 0.89, "y": 0.44, "rx": 0.09, "ry": 0.12, "depthOffset": 1.2, "edgeSharpness": 2.3, "substrate": "shell", "coverBonus": 0.16 }
+      ],
+      "snags": [
+        { "id": "os2_snag_1", "x": 0.74, "y": 0.32, "radiusNorm": 0.045, "heightAboveBottomMeters": 0.75, "density": 0.65, "shelterRadiusNorm": 0.085, "trophyWeightBonus": 0.22 }
+      ],
+      "speciesZones": [
+        { "id": "os2_green", "label": "Плотва, окунь, краснопёрка (~1.5 м)", "x": 0.37, "y": 0.18, "rx": 0.18, "ry": 0.17, "speciesBoosts": { "roach": 2.1, "perch": 1.9, "rudd": 2.3 } },
+        { "id": "os2_blue_pit", "label": "Ямка 2.2 м (язь, лещ, окунь)", "x": 0.64, "y": 0.14, "rx": 0.12, "ry": 0.14, "speciesBoosts": { "ide": 2.4, "bream": 2.7, "perch": 1.8, "roach": 1.6, "rudd": 1.5 } },
+        { "id": "os2_red_1", "label": "Ямка ~3 м (щука, язь, голавль)", "x": 0.77, "y": 0.26, "rx": 0.1, "ry": 0.13, "speciesBoosts": { "pike": 2.4, "roach": 1.7, "perch": 2.1, "ide": 2.2, "chub": 2.1 } },
+        { "id": "os2_red_2", "label": "Дальняя ямка ~3 м", "x": 0.93, "y": 0.18, "rx": 0.08, "ry": 0.11, "speciesBoosts": { "pike": 2.3, "perch": 2.0, "ide": 2.2, "chub": 2.2, "roach": 1.6 } },
+        { "id": "os2_red_3", "label": "Ближняя ямка ~3 м", "x": 0.89, "y": 0.44, "rx": 0.09, "ry": 0.12, "speciesBoosts": { "pike": 2.4, "perch": 2.1, "ide": 2.1, "chub": 2.0, "roach": 1.7 } }
+      ],
+      "initialSpeciesMix": {
+        "roach": 0.2,
+        "rudd": 0.16,
+        "perch": 0.16,
+        "chub": 0.15,
+        "ide": 0.14,
+        "bream": 0.1,
+        "pike": 0.09
+      },
+      "starterTrophies": [
+        { "speciesId": "ide", "weightKg": 2.6, "nickname": "Пристаньский язь", "x": 0.64, "y": 0.14 },
+        { "speciesId": "bream", "weightKg": 2.9, "nickname": "Лещ у яра", "x": 0.63, "y": 0.16 },
+        { "speciesId": "pike", "weightKg": 5.1, "nickname": "Щука из ямки 3м", "x": 0.78, "y": 0.27 },
+        { "speciesId": "chub", "weightKg": 2.35, "nickname": "Голавль Остролучки 2", "x": 0.88, "y": 0.42 }
       ]
     }
   ]

@@ -61,6 +61,7 @@ export interface NetworkEventRecord {
 export interface AccountProfile {
   readonly accountId: string;
   readonly username: string;
+  readonly isAdmin: boolean;
   readonly createdAt: string;
   readonly lastLoginAt: string;
 }
@@ -260,6 +261,11 @@ export interface MultiplayerStore {
   }): Promise<AuthResult>;
   verifyAuthToken(token: string): Promise<{ sessionId: string; account: AccountProfile } | null>;
   logoutSession(token: string): Promise<void>;
+  ensureAdminAccount(input: {
+    username: string;
+    usernameLower: string;
+    passwordHash: string;
+  }): Promise<{ accountId: string; username: string; created: boolean }>;
 
   addChatMessage(input: {
     sessionId: string;
@@ -270,7 +276,7 @@ export interface MultiplayerStore {
     simHour: number;
     text: string;
   }): Promise<ChatMessageRecord>;
-  getRecentChat(limit?: number): Promise<ChatMessageRecord[]>;
+  getRecentChat(limit?: number, nodeId?: string): Promise<ChatMessageRecord[]>;
 
   addNetworkEvent(input: {
     sessionId: string;
@@ -282,7 +288,7 @@ export interface MultiplayerStore {
     weightKg: number | null;
     message: string;
   }): Promise<NetworkEventRecord>;
-  getRecentEvents(limit?: number): Promise<NetworkEventRecord[]>;
+  getRecentEvents(limit?: number, nodeId?: string): Promise<NetworkEventRecord[]>;
 
   ensureWaterbodyPools(): Promise<void>;
   getAllWaterbodyPools(): Promise<WaterbodyPoolRecord[]>;

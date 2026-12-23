@@ -71,9 +71,7 @@ export function mountAlekseevskayaFishing(
   const frame = Object.assign(document.createElement('div'), { className: 'af-frame' });
   const stage = Object.assign(document.createElement('main'), { className: 'af-stage' });
   const canvas = Object.assign(document.createElement('canvas'), { className: 'af-scene-canvas' });
-  stage.appendChild(canvas);
-  shell.appendChild(frame);
-  container.appendChild(shell);
+  stage.appendChild(canvas); shell.appendChild(frame); container.appendChild(shell);
 
   const cancelPointerModes = (): void => { if (pinMode) { pinMode = false; hudOverlay.setPinActive(false); } chumOverlay.cancel(); };
   const setScreen = (next: ScreenMode): void => {
@@ -140,7 +138,7 @@ export function mountAlekseevskayaFishing(
   });
   const chumOverlay = new ChumOverlayController((active) => hudOverlay.setChumActive(active));
   const coachBanner = new OnboardingCoachBanner();
-  stage.append(hudOverlay.leftBox, hudOverlay.needsStack, hudOverlay.rightBox, mp.panel.element, mp.panel.mobileToggleBtn, chumOverlay.element, coachBanner.element);
+  stage.append(hudOverlay.leftColumn, hudOverlay.rightBox, mp.panel.element, mp.panel.mobileToggleBtn, chumOverlay.element, coachBanner.element);
 
   const deck = new ControlDeckView({
     onStrike: () => { ctrl.strike(); syncUi(); },
@@ -155,11 +153,12 @@ export function mountAlekseevskayaFishing(
     onOpenTackleTune: () => modals.openTackleTune(),
     onOpenSettings: () => modals.openSettings(),
     onOpenTrophies: () => modals.openKeepnet(),
-    onOpenMap: () => modals.openMap(),
+    onOpenMap: () => modals.openMap(), onBackToMenu: () => setScreen('menu'),
+    onThrowChum: toggleChumMode, onOpenNetwork: () => mp.panel.mobileToggleBtn.click(),
   });
 
   const goToFishing = (): void => {
-    if (!ctrl.getActiveWaterbodyId()) ctrl.travel('spot_buzuluk_bridge');
+    if (!ctrl.getActiveWaterbodyId()) ctrl.travel('spot_chiganak');
     setScreen('fishing');
   };
 
@@ -185,12 +184,30 @@ export function mountAlekseevskayaFishing(
 
   frame.append(stage, deck.element, menuScreen.element, baseScreen.element);
 
-  function resizeCanvas(): void {
+  const drawSceneFrame = (nowMs: number): void => {
+    const wbId = ctrl.getActiveWaterbodyId();
+    const baked = wbId ? ctrl.getBaked(wbId) : null;
+    const wbCfg = wbId ? ctrl.state.waterbodyConfigs[wbId] ?? null : null;
+    const eco = wbId ? ctrl.state.ecosystems[wbId] ?? null : null;
     const rect = stage.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !wbCfg || !baked || !eco || rect.width <= 10 || rect.height <= 10) return;
+    const echo = getBestEchoSounder(ctrl.state, catalogs.shop);
+    const selGb = chumOverlay.isTargeting() ? ctrl.getSelectedGroundbait() : null;
+    renderFishingScene({
+      ctx, width: rect.width, height: rect.height, nowMs, state: ctrl.state, waterbody: wbCfg, baked, eco, catalogs,
+      showDepthOverlay, showsSnags: Boolean(echo?.showsSnags), hover,
+      chumPreview: selGb ? { radiusNorm: selGb.radiusNorm, name: selGb.name } : null,
+    });
+  };
+
+  function resizeCanvas(): void {
+    const rect = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const nextW = Math.max(1, Math.round(rect.width * dpr)), nextH = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width === nextW && canvas.height === nextH) return;
+    canvas.width = nextW; canvas.height = nextH;
     canvas.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (screen === 'fishing') drawSceneFrame(performance.now());
   }
 
   const unbindCanvas = bindFishingCanvasInput({
@@ -235,23 +252,7 @@ export function mountAlekseevskayaFishing(
     }
 
     if (screen === 'fishing') {
-      const wbId = ctrl.getActiveWaterbodyId();
-      const baked = wbId ? ctrl.getBaked(wbId) : null;
-      const wbCfg = wbId ? ctrl.state.waterbodyConfigs[wbId] ?? null : null;
-      const eco = wbId ? ctrl.state.ecosystems[wbId] ?? null : null;
-      const rect = stage.getBoundingClientRect();
-      const ctx = canvas.getContext('2d');
-
-      if (ctx && wbCfg && baked && eco && rect.width > 10 && rect.height > 10) {
-        const echo = getBestEchoSounder(ctrl.state, catalogs.shop);
-        const selGb = chumOverlay.isTargeting() ? ctrl.getSelectedGroundbait() : null;
-        renderFishingScene({
-          ctx, width: rect.width, height: rect.height, nowMs, state: ctrl.state,
-          waterbody: wbCfg, baked, eco, catalogs, showDepthOverlay,
-          showsSnags: Boolean(echo?.showsSnags), hover,
-          chumPreview: selGb ? { radiusNorm: selGb.radiusNorm, name: selGb.name } : null,
-        });
-      }
+      drawSceneFrame(nowMs);
     }
 
     if (nowMs - lastHudSyncMs > 120) { syncUi(); lastHudSyncMs = nowMs; }
@@ -260,25 +261,23 @@ export function mountAlekseevskayaFishing(
   }
 
   window.addEventListener('resize', resizeCanvas);
-
+  const stageResizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resizeCanvas) : null;
+  stageResizeObs?.observe(stage);
   const ui = createGameUiFacade({
     ctrl, session, modals, mp, setScreen, syncUi,
     getDepthOverlay: () => showDepthOverlay,
     setDepthOverlay: (on) => { showDepthOverlay = on; hudOverlay.setDepthActive(on); },
   });
-  setScreen(screen);
-  mp.start();
-  void session.bootstrap(ctrl.state, {
-    onRemoteHydrate: (restored) => { ctrl.hydrateState(restored); syncUi(); },
-    onStatusChange: () => syncUi(),
-  });
+  setScreen(screen); mp.start();
+  void session.bootstrap(ctrl.state, { onRemoteHydrate: (r) => { ctrl.hydrateState(r); syncUi(); }, onStatusChange: () => syncUi() });
   rafId = requestAnimationFrame(loop);
 
-  return { getState: () => ctrl.state, openMap: () => modals.openMap(), ui,
+  return {
+    getState: () => ctrl.state, openMap: () => modals.openMap(), ui,
     destroy: () => {
       destroyed = true; cancelAnimationFrame(rafId);
       modals.close(); chumOverlay.destroy(); coachBanner.destroy(); mp.destroy(); unbindKeys(); unbindCanvas();
-      ctrl.persist(true); session.destroy(ctrl.state); window.removeEventListener('resize', resizeCanvas); shell.remove();
+      ctrl.persist(true); session.destroy(ctrl.state); stageResizeObs?.disconnect(); window.removeEventListener('resize', resizeCanvas); shell.remove();
     },
   };
 }

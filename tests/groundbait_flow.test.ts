@@ -21,13 +21,13 @@ describe('Groundbait Assembly, Selection & Spot-Targeted Throwing', () => {
     const state = createInitialGameState(catalogs, waterbodies, 101);
     expect(getSelectedGroundbait(state)).toBeNull();
 
-    const res = throwSelectedGroundbait(state, 0.35, 0.45, 'buzuluk_bridge');
+    const res = throwSelectedGroundbait(state, 0.35, 0.45, 'chiganak');
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.reason).toBe('NOT_SELECTED');
       expect(res.message).toContain('Прикормка не выбрана');
     }
-    expect(state.ecosystems['buzuluk_bridge']?.chumPatches.length).toBe(0);
+    expect(state.ecosystems['chiganak']?.chumPatches.length).toBe(0);
   });
 
   it('crafts a 5-ball groundbait mix from base + bait additive + flavor, consumes ingredients, and auto-selects it', () => {
@@ -74,12 +74,12 @@ describe('Groundbait Assembly, Selection & Spot-Targeted Throwing', () => {
     expect(crafted.ok).toBe(true);
     if (!crafted.ok) return;
 
-    const thrown = throwSelectedGroundbait(state, 0.28, 0.64, 'buzuluk_bridge');
+    const thrown = throwSelectedGroundbait(state, 0.28, 0.64, 'chiganak');
     expect(thrown.ok).toBe(true);
     if (!thrown.ok) return;
     expect(thrown.remainingPortions).toBe(GROUNDBAIT_PORTIONS_PER_MIX - 1);
 
-    const patches = state.ecosystems['buzuluk_bridge']!.chumPatches;
+    const patches = state.ecosystems['chiganak']!.chumPatches;
     expect(patches.length).toBe(1);
     expect(patches[0]!.x).toBeCloseTo(0.28, 5);
     expect(patches[0]!.y).toBeCloseTo(0.64, 5);
@@ -87,7 +87,7 @@ describe('Groundbait Assembly, Selection & Spot-Targeted Throwing', () => {
 
     // Throw remaining 4 balls
     for (let i = 0; i < GROUNDBAIT_PORTIONS_PER_MIX - 1; i++) {
-      const next = throwSelectedGroundbait(state, 0.4, 0.5, 'buzuluk_bridge');
+      const next = throwSelectedGroundbait(state, 0.4, 0.5, 'chiganak');
       expect(next.ok).toBe(true);
     }
 
@@ -95,7 +95,7 @@ describe('Groundbait Assembly, Selection & Spot-Targeted Throwing', () => {
     expect(state.preparedGroundbaits.length).toBe(0);
 
     // Next throw reports NOT_SELECTED
-    const afterEmpty = throwSelectedGroundbait(state, 0.4, 0.5, 'buzuluk_bridge');
+    const afterEmpty = throwSelectedGroundbait(state, 0.4, 0.5, 'chiganak');
     expect(afterEmpty.ok).toBe(false);
     if (!afterEmpty.ok) expect(afterEmpty.reason).toBe('NOT_SELECTED');
   });

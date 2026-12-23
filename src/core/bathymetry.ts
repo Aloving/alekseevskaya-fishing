@@ -3,10 +3,12 @@
  */
 import { GRID_H, GRID_W } from './fogOfDepth';
 import { clamp } from './rng';
+import { getCanonicalNearShoreNormY } from './shoreline';
 import type {
   BakedBathymetry,
   BathymetrySample,
   Snag3D,
+  SpeciesZone,
   SubstrateType,
   WaterbodyConfig,
 } from './types';
@@ -44,6 +46,7 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
   const dropOffGrid = new Float32Array(size);
   const coverGrid = new Float32Array(size);
   const defaultCode = SUBSTRATE_TO_CODE[config.defaultSubstrate];
+  const shorePower = config.shoreDropPower ?? 0.88;
 
   for (let gy = 0; gy < GRID_H; gy++) {
     const ny = gy / (GRID_H - 1);
@@ -51,7 +54,9 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
       const nx = gx / (GRID_W - 1);
       const idx = gy * GRID_W + gx;
 
-      let depth = 0.55 + Math.pow(1 - ny, 0.88) * config.baseShoreSlopeMeters;
+      const nearNy = getCanonicalNearShoreNormY(nx, config);
+      const shoreDist = clamp((nearNy - ny) / Math.max(0.15, nearNy), 0, 1);
+      let depth = 0.55 + Math.pow(shoreDist, shorePower) * config.baseShoreSlopeMeters;
       let substrate = defaultCode;
       let cover = 0;
 
@@ -102,8 +107,32 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
     coverGrid,
     features: config.features,
     snags: config.snags,
+    speciesZones: config.speciesZones ?? [],
     currentStrength: config.currentStrength,
   };
+}
+
+function computeSpeciesZoneMultipliers(
+  zones: readonly SpeciesZone[],
+  nx: number,
+  ny: number,
+): Readonly<Record<string, number>> | undefined {
+  if (zones.length === 0) return undefined;
+  const out: Record<string, number> = {};
+  for (const z of zones) {
+    const dx = (nx - z.x) / Math.max(0.01, z.rx);
+    const dy = (ny - z.y) / Math.max(0.01, z.ry);
+    const dist = Math.hypot(dx, dy);
+    const plateau = dist < 1 ? clamp((1 - dist) * (1 - dist) * (3 - 2 * (1 - dist)) * 1.45, 0, 1) : 0;
+    for (const [spId, rawBoost] of Object.entries(z.speciesBoosts)) {
+      if (out[spId] === undefined) out[spId] = 0.48;
+      if (plateau > 0) {
+        const mult = 1 + (rawBoost - 1) * plateau;
+        out[spId] = Math.max(out[spId], mult);
+      }
+    }
+  }
+  return out;
 }
 
 export function isHookInsideSnag(
@@ -178,6 +207,8 @@ export function sampleBathymetry(
     }
   }
 
+  const zoneSpeciesMultipliers = computeSpeciesZoneMultipliers(baked.speciesZones, cx, cy);
+
   return {
     x: cx,
     y: cy,
@@ -189,6 +220,7 @@ export function sampleBathymetry(
     snagDistanceNorm: Number.isFinite(minDist) ? minDist : 99,
     inShelter,
     shelterBonus,
+    zoneSpeciesMultipliers,
     tactileLog: buildTactileLog(substrate, dropOff, nearSnag, nearSnag !== null && minDist <= nearSnag.radiusNorm),
   };
 }

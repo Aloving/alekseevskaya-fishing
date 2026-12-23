@@ -16,6 +16,7 @@
   justify-content: space-between;
   align-items: flex-start;
   padding: 14px 20px 0;
+  flex-shrink: 0;
 }
 
 .af-menu-brand {
@@ -100,6 +101,7 @@
 .af-menu-arc {
   position: relative;
   flex: 1;
+  min-height: 0;
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
@@ -134,11 +136,53 @@
 .af-menu-banner {
   background: linear-gradient(90deg, rgba(186, 214, 240, 0.86), rgba(241, 245, 249, 0.82));
   border-top: 2px solid rgba(51, 65, 85, 0.55);
-  padding: 10px 20px;
+  padding: 6px 20px;
+  height: 102px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   color: #1e293b;
+  overflow: hidden;
+}
+
+.af-menu-banner-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.af-menu-hint {
+  font-size: 13px;
+  line-height: 18px;
+  height: 18px;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.af-menu-sub {
+  font-size: 11px;
+  line-height: 15px;
+  height: 15px;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.af-menu-cossacks {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  line-height: 0;
 }
 
 /* --- Base / Club Screen (Screenshot #3) --- */

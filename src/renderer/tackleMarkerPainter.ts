@@ -5,6 +5,38 @@
 import type { RigType, RodRuntimeState, UserMapPin } from '../core/types';
 import { WATER_TOP_RATIO, waterNormToScreen } from './sceneMath';
 
+export function paintRodBankstick(
+  ctx: CanvasRenderingContext2D,
+  baseX: number,
+  rodBaseY: number,
+): void {
+  // Subtle sand/grass contact shadow + forked wooden bankstick (рогатина) grounding the rod butt
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(baseX + 2, rodBaseY + 2, 13, 4.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const forkY = rodBaseY - 22;
+  ctx.strokeStyle = '#3b2410';
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(baseX + 9, rodBaseY + 2);
+  ctx.lineTo(baseX + 7, forkY);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#6b4423';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(baseX + 7, forkY);
+  ctx.lineTo(baseX + 1, forkY - 7);
+  ctx.moveTo(baseX + 7, forkY);
+  ctx.lineTo(baseX + 12, forkY - 7);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function paintUserPins(
   ctx: CanvasRenderingContext2D,
   w: number,

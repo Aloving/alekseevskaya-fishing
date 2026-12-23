@@ -43,7 +43,7 @@ export function openCampingCabinModal(params: {
   header.className = 'af-modal-header';
   const title = document.createElement('h3');
   title.textContent = isAtCabin
-    ? '🏡 Мой домик (ул. Набережная — База)'
+    ? '🏡 Дом охотника (База)'
     : '⛺ Кемпинг на берегу (Костёр, палатка, отдых)';
   const closeBtn = document.createElement('button');
   closeBtn.className = 'rr-green-btn';
@@ -163,7 +163,7 @@ export function openCampingCabinModal(params: {
     if (!isAtCabin && !hasTent) {
       const p = document.createElement('div');
       p.style.cssText = 'font-size:12px;color:#ecfccb;';
-      p.textContent = 'Чтобы спать на берегу, купите «Палатку брезентовую» в магазине «У Михалыча» (или перейдите в домик).';
+      p.textContent = 'Чтобы спать на берегу, купите «Палатку брезентовую» в магазине «Клёвый» (или перейдите в домик).';
       sleepCard.appendChild(p);
     } else {
       const row = document.createElement('div');

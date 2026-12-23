@@ -49,7 +49,7 @@ export function attemptSnagAction(
 
   if (action === 'retriever') {
     if (!hasPermanentItem(state, 'tool_lure_retriever')) {
-      events.push({ kind: 'log', message: 'Отцеп не куплен! Загляните в магазин «У Михалыча».', slotIndex });
+      events.push({ kind: 'log', message: 'Отцеп не куплен! Загляните в магазин «Клёвый».', slotIndex });
       return events;
     }
     if (rng() < 0.85) {

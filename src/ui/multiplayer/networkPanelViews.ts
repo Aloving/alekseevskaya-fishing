@@ -29,10 +29,34 @@ function fmtClock(iso: string): string {
   }
 }
 
-export function renderNetworkLogTab(container: HTMLElement, snap: MultiplayerSnapshot | null): void {
-  const items = [...(snap?.networkEvents ?? [])].reverse().slice(0, 40);
+function resolveNodeName(catalogs: GameCatalogs, nodeId: string): string {
+  return catalogs.region.nodes.find((n) => n.id === nodeId)?.name ?? nodeId;
+}
+
+function appendLocationHeader(container: HTMLElement, text: string): void {
+  const head = document.createElement('div');
+  head.className = 'af-mp-loc-bar';
+  head.textContent = text;
+  container.appendChild(head);
+}
+
+export function renderNetworkLogTab(
+  container: HTMLElement,
+  catalogs: GameCatalogs,
+  snap: MultiplayerSnapshot | null,
+  self: { readonly nodeId: string },
+): void {
+  const nodeName = resolveNodeName(catalogs, self.nodeId);
+  appendLocationHeader(container, `📍 Лог локации: ${nodeName}`);
+  const items = (snap?.networkEvents ?? [])
+    .filter((ev) => ev.nodeId === self.nodeId)
+    .slice(-40)
+    .reverse();
   if (items.length === 0) {
-    container.innerHTML = '<div class="af-mp-empty">Сетевой лог пока пуст — поймайте рыбу!</div>';
+    const empty = document.createElement('div');
+    empty.className = 'af-mp-empty';
+    empty.textContent = `На локации «${nodeName}» событий пока нет — поймайте рыбу!`;
+    container.appendChild(empty);
     return;
   }
   for (const ev of items) {
@@ -47,7 +71,9 @@ export function renderNetworkLogTab(container: HTMLElement, snap: MultiplayerSna
 
 export function renderNetworkChatTab(
   container: HTMLElement,
+  catalogs: GameCatalogs,
   snap: MultiplayerSnapshot | null,
+  self: { readonly nodeId: string },
   opts: {
     readonly banner: HTMLElement;
     readonly isRegistered: boolean;
@@ -55,9 +81,14 @@ export function renderNetworkChatTab(
     readonly onPromptRegister: (reason: string) => void;
   },
 ): void {
-  const msgs = snap?.chatMessages ?? [];
+  const nodeName = resolveNodeName(catalogs, self.nodeId);
+  appendLocationHeader(container, `📍 Чат локации: ${nodeName}`);
+  const msgs = (snap?.chatMessages ?? []).filter((m) => m.nodeId === self.nodeId);
   if (msgs.length === 0) {
-    container.innerHTML = '<div class="af-mp-empty">Сообщений пока нет.</div>';
+    const empty = document.createElement('div');
+    empty.className = 'af-mp-empty';
+    empty.textContent = `В чате локации «${nodeName}» сообщений пока нет.`;
+    container.appendChild(empty);
   } else {
     for (const m of msgs.slice(-40)) {
       const row = document.createElement('div');
@@ -101,7 +132,7 @@ export function renderNetworkNearbyTab(
   self: { nodeId: string; simHour: number },
   nearby: readonly OnlinePlayerPresence[],
 ): void {
-  const nodeName = catalogs.region.nodes.find((n) => n.id === self.nodeId)?.name ?? self.nodeId;
+  const nodeName = resolveNodeName(catalogs, self.nodeId);
   const headInfo = document.createElement('div');
   headInfo.style.cssText = 'font-size:10px;color:#cbd5e1;margin-bottom:4px;';
   headInfo.textContent = `Ваше место: ${nodeName} · ${formatSimClock(self.simHour)} (${getTimeSlotLabel(getTimeSlotRu(self.simHour))})`;

@@ -225,7 +225,7 @@ export class PostgresSessionStore implements SessionStore {
           initialEco.money,
           s?.simDay ?? 1,
           s?.simHour ?? 5.5,
-          s?.currentNodeId ?? 'spot_buzuluk_bridge',
+          s?.currentNodeId ?? 'spot_chiganak',
           s?.totalCaughtCount ?? 0,
           initialEco.keepnet.length,
           s?.personalBestWeightKg ?? 0,

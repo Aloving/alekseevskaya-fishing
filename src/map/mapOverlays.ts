@@ -1,17 +1,14 @@
 /**
  * Interactive game overlays on the Stanitsa Alexeyevskaya 2.5D map:
- * travel routes, glowing node medallions, collision-free pill labels, and rain streaks.
+ * node medallions, locked "coming soon" badges, collision-free pill labels, and rain streaks.
  */
 import type { WeatherCondition, WorldNode } from '../core/types';
 import { type MapProjector, projectLonLat } from './mapProjection';
 import type { WatercolorVillagePalette } from './watercolorPalette';
+import { fanOutMarkers } from './mapFanOut';
+import { type PillBox, drawMapPill, measurePill, pickPillBox } from './mapPills';
 
-export interface PillBox {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-}
+export type { PillBox } from './mapPills';
 
 export interface ProjectedWorldNode {
   readonly node: WorldNode;
@@ -21,99 +18,24 @@ export interface ProjectedWorldNode {
   readonly pill: PillBox;
 }
 
-function getNodeEmoji(node: WorldNode): string {
+const SPOT_ICONS: Readonly<Record<string, string>> = {
+  tsaplino_lake: '🦆', buzuluk_bridge: '🌉', mokhovets_deep: '🐚',
+  chiganak: '🪷', chiganak_oxbow: '🌊', ostroluchka_1: '🏖️', ostroluchka_2: '⚓',
+};
+
+export function getNodeEmoji(node: WorldNode): string {
   if (node.type === 'cabin') return '🏡';
   if (node.type === 'shop') return '🛒';
-  if (node.waterbodyId === 'tsaplino_lake') return '🦆';
-  if (node.waterbodyId === 'buzuluk_bridge') return '🌉';
-  if (node.waterbodyId === 'mokhovets_deep') return '🐚';
-  return '🌿';
+  return (node.waterbodyId && SPOT_ICONS[node.waterbodyId]) || '🌿';
 }
 
 function getNodeAccent(node: WorldNode): string {
+  if (node.locked) return '#94a3b8';
   if (node.type === 'cabin') return '#d97706';
   if (node.type === 'shop') return '#e11d48';
   return '#0284c7';
 }
 
-function overlapArea(a: PillBox, b: PillBox): number {
-  const ox = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
-  const oy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  return ox * oy;
-}
-
-function pickPillBox(params: {
-  x: number;
-  y: number;
-  baseR: number;
-  w: number;
-  h: number;
-  width: number;
-  height: number;
-  nodeBoxes: readonly PillBox[];
-  placedPills: readonly PillBox[];
-  blockedRects: readonly PillBox[];
-}): PillBox {
-  const { x, y, baseR, w, h, width, height, nodeBoxes, placedPills, blockedRects } = params;
-  const gap = 14;
-  const sideGap = 8;
-  const centers: readonly [number, number][] = [
-    [x, y + baseR + gap],
-    [x, y - baseR - gap],
-    [x - baseR - sideGap - w * 0.5, y],
-    [x + baseR + sideGap + w * 0.5, y],
-    [x - baseR * 0.6 - w * 0.35, y + baseR + gap],
-    [x + baseR * 0.6 + w * 0.35, y + baseR + gap],
-    [x - baseR * 0.6 - w * 0.35, y - baseR - gap],
-    [x + baseR * 0.6 + w * 0.35, y - baseR - gap],
-  ];
-
-  let best: PillBox = { x: x - w * 0.5, y: y + baseR + gap - h * 0.5, w, h };
-  let bestScore = Infinity;
-
-  for (let i = 0; i < centers.length; i++) {
-    const c = centers[i]!;
-    const cx = Math.max(8 + w * 0.5, Math.min(width - 8 - w * 0.5, c[0]));
-    const cy = Math.max(8 + h * 0.5, Math.min(height - 8 - h * 0.5, c[1]));
-    const box: PillBox = { x: cx - w * 0.5, y: cy - h * 0.5, w, h };
-
-    let penalty = i * 4;
-    for (const nb of nodeBoxes) penalty += overlapArea(box, nb) * 10;
-    for (const pb of placedPills) penalty += overlapArea(box, pb) * 6;
-    for (const br of blockedRects) penalty += overlapArea(box, br) * 4;
-    if (penalty < bestScore) {
-      bestScore = penalty;
-      best = box;
-    }
-  }
-  return best;
-}
-
-export function drawMapPill(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  text: string,
-  pal: WatercolorVillagePalette,
-  accent: string,
-  highlighted = false,
-): void {
-  ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
-  const w = ctx.measureText(text).width + 18;
-  const h = 23;
-  ctx.fillStyle = highlighted && !pal.isDark ? '#fef9c3' : pal.pillBg;
-  ctx.strokeStyle = highlighted ? '#f59e0b' : accent;
-  ctx.lineWidth = highlighted ? 2.2 : 1.6;
-  ctx.beginPath();
-  ctx.roundRect(x - w * 0.5, y - h * 0.5, w, h, 8);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = pal.pillInk;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 0.5);
-}
 
 export function drawMapWeatherOverlay(
   ctx: CanvasRenderingContext2D,
@@ -149,75 +71,63 @@ export function drawNodeRoutesAndMarkers(params: {
   roads: readonly (readonly [string, string])[];
   currentNodeId: string;
   selectedNodeId: string | null;
-  hoveredNodeId: string | null;
+  /** Eased 0..1 emphasis per node id (hover/selection); layout ignores it. */
+  emphasis: ReadonlyMap<string, number>;
+  /** Phone layout: icon-only markers, labels only for current/selected nodes. */
+  mobile: boolean;
 }): ProjectedWorldNode[] {
-  const { ctx, proj, pal, width, height, now, nodes, roads, currentNodeId, selectedNodeId, hoveredNodeId } = params;
-  const nodeMap = new Map<string, WorldNode>();
-  for (const n of nodes) nodeMap.set(n.id, n);
+  const { ctx, proj, pal, width, height, now, nodes, currentNodeId, selectedNodeId, emphasis, mobile } = params;
 
-  ctx.save();
-  ctx.setLineDash([7, 6]);
-  ctx.lineDashOffset = -(now * 0.015) % 13;
-  for (const [aId, bId] of roads) {
-    const a = nodeMap.get(aId);
-    const b = nodeMap.get(bId);
-    if (!a || !b) continue;
-    const pa = projectLonLat(proj, a.lon, a.lat);
-    const pb = projectLonLat(proj, b.lon, b.lat);
-    const isActive =
-      aId === currentNodeId || bId === currentNodeId || aId === selectedNodeId || bId === selectedNodeId;
-    ctx.beginPath();
-    ctx.moveTo(pa.x, pa.y);
-    ctx.quadraticCurveTo((pa.x + pb.x) * 0.5, (pa.y + pb.y) * 0.5 - 14, pb.x, pb.y);
-    ctx.strokeStyle = isActive
-      ? '#f59e0b'
-      : pal.isDark
-        ? 'rgba(148, 163, 184, 0.55)'
-        : 'rgba(56, 48, 38, 0.42)';
-    ctx.lineWidth = isActive ? 3.2 : 2.1;
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+  const compact = nodes.length > 6;
   const entries = nodes.map((node) => {
     const pt = projectLonLat(proj, node.lon, node.lat);
-    const isCurrent = node.id === currentNodeId;
+    const isLocked = Boolean(node.locked);
+    const isCurrent = !isLocked && node.id === currentNodeId;
     const isSelected = node.id === selectedNodeId;
-    const isHovered = node.id === hoveredNodeId;
-    const baseR = isSelected || isHovered ? 22 : isCurrent ? 21 : 18;
+    // Constant geometry: hover/selection never change radius, so labels never shift.
+    const baseR = mobile && isLocked ? 12 : (compact ? 15 : 18) + (isCurrent ? 2 : 0);
+    const emph = isLocked && !isSelected ? 0 : (emphasis.get(node.id) ?? 0);
     const label = node.name.split(' (')[0] ?? node.name;
-    const pillW = ctx.measureText(label).width + 18;
-    return { node, pt, isCurrent, isSelected, isHovered, baseR, label, pillW, accent: getNodeAccent(node) };
+    // On phones the lock reason lives in the bottom card, not in a pill.
+    const sublabel = isLocked && !mobile ? (node.lockedReason ?? 'Скоро откроется!') : undefined;
+    const showPill = !mobile || isSelected || isCurrent;
+    const { w: pillW, h: pillH } = measurePill(ctx, label, sublabel);
+    return { node, home: pt, pt: { ...pt }, isLocked, isCurrent, isSelected, emph, baseR, label, sublabel, showPill, pillW, pillH, accent: getNodeAccent(node) };
+  });
+
+  // Fan out markers that would overlap; each keeps a leader line to its true location.
+  const shown = fanOutMarkers(
+    entries.map((e) => ({ x: e.home.x, y: e.home.y, r: e.baseR })),
+    { w: width, h: height },
+  );
+  entries.forEach((e, i) => {
+    e.pt = shown[i] ?? e.pt;
   });
 
   const nodeBoxes: PillBox[] = entries.map((e) => ({
-    x: e.pt.x - e.baseR - 4,
-    y: e.pt.y - e.baseR - 4,
-    w: (e.baseR + 4) * 2,
-    h: (e.baseR + 4) * 2,
+    x: e.pt.x - e.baseR - 4, y: e.pt.y - e.baseR - 4, w: (e.baseR + 4) * 2, h: (e.baseR + 4) * 2,
   }));
-  const blockedRects: PillBox[] = [
-    { x: 16, y: 10, w: 244, h: 32 },
-    { x: Math.max(0, width - 282), y: 8, w: 274, h: 215 },
-  ];
+  // Reserve the area covered by the node card: top-right on desktop, bottom strip on phones.
+  const blockedRects: PillBox[] = mobile
+    ? [
+        { x: 16, y: 10, w: 244, h: 32 },
+        { x: Math.max(0, width - 52), y: 6, w: 52, h: 120 }, // zoom buttons (top-right on phones)
+        ...(selectedNodeId ? [{ x: 0, y: Math.max(0, height - 120), w: width, h: 120 }] : []),
+      ]
+    : [
+        { x: 16, y: 10, w: 244, h: 32 },
+        { x: Math.max(0, width - 282), y: 8, w: 274, h: 215 },
+      ];
 
   // Place wider labels first so long titles claim clean space cleanly
   const placementOrder = [...entries].sort((a, b) => b.pillW - a.pillW);
   const pillById = new Map<string, PillBox>();
   const placedPills: PillBox[] = [];
   for (const e of placementOrder) {
+    if (!e.showPill) continue;
     const pill = pickPillBox({
-      x: e.pt.x,
-      y: e.pt.y,
-      baseR: e.baseR,
-      w: e.pillW,
-      h: 23,
-      width,
-      height,
-      nodeBoxes,
-      placedPills,
-      blockedRects,
+      x: e.pt.x, y: e.pt.y, baseR: e.baseR, w: e.pillW, h: e.pillH,
+      width, height, nodeBoxes, placedPills, blockedRects,
     });
     pillById.set(e.node.id, pill);
     placedPills.push({ x: pill.x - 3, y: pill.y - 3, w: pill.w + 6, h: pill.h + 6 });
@@ -225,10 +135,27 @@ export function drawNodeRoutesAndMarkers(params: {
 
   // Draw medallions, then pills (hovered/selected on top)
   const drawOrder = [...entries].sort((a, b) => {
-    const pa = (a.isSelected ? 1 : 0) + (a.isHovered ? 2 : 0);
-    const pb = (b.isSelected ? 1 : 0) + (b.isHovered ? 2 : 0);
+    const pa = (a.isLocked ? -1 : 0) + (a.isSelected ? 2 : 0) + a.emph * 3;
+    const pb = (b.isLocked ? -1 : 0) + (b.isSelected ? 2 : 0) + b.emph * 3;
     return pa - pb;
   });
+
+  for (const e of entries) {
+    if (Math.hypot(e.pt.x - e.home.x, e.pt.y - e.home.y) < 4) continue;
+    ctx.beginPath();
+    ctx.moveTo(e.home.x, e.home.y);
+    ctx.lineTo(e.pt.x, e.pt.y);
+    ctx.strokeStyle = e.isLocked ? 'rgba(100, 116, 139, 0.7)' : 'rgba(15, 23, 42, 0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(e.home.x, e.home.y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = e.isLocked ? '#94a3b8' : e.accent;
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
 
   for (const e of drawOrder) {
     if (e.isCurrent) {
@@ -240,38 +167,60 @@ export function drawNodeRoutesAndMarkers(params: {
       ctx.stroke();
     }
 
+    if (e.emph > 0.01) {
+      ctx.beginPath();
+      ctx.arc(e.pt.x, e.pt.y, e.baseR + 3 + 4 * e.emph, 0, Math.PI * 2);
+      ctx.save();
+      ctx.globalAlpha = 0.2 * e.emph;
+      ctx.fillStyle = e.isLocked ? '#64748b' : '#f59e0b';
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.beginPath();
     ctx.arc(e.pt.x, e.pt.y + 3, e.baseR, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+    ctx.fillStyle = e.isLocked ? 'rgba(15, 23, 42, 0.18)' : 'rgba(15, 23, 42, 0.32)';
     ctx.fill();
 
     ctx.beginPath();
     ctx.arc(e.pt.x, e.pt.y, e.baseR, 0, Math.PI * 2);
-    ctx.fillStyle = e.isSelected ? '#fef3c7' : pal.isDark ? '#0f172a' : '#fffdf7';
+    ctx.fillStyle = e.isLocked
+      ? (pal.isDark ? (e.isSelected ? '#334155' : '#1e293b') : (e.isSelected ? '#cbd5e1' : '#e2e8f0'))
+      : (e.isSelected ? '#fef3c7' : pal.isDark ? '#0f172a' : '#fffdf7');
     ctx.fill();
-    ctx.strokeStyle = e.isCurrent ? '#f59e0b' : e.accent;
-    ctx.lineWidth = e.isSelected || e.isHovered || e.isCurrent ? 3.4 : 2.5;
+    ctx.strokeStyle = e.isLocked ? '#94a3b8' : e.isCurrent ? '#f59e0b' : e.accent;
+    ctx.lineWidth = e.isCurrent ? 3.2 : 2.6;
     ctx.stroke();
 
-    ctx.font = `${e.baseR >= 21 ? 19 : 16}px system-ui, "Segoe UI Emoji", sans-serif`;
+    ctx.save();
+    if (e.isLocked) ctx.globalAlpha = 0.45;
+    ctx.font = `${e.baseR >= 20 ? 19 : e.baseR <= 12 ? 13 : 16}px system-ui, "Segoe UI Emoji", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(getNodeEmoji(e.node), e.pt.x, e.pt.y + 1);
+    ctx.restore();
+
+    if (e.isLocked && mobile) {
+      ctx.font = '10px system-ui, "Segoe UI Emoji", sans-serif';
+      ctx.fillText('🔒', e.pt.x + e.baseR * 0.7, e.pt.y + e.baseR * 0.7);
+    }
   }
 
   const projected: ProjectedWorldNode[] = [];
   for (const e of drawOrder) {
-    const pill = pillById.get(e.node.id)!;
-    drawMapPill(
-      ctx,
-      pill.x + pill.w * 0.5,
-      pill.y + pill.h * 0.5,
-      e.label,
-      pal,
-      e.isCurrent ? '#f59e0b' : e.accent,
-      e.isSelected || e.isHovered,
-    );
-    projected.push({ node: e.node, x: e.pt.x, y: e.pt.y, radius: e.baseR + 6, pill });
+    const pill = pillById.get(e.node.id);
+    if (pill) {
+      drawMapPill(
+        ctx, pill.x + pill.w * 0.5, pill.y + pill.h * 0.5, e.label, pal,
+        e.isCurrent ? '#f59e0b' : e.accent, e.emph, e.sublabel, e.isLocked,
+      );
+    }
+    // Touch targets: >= 44px for live nodes on phones, tight for locked ones.
+    const radius = mobile ? (e.isLocked ? e.baseR + 4 : Math.max(22, e.baseR + 6)) : e.baseR + 6;
+    projected.push({
+      node: e.node, x: e.pt.x, y: e.pt.y, radius,
+      pill: pill ?? { x: e.pt.x, y: e.pt.y, w: 0, h: 0 },
+    });
   }
 
   drawMapPill(ctx, 138, 26, 'ст. Алексеевская · OSM 2.5D', pal, pal.isDark ? '#38bdf8' : '#16a34a');

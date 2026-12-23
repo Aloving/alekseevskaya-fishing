@@ -90,8 +90,12 @@ export function getShopEntriesForTab(
     case 'baits':
       return s.baits.map((b) => ({
         id: b.id, category: 'bait', name: `${b.name} (×${b.packQty})`, price: b.price,
-        spec: `${b.category} · ×${b.packQty}`,
-        desc: b.isOrganic ? 'Натуральная наживка — расходуется при поклёвке.' : 'Многоразовая искусственная приманка.',
+        spec: b.shelfLifeGameHours ? `${b.category} · ×${b.packQty} · ⏳ ${b.shelfLifeGameHours} ч` : `${b.category} · ×${b.packQty}`,
+        desc: b.shelfLifeGameHours
+          ? `Живец — хранится ${b.shelfLifeGameHours} игровых ч., затем портится. Также можно сделать из мелкой рыбы в садке.`
+          : b.isOrganic
+            ? 'Натуральная наживка — расходуется при поклёвке.'
+            : 'Многоразовая искусственная приманка.',
         image: b.image,
       }));
     case 'groundbaits':

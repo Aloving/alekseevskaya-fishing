@@ -18,6 +18,8 @@ export interface ServerSpeciesDef {
   readonly id: string;
   readonly name: string;
   readonly role: 'prey' | 'predator';
+  readonly canBeLiveBait?: boolean;
+  readonly liveBaitMaxWeightKg?: number;
   readonly minWeightKg: number;
   readonly maxWeightKg: number;
   readonly trophyWeightKg: number;
@@ -144,11 +146,30 @@ export function seedSingleWaterbodyPool(waterbodyId: string, bundle = loadServer
     const share = wb.initialSpeciesMix[sp.id] ?? 0;
     if (share <= 0) continue;
     const targetBiomass = capacityKg * 0.56 * share;
-    const tiers = [
-      { age: 1, biomassShare: 0.28, wFactor: 0.22 },
-      { age: 2, biomassShare: 0.42, wFactor: 0.46 },
-      { age: 3, biomassShare: 0.3, wFactor: 0.76 },
-    ];
+    const liveBaitCap = sp.canBeLiveBait ? sp.liveBaitMaxWeightKg : undefined;
+    if (liveBaitCap !== undefined && liveBaitCap > sp.minWeightKg) {
+      const fryAvgW = Math.max(
+        sp.minWeightKg,
+        Math.round((sp.minWeightKg + (liveBaitCap - sp.minWeightKg) * 0.55) * 1000) / 1000,
+      );
+      cohorts.push({
+        speciesId: sp.id,
+        ageYears: 0.5,
+        count: Math.max(4, Math.round((targetBiomass * 0.14) / Math.max(0.015, fryAvgW))),
+        avgWeightKg: fryAvgW,
+      });
+    }
+    const tiers = liveBaitCap !== undefined
+      ? [
+          { age: 1, biomassShare: 0.22, wFactor: 0.22 },
+          { age: 2, biomassShare: 0.38, wFactor: 0.46 },
+          { age: 3, biomassShare: 0.26, wFactor: 0.76 },
+        ]
+      : [
+          { age: 1, biomassShare: 0.28, wFactor: 0.22 },
+          { age: 2, biomassShare: 0.42, wFactor: 0.46 },
+          { age: 3, biomassShare: 0.3, wFactor: 0.76 },
+        ];
     for (const aw of tiers) {
       const avgW = Math.max(
         sp.minWeightKg,

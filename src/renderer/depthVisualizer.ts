@@ -3,7 +3,8 @@
  * Shows only bathymetry cells revealed by probing, bottom dragging, or echo sounder.
  */
 import { isFogRevealed } from '../core/bathymetry';
-import type { BakedBathymetry, WaterbodyEcosystem } from '../core/types';
+import { DEFAULT_PHOTO_DIMS, isScreenPointInWater, type PhotoDimensions } from '../core/shoreline';
+import type { BakedBathymetry, WaterbodyConfig, WaterbodyEcosystem } from '../core/types';
 import { WATER_BOTTOM_RATIO, WATER_TOP_RATIO } from './fishingSceneRenderer';
 
 export function renderDepthOverlay(params: {
@@ -14,8 +15,11 @@ export function renderDepthOverlay(params: {
   readonly eco: WaterbodyEcosystem;
   readonly showsSnags: boolean;
   readonly waterTopRatio?: number;
+  readonly waterbody?: WaterbodyConfig;
+  readonly photoDims?: PhotoDimensions;
 }): void {
-  const { ctx, width, height, baked, eco, showsSnags } = params;
+  const { ctx, width, height, baked, eco, showsSnags, waterbody } = params;
+  const photoDims = params.photoDims ?? DEFAULT_PHOTO_DIMS;
   const topRatio = params.waterTopRatio ?? WATER_TOP_RATIO;
   const top = height * topRatio;
   const waterH = height * (WATER_BOTTOM_RATIO - topRatio);
@@ -28,6 +32,12 @@ export function renderDepthOverlay(params: {
     for (let gx = 0; gx < baked.width; gx += step) {
       const sx = (gx / baked.width) * width;
       const sy = top + (gy / baked.height) * waterH;
+      if (
+        waterbody &&
+        !isScreenPointInWater(sx + cellW * 0.5, sy + cellH * 0.5, width, height, waterbody, photoDims, topRatio)
+      ) {
+        continue;
+      }
 
       if (!isFogRevealed(eco.fogMask, gx, gy)) {
         ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';

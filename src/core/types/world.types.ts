@@ -5,6 +5,7 @@ import type {
   BaitCategory,
   BottomFeature,
   Snag3D,
+  SpeciesZone,
   SubstrateType,
   WeatherCondition,
 } from './catalog.types';
@@ -20,6 +21,7 @@ export interface BakedBathymetry {
   readonly coverGrid: Float32Array;
   readonly features: readonly BottomFeature[];
   readonly snags: readonly Snag3D[];
+  readonly speciesZones: readonly SpeciesZone[];
   readonly currentStrength: number;
 }
 
@@ -34,6 +36,7 @@ export interface BathymetrySample {
   readonly snagDistanceNorm: number;
   readonly inShelter: boolean;
   readonly shelterBonus: number;
+  readonly zoneSpeciesMultipliers?: Readonly<Record<string, number>>;
   readonly tactileLog: string;
 }
 

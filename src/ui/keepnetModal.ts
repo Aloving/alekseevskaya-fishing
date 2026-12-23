@@ -4,7 +4,7 @@
  * with blue selection highlight, total catch weight, Release / Live Bait / Smoke / Sell,
  * and iconic green "Выход ▸" button.
  */
-import { getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
+import { checkLiveBaitEligibility, getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
 import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
@@ -68,6 +68,7 @@ export function openKeepnetModal(params: {
     }
     const selFish = reversed.find((f) => f.id === selectedFishId) ?? null;
     const selSp = selFish ? catalogs.speciesMap[selFish.speciesId] : undefined;
+    const selLiveElig = selFish ? checkLiveBaitEligibility(selFish, selSp) : null;
 
     // Top white/studio fish showcase (exact RR 1.6 keepnet top window)
     const showcase = document.createElement('div');
@@ -77,7 +78,7 @@ export function openKeepnetModal(params: {
       showcase.innerHTML = renderFishVisual(selSp, selFish.speciesId, 280);
     } else {
       showcase.innerHTML =
-        '<div style="color:#475569;font-weight:700;font-size:14px;">Садок пока пуст — забросьте удочку на водоёме!</div>';
+        '<div style="color:#475569;font-weight:700;font-size:13px;">Садок пока пуст — забросьте удочку на водоёме!</div>';
     }
     body.appendChild(showcase);
 
@@ -90,6 +91,7 @@ export function openKeepnetModal(params: {
       const badges = [
         selFish.isTrophy ? '<span class="af-tag trophy">ТРОФЕЙ</span>' : '',
         selFish.smoked ? '<span class="af-tag smoked">КОПЧЁНАЯ +35%</span>' : '',
+        selLiveElig?.ok ? '<span class="af-tag">ЖИВЕЦ</span>' : '',
       ].filter(Boolean).join(' ');
       headline.innerHTML = `
         <div style="font-size:16px;font-weight:900;color:#111a08;text-shadow:0 1px 0 rgba(255,255,255,0.35);">
@@ -100,7 +102,7 @@ export function openKeepnetModal(params: {
         </div>
       `;
     } else {
-      headline.innerHTML = '<div style="font-size:14px;font-weight:800;color:#1e2b0d;">Нет выбранной рыбы</div>';
+      headline.innerHTML = '<div style="font-size:13px;font-weight:800;color:#1e2b0d;">Нет выбранной рыбы</div>';
     }
     body.appendChild(headline);
 
@@ -133,7 +135,7 @@ export function openKeepnetModal(params: {
       listbox.appendChild(row);
     }
     if (reversed.length === 0) {
-      listbox.innerHTML = '<div style="padding:10px;color:#64748b;font-size:12px;">Список пуст</div>';
+      listbox.innerHTML = '<div style="padding:10px;color:#64748b;font-weight:700;font-size:13px;">Список пуст</div>';
     }
 
     const rightCol = document.createElement('div');
@@ -148,10 +150,10 @@ export function openKeepnetModal(params: {
       <div style="display:flex;justify-content:space-between;font-size:13px;">
         <span>Общий вес улова:</span><b style="color:#fef08a;">${totalKg.toFixed(3)} кг</b>
       </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;font-size:13px;">
         <span>Рыб в садке:</span><b>${state.keepnet.length} шт · ~${totalVal} ₽</b>
       </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;font-size:13px;">
         <span>Личный рекорд:</span><b>${state.player.personalBestWeightKg.toFixed(3)} кг</b>
       </div>
     `;
@@ -183,13 +185,17 @@ export function openKeepnetModal(params: {
       };
       actRow.appendChild(relBtn);
 
-      if (selSp?.canBeLiveBait && !selFish.smoked) {
+      if (selSp?.canBeLiveBait && !selFish.smoked && selLiveElig) {
         const lbBtn = document.createElement('button');
         lbBtn.className = 'af-wood-btn';
-        lbBtn.disabled = busy;
-        lbBtn.textContent = 'На живца';
+        const maxG = Math.round((selLiveElig.maxWeightKg ?? 0.1) * 1000);
+        lbBtn.disabled = busy || !selLiveElig.ok;
+        lbBtn.textContent = selLiveElig.ok ? 'На живца' : `На живца (≤${maxG} г)`;
+        lbBtn.title = selLiveElig.ok
+          ? `Сделать живца (подходят мелкие экземпляры до ${maxG} г)`
+          : `Слишком крупная для живца: подходят экземпляры до ${maxG} г`;
         lbBtn.onclick = async () => {
-          if (busy) return;
+          if (busy || !selLiveElig.ok) return;
           busy = true;
           render();
           const res = await economy.convertToLiveBait(state, selFish.id);
@@ -237,7 +243,7 @@ export function openKeepnetModal(params: {
     }
 
     const footerRow = document.createElement('div');
-    footerRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+    footerRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px 12px;';
     const sellAllBtn = document.createElement('button');
     sellAllBtn.className = 'af-wood-btn';
     sellAllBtn.disabled = busy || state.keepnet.length === 0;

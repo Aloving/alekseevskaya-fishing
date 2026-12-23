@@ -1,0 +1,93 @@
+/* --- Mobile bottom console: gauges + bait on top, context actions + dock below --- */
+@media (max-width: 820px), (max-height: 500px) {
+  .af-wood-console {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "bezel bars dish"
+      "acts  acts dock";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 6px;
+    height: auto;
+    min-height: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Flatten wrappers so their children become grid items */
+  .af-gauges-wrap,
+  .af-bait-dish-wrap {
+    display: contents;
+  }
+
+  .af-gauges-bezel { grid-area: bezel; width: 44px; height: 50px; justify-self: center; }
+  .af-slanted-bars { grid-area: bars; min-width: 0; gap: 6px; }
+  .af-dish-box { grid-area: dish; }
+  .af-mobile-dock { grid-area: dock; justify-self: end; }
+
+  /* Context actions (fixed 54px min-height keeps canvas height invariant across phase changes) */
+  .af-wood-console .af-center-controls {
+    grid-area: acts;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: stretch;
+    gap: 6px;
+    min-width: 0;
+    min-height: 54px;
+  }
+
+  .af-wood-console .af-center-controls .af-row { display: contents; }
+
+  .af-wood-console .af-center-controls .af-wood-btn {
+    display: none;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 6px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  /* Idle: no buttons, just a hint instead of an empty gap */
+  .af-wood-console[data-phase="idle"] .af-center-controls::before {
+    content: "Тап по воде — заброс";
+    flex: 1;
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba(254, 243, 199, 0.72);
+    text-shadow: 0 1px 2px #1a0d04;
+  }
+
+  /* Which buttons are relevant in which rod phase */
+  .af-wood-console[data-phase="waiting"] .af-center-controls .act-strike,
+  .af-wood-console[data-phase="waiting"] .af-center-controls .act-drag,
+  .af-wood-console[data-phase="waiting"] .af-center-controls .act-exhaust,
+  .af-wood-console[data-phase="nibble"] .af-center-controls .act-strike,
+  .af-wood-console[data-phase="nibble"] .af-center-controls .act-drag,
+  .af-wood-console[data-phase="nibble"] .af-center-controls .act-exhaust,
+  .af-wood-console[data-phase="strike"] .af-center-controls .act-strike,
+  .af-wood-console[data-phase="fighting"] .af-center-controls .act-reel,
+  .af-wood-console[data-phase="fighting"] .af-center-controls .act-pull,
+  .af-wood-console[data-phase="snagged"] .af-center-controls .act-strike,
+  .af-wood-console[data-phase="snagged"] .af-center-controls .act-retriever,
+  .af-wood-console[data-phase="snagged"] .af-center-controls .act-break {
+    display: flex;
+  }
+
+  .af-wood-console[data-phase="strike"] .af-center-controls .act-strike {
+    min-height: 54px;
+    font-size: 17px;
+    border-color: #fde047;
+    animation: af-pulse 0.5s infinite alternate;
+  }
+
+  .af-wood-console[data-phase="fighting"] .af-center-controls .act-reel {
+    flex: 1.6 1 0;
+    min-height: 54px;
+    font-size: 16px;
+  }
+}

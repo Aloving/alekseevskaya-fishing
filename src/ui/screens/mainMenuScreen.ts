@@ -1,11 +1,11 @@
 /**
  * Iconic Russian Fishing 1.6 Main Menu Screen (Screenshot #2):
  * Summer Buzuluk background, golden fishhook emblem, wallet balance,
- * semicircle of 8 carved dark-wood tiles, locked network tile, and roach banner.
+ * semicircle of 8 carved dark-wood tiles, locked network tile, and Cossacks caricature banner.
  */
 import type { GameState } from '../../core/types';
 import type { SessionStatusSnapshot } from '../../session/sessionManager';
-import { renderFishSvg } from '../fishArt';
+import { renderCossacksCaricatureSvg } from '../cossacksArt';
 
 export interface MainMenuCallbacks {
   readonly onOpenMap: () => void;
@@ -26,6 +26,9 @@ interface MenuTileDef {
   readonly hint: string;
   readonly xPct: number;
   readonly yPct: number;
+  readonly guestXPct?: number;
+  readonly guestYPct?: number;
+  readonly adminOnly?: boolean;
   readonly locked?: boolean;
   readonly action?: () => void;
 }
@@ -43,6 +46,8 @@ export class MainMenuScreen {
   private readonly profileNameEl: HTMLElement;
   private readonly syncDotEl: HTMLElement;
   private readonly hintLabel: HTMLElement;
+  private readonly tileEntries: Array<{ def: MenuTileDef; el: HTMLButtonElement }> = [];
+  private lastAdminVisible: boolean | null = null;
   private latestSession: SessionStatusSnapshot | null = null;
 
   constructor(cb: MainMenuCallbacks) {
@@ -72,12 +77,14 @@ export class MainMenuScreen {
     this.syncDotEl.className = 'af-sync-dot';
     this.profileNameEl = document.createElement('span');
     this.profileBtn.append(document.createTextNode('👤 '), this.profileNameEl, this.syncDotEl);
-    this.profileBtn.onmouseenter = () => {
+    const showProfileHint = () => {
       const s = this.latestSession;
       this.hintLabel.textContent = s
-        ? `Сессия #${s.shortId} (визитов: ${s.visitsCount}) · Нажмите, чтобы сменить имя рыбака или проверить синхронизацию`
+        ? `Сессия #${s.shortId} (визитов: ${s.visitsCount}) · профиль`
         : 'Профиль рыбака и настройки сессии';
     };
+    this.profileBtn.onmouseenter = showProfileHint;
+    this.profileBtn.onfocus = showProfileHint;
     this.profileBtn.onclick = () => (cb.onOpenPlayerMenu ?? cb.onOpenSettings)?.();
 
     const wallet = document.createElement('div');
@@ -91,59 +98,83 @@ export class MainMenuScreen {
     arc.className = 'af-menu-arc';
 
     const tiles: readonly MenuTileDef[] = [
-      { icon: '🧭', label: 'Водоёмы', hint: '2.5D-карта станицы Алексеевской — выбор водоёма', xPct: 50, yPct: 16, action: cb.onOpenMap },
-      { icon: '🐟', label: 'Трофеи', hint: 'Садок, личные рекорды и 14 видов рыб', xPct: 24, yPct: 30, action: cb.onOpenTrophies },
-      { icon: '🏡', label: 'База', hint: 'Станичный рыболовный клуб — магазин, продажа, турниры, домик', xPct: 76, yPct: 30, action: cb.onOpenBase },
-      { icon: '🎒', label: 'Рюкзак', hint: 'Снасти, сборка 3 удилищ, глубина, еда и вода', xPct: 14, yPct: 54, action: cb.onOpenBackpack },
-      { icon: '🧪', label: 'Экосистема', hint: 'Редактор карт дна и песочница экосистемы', xPct: 86, yPct: 54, action: cb.onOpenSandbox },
-      { icon: '👤', label: 'Игрок / Сеть', hint: 'Выбор ника, регистрация, вход и доступ к общему чату', xPct: 25, yPct: 77, action: cb.onOpenPlayerMenu ?? cb.onOpenSettings },
+      { icon: '🧭', label: 'Водоёмы', hint: 'Карта станицы Алексеевской и выбор водоёма', xPct: 50, yPct: 16, guestXPct: 50, guestYPct: 16, action: cb.onOpenMap },
+      { icon: '🐟', label: 'Трофеи', hint: 'Садок, личные рекорды и 14 видов рыб', xPct: 24, yPct: 30, guestXPct: 22, guestYPct: 29, action: cb.onOpenTrophies },
+      { icon: '🏡', label: 'База', hint: 'Рыболовный клуб: магазин, продажа и домик', xPct: 76, yPct: 30, guestXPct: 78, guestYPct: 29, action: cb.onOpenBase },
+      { icon: '🎒', label: 'Рюкзак', hint: 'Снасти, сборка удилищ, еда и вода', xPct: 14, yPct: 54, guestXPct: 15, guestYPct: 58, action: cb.onOpenBackpack },
+      { icon: '🧪', label: 'Экосистема', hint: 'Редактор карт дна и песочница (админ)', xPct: 86, yPct: 54, adminOnly: true, action: cb.onOpenSandbox },
+      { icon: '👤', label: 'Игрок / Сеть', hint: 'Ник, вход, профиль и доступ к чату', xPct: 25, yPct: 77, guestXPct: 34, guestYPct: 81, action: cb.onOpenPlayerMenu ?? cb.onOpenSettings },
       {
         icon: '💾',
         label: 'Сохранить',
-        hint: 'Сохранить прогресс рыбака локально и в облако',
+        hint: 'Сохранить прогресс локально и в облако',
         xPct: 75,
         yPct: 77,
+        guestXPct: 85,
+        guestYPct: 58,
         action: () => {
           cb.onSaveGame();
           this.hintLabel.textContent = '💾 Прогресс сохранён!';
         },
       },
-      { icon: '🎣', label: cb.onExit ? 'Выход' : 'На рыбалку', hint: cb.onExit ? 'Вернуться к глобусу Lemon Boards' : 'Сразу на берег выбранного водоёма', xPct: 50, yPct: 83, action: cb.onExit ?? cb.onContinueFishing },
+      { icon: '🎣', label: cb.onExit ? 'Выход' : 'На рыбалку', hint: cb.onExit ? 'Вернуться к глобусу Lemon Boards' : 'Сразу на берег выбранного водоёма', xPct: 50, yPct: 83, guestXPct: 66, guestYPct: 81, action: cb.onExit ?? cb.onContinueFishing },
     ];
 
     for (const t of tiles) {
       const btn = document.createElement('button');
       btn.className = t.locked ? 'af-wood-tile locked' : 'af-wood-tile';
-      btn.style.left = `${t.xPct}%`;
-      btn.style.top = `${t.yPct}%`;
       btn.innerHTML = `<span class="af-wood-tile-ico">${t.icon}</span><span class="af-wood-tile-lbl">${t.label}</span>`;
-      btn.onmouseenter = () => { this.hintLabel.textContent = t.hint; };
+      const showTileHint = () => { this.hintLabel.textContent = t.hint; };
+      btn.onmouseenter = showTileHint;
+      btn.onfocus = showTileHint;
       btn.onclick = () => {
         if (t.locked) {
-          this.hintLabel.textContent = '🔒 Сетевая игра и онлайн-рекорды пока заблокированы (этап 2).';
+          this.hintLabel.textContent = '🔒 Сетевая игра пока недоступна';
           return;
         }
         t.action?.();
       };
       arc.appendChild(btn);
+      this.tileEntries.push({ def: t, el: btn });
     }
+    this.applyTileLayout(false);
 
     const banner = document.createElement('div');
     banner.className = 'af-menu-banner';
     const bLeft = document.createElement('div');
+    bLeft.className = 'af-menu-banner-copy';
     this.hintLabel = document.createElement('div');
-    this.hintLabel.style.cssText = 'font-size:13px;font-weight:800;color:#0f172a;';
-    this.hintLabel.textContent = 'Выберите водоём на карте или зайдите на Базу (домик)';
+    this.hintLabel.className = 'af-menu-hint';
+    this.hintLabel.textContent = 'Выберите водоём или зайдите на Базу';
     const sub = document.createElement('div');
-    sub.style.cssText = 'font-size:11px;color:#334155;';
-    sub.textContent = 'Alekseevskaya Fishing · Рыболовный симулятор · Волгоградская обл., р. Бузулук';
+    sub.className = 'af-menu-sub';
+    sub.textContent = 'Alekseevskaya Fishing · Волгоградская обл., р. Бузулук';
     bLeft.append(this.hintLabel, sub);
 
     const bRight = document.createElement('div');
-    bRight.innerHTML = renderFishSvg('roach', 135);
+    bRight.className = 'af-menu-cossacks';
+    bRight.title = '«Казаки на лавочке» — местная достопримечательность станицы Алексеевской';
+    bRight.innerHTML = renderCossacksCaricatureSvg(168);
+    bRight.onmouseenter = () => {
+      this.hintLabel.textContent = '«Казаки на лавочке» — символ ст. Алексеевской';
+    };
     banner.append(bLeft, bRight);
 
     this.element.append(top, arc, banner);
+  }
+
+  private applyTileLayout(isAdmin: boolean): void {
+    if (this.lastAdminVisible === isAdmin) return;
+    this.lastAdminVisible = isAdmin;
+    for (const { def, el } of this.tileEntries) {
+      if (def.adminOnly) {
+        el.style.display = isAdmin ? '' : 'none';
+      }
+      const x = isAdmin ? def.xPct : (def.guestXPct ?? def.xPct);
+      const y = isAdmin ? def.yPct : (def.guestYPct ?? def.yPct);
+      el.style.left = `${x}%`;
+      el.style.top = `${y}%`;
+    }
   }
 
   setVisible(visible: boolean): void {
@@ -152,7 +183,9 @@ export class MainMenuScreen {
 
   sync(state: GameState, session?: SessionStatusSnapshot, onlineCount?: number): void {
     this.walletAmt.textContent = `${state.player.money} ₽`;
-    const badge = session?.isRegistered ? ' ✓' : '';
+    const isAdmin = Boolean(session?.isAdmin);
+    this.applyTileLayout(isAdmin);
+    const badge = isAdmin ? ' 👑' : session?.isRegistered ? ' ✓' : '';
     this.profileNameEl.textContent = `${state.player.name || session?.playerName || 'Рыбак'}${badge}`;
     if (typeof onlineCount === 'number') {
       this.profileBtn.title = `Онлайн на сервере: ${onlineCount} · Нажмите для меню игрока`;
