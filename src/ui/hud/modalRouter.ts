@@ -5,13 +5,16 @@
 import type { GameController } from '../../app/gameController';
 import type { KeepnetFish } from '../../core/types';
 import { findWorldNode } from '../../core/worldMap';
+import type { AuthApiResult } from '../../session/authClient';
 import type { SessionStatusSnapshot } from '../../session/sessionManager';
 import { openSandboxModal } from '../../tools/sandbox/sandboxView';
 import { openCampingCabinModal } from '../campingCabinModal';
 import { openCatchPopupModal } from '../catchPopupModal';
 import { openInventoryModal } from '../inventoryView';
 import { openKeepnetModal } from '../keepnetModal';
+import { openPlayerMenuModal } from '../playerMenuModal';
 import { openProvisionsModal } from '../provisionsModal';
+import { openSavePromptModal } from '../savePromptModal';
 import { openSettingsModal, type SettingsState } from '../settingsModal';
 import { openShopModal, type ShopTab } from '../shopModal';
 import { openTackleTuneModal } from '../tackleTuneModal';
@@ -25,6 +28,11 @@ export interface ModalRouterHooks {
   readonly onToggleDepthOverlay: () => boolean;
   readonly getSessionSnapshot?: () => SessionStatusSnapshot;
   readonly onRenamePlayer?: (name: string) => Promise<{ ok: boolean; name: string; synced: boolean }>;
+  readonly onRegister?: (username: string, password: string) => Promise<AuthApiResult>;
+  readonly onLogin?: (username: string, password: string) => Promise<AuthApiResult>;
+  readonly onLogout?: () => Promise<void>;
+  readonly onDeclineSavePrompt?: () => void;
+  readonly onReleaseFish?: (fish: KeepnetFish) => void;
   readonly onForceSync?: () => Promise<boolean>;
 }
 
@@ -124,6 +132,7 @@ export class ModalRouter {
       root: this.root,
       state: this.controller.state,
       catalogs: this.controller.catalogs,
+      onReleaseFish: this.hooks.onReleaseFish,
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
       onClose: () => { this.activeCleanup = null; },
     });
@@ -187,6 +196,39 @@ export class ModalRouter {
       getSession: this.hooks.getSessionSnapshot,
       onRenamePlayer: this.hooks.onRenamePlayer,
       onBackToMenu: () => { this.activeCleanup = null; this.hooks.onNavigateScreen('menu'); },
+      onClose: () => { this.activeCleanup = null; },
+    });
+  }
+
+  openPlayerMenu(reasonBanner?: string): void {
+    this.close();
+    if (!this.hooks.getSessionSnapshot || !this.hooks.onRegister || !this.hooks.onLogin || !this.hooks.onLogout) {
+      this.openSettings();
+      return;
+    }
+    this.activeCleanup = openPlayerMenuModal({
+      root: this.root,
+      state: this.controller.state,
+      getSession: this.hooks.getSessionSnapshot,
+      reasonBanner,
+      onRenameGuest: this.hooks.onRenamePlayer ?? (async (n) => ({ ok: Boolean(n.trim()), name: n.trim(), synced: false })),
+      onRegister: this.hooks.onRegister,
+      onLogin: this.hooks.onLogin,
+      onLogout: this.hooks.onLogout,
+      onForceSync: this.hooks.onForceSync ?? (async () => false),
+      onClose: () => { this.activeCleanup = null; },
+    });
+  }
+
+  openSavePrompt(): void {
+    this.close();
+    this.activeCleanup = openSavePromptModal({
+      root: this.root,
+      playerName: this.controller.state.player.name || 'Рыбак',
+      simDay: this.controller.state.player.simDay,
+      totalCaught: this.controller.state.player.totalCaughtCount,
+      onRegisterClick: () => this.openPlayerMenu('✨ Зарегистрируйтесь (ник + пароль), чтобы сохранить прогресс в облаке и открыть чат.'),
+      onDeclineLocal: () => this.hooks.onDeclineSavePrompt?.(),
       onClose: () => { this.activeCleanup = null; },
     });
   }

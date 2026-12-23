@@ -1,6 +1,6 @@
 /**
- * Browser-local anonymous session identity and session-scoped StorageAdapter.
- * Designed so future accounts or a browser extension can adopt/transfer the same sessionId.
+ * Browser-local anonymous session identity, friendly random angler name generator,
+ * optional painless account token persistence, and session-scoped StorageAdapter.
  */
 import type { StorageAdapter } from '../core/types';
 
@@ -11,6 +11,11 @@ export interface LocalSessionMeta {
   readonly createdAt: string;
   readonly defaultName: string;
   readonly source: SessionSource;
+  readonly authToken?: string | null;
+  readonly accountId?: string | null;
+  readonly username?: string | null;
+  readonly isRegistered?: boolean;
+  readonly savePromptDeclined?: boolean;
 }
 
 export interface KeyValueStorage {
@@ -22,10 +27,30 @@ export interface KeyValueStorage {
 export const SESSION_META_KEY = 'alekseevskaya_fishing_session_v1';
 export const LEGACY_SAVE_KEY = 'alekseevskaya_fishing_save_v1';
 
+const ANGLER_PREFIXES = [
+  'Щукарь',
+  'Карасятник',
+  'Судачник',
+  'Поплавочник',
+  'Окунёк',
+  'Лещатник',
+  'Донщик',
+  'Рыбак',
+  'Карпятник',
+  'Голавль',
+] as const;
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function isValidSessionUuid(value: string): boolean {
   return UUID_RE.test(value);
+}
+
+export function generateRandomAnglerName(sessionId: string): string {
+  const hexByte = Number.parseInt(sessionId.slice(0, 2), 16);
+  const idx = Number.isFinite(hexByte) ? hexByte % ANGLER_PREFIXES.length : 0;
+  const prefix = ANGLER_PREFIXES[idx] ?? 'Рыбак';
+  return `${prefix}-${sessionId.slice(0, 4).toUpperCase()}`;
 }
 
 export function generateSessionUuid(): string {
@@ -62,6 +87,15 @@ export function getSessionSaveKey(sessionId: string): string {
   return `${LEGACY_SAVE_KEY}:${sessionId}`;
 }
 
+export function saveLocalSessionMeta(kv: KeyValueStorage | null, meta: LocalSessionMeta): void {
+  if (!kv) return;
+  try {
+    kv.setItem(SESSION_META_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function getOrCreateLocalSession(
   kv: KeyValueStorage | null = getBrowserLocalStorage(),
   source: SessionSource = 'browser',
@@ -79,8 +113,13 @@ export function getOrCreateLocalSession(
               defaultName:
                 typeof parsed.defaultName === 'string' && parsed.defaultName.trim()
                   ? parsed.defaultName.trim()
-                  : `Рыбак-${parsed.sessionId.slice(0, 4).toUpperCase()}`,
+                  : generateRandomAnglerName(parsed.sessionId),
               source: parsed.source === 'extension' || parsed.source === 'account' ? parsed.source : source,
+              authToken: typeof parsed.authToken === 'string' ? parsed.authToken : null,
+              accountId: typeof parsed.accountId === 'string' ? parsed.accountId : null,
+              username: typeof parsed.username === 'string' ? parsed.username : null,
+              isRegistered: Boolean(parsed.isRegistered && parsed.authToken),
+              savePromptDeclined: Boolean(parsed.savePromptDeclined),
             },
             isNewLocal: false,
           };
@@ -95,18 +134,15 @@ export function getOrCreateLocalSession(
   const meta: LocalSessionMeta = {
     sessionId,
     createdAt: new Date().toISOString(),
-    defaultName: `Рыбак-${sessionId.slice(0, 4).toUpperCase()}`,
+    defaultName: generateRandomAnglerName(sessionId),
     source,
+    authToken: null,
+    accountId: null,
+    username: null,
+    isRegistered: false,
+    savePromptDeclined: false,
   };
-
-  if (kv) {
-    try {
-      kv.setItem(SESSION_META_KEY, JSON.stringify(meta));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }
-
+  saveLocalSessionMeta(kv, meta);
   return { meta, isNewLocal: true };
 }
 
@@ -133,7 +169,6 @@ export class SessionScopedStorageAdapter implements StorageAdapter {
         this.loadedExisting = true;
         return scoped;
       }
-      // One-time migration from pre-session single-key save
       const legacy = this.kv.getItem(LEGACY_SAVE_KEY);
       if (legacy) {
         this.loadedExisting = true;

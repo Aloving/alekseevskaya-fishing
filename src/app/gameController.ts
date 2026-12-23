@@ -49,6 +49,7 @@ export class GameController {
   private readonly hasExternalWeather: boolean;
   private readonly onCatchCallback?: (fish: KeepnetFish, recoveredGear: readonly string[]) => void;
   private readonly onPersistCallback?: (state: GameState, immediate?: boolean) => void;
+  private readonly onEventsCallback?: (events: readonly GameEvent[], waterbodyId: string | null) => void;
 
   constructor(
     readonly catalogs: GameCatalogs,
@@ -59,6 +60,7 @@ export class GameController {
       externalWeather?: ExternalWeatherSync;
       onCatch?: (fish: KeepnetFish, recoveredGear: readonly string[]) => void;
       onPersist?: (state: GameState, immediate?: boolean) => void;
+      onEvents?: (events: readonly GameEvent[], waterbodyId: string | null) => void;
     },
   ) {
     this.storage = opts?.storage ?? new LocalStorageAdapter();
@@ -66,6 +68,7 @@ export class GameController {
     this.hasExternalWeather = Boolean(opts?.externalWeather);
     this.onCatchCallback = opts?.onCatch;
     this.onPersistCallback = opts?.onPersist;
+    this.onEventsCallback = opts?.onEvents;
 
     const savedRaw = this.storage.load();
     const loaded = savedRaw ? deserializeGameState(savedRaw) : null;
@@ -152,6 +155,7 @@ export class GameController {
       else if (ev.kind === 'line_break' || ev.kind === 'rod_break' || ev.kind === 'bite_off') this.sound.playSnap();
     }
     if (caughtFish) this.onCatchCallback?.(caughtFish, recovered);
+    if (events.length > 0) this.onEventsCallback?.(events, this.getActiveWaterbodyId());
   }
 
   cycleActiveBait(): void {
@@ -266,18 +270,11 @@ export class GameController {
     travelToNode(this.state, nodeId, this.catalogs, this.rng);
     this.persist();
   }
-
   stepFrame(controls: { reeling: boolean; pulling: boolean }, dtSec: number, nowMs: number): void {
     const wbId = this.getActiveWaterbodyId();
     const baked = wbId ? this.getBaked(wbId) : null;
-    const evs = stepFishingTick(this.state, controls, dtSec, baked, this.catalogs, this.rng, {
-      externalWeather: this.hasExternalWeather,
-    });
-    this.playEventsAudio(evs);
-
+    this.playEventsAudio(stepFishingTick(this.state, controls, dtSec, baked, this.catalogs, this.rng, { externalWeather: this.hasExternalWeather }));
     const activeRs = this.state.rodStates[this.state.activeSlotIndex];
-    if (activeRs.phase === 'fighting' && activeRs.lineLoadRatio > 0.25) {
-      this.sound.playDragClick(activeRs.lineLoadRatio, nowMs);
-    }
+    if (activeRs.phase === 'fighting' && activeRs.lineLoadRatio > 0.25) this.sound.playDragClick(activeRs.lineLoadRatio, nowMs);
   }
 }

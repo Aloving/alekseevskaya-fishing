@@ -40,11 +40,11 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
     .grid-two { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
     @media (max-width: 860px) { .grid-two { grid-template-columns: 1fr; } }
     .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
-    .chart { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 140px; padding-top: 12px; }
-    .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
-    .bar-stack { width: 100%; max-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; flex: 1; }
-    .bar-visits { background: rgba(56, 189, 248, 0.35); border: 1px solid rgba(56, 189, 248, 0.7); border-radius: 4px 4px 0 0; min-height: 2px; }
-    .bar-new { background: rgba(74, 222, 128, 0.85); border-radius: 3px; min-height: 2px; }
+    .chart { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 148px; padding-top: 8px; overflow: hidden; }
+    .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; min-height: 0; }
+    .bar-stack { width: 100%; max-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; flex: 1; min-height: 0; overflow: hidden; }
+    .bar-visits { background: rgba(56, 189, 248, 0.35); border: 1px solid rgba(56, 189, 248, 0.7); border-radius: 4px 4px 0 0; min-height: 2px; max-height: 55px; }
+    .bar-new { background: rgba(74, 222, 128, 0.85); border-radius: 3px; min-height: 2px; max-height: 55px; }
     .bar-lbl { font-size: 10px; color: var(--muted); }
     .loc-list { display: flex; flex-direction: column; gap: 8px; }
     .loc-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; gap: 8px; }
@@ -141,6 +141,39 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
             </tr>
           </thead>
           <tbody id="sessionsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:16px;">
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0;">🐟 Экосистема и общие пулы водоёмов</h2>
+          <div class="sub">Независимая популяция по каждому водоёму: влияние улова, рост по фон Берталанфи и симулятор дней</div>
+        </div>
+        <div class="controls">
+          <button onclick="tickEco(1)">+1 день</button>
+          <button onclick="tickEco(7)">+7 дней</button>
+          <button onclick="tickEco(30)">+30 дней</button>
+          <button class="primary" onclick="loadEcosystem()">Обновить пулы</button>
+        </div>
+      </div>
+      <div id="ecoGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:10px;"></div>
+      <h3 style="margin:18px 0 8px;font-size:14px;">Последние влияния игроков на популяцию</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Время</th>
+              <th>Водоём</th>
+              <th>Игрок</th>
+              <th>Вид</th>
+              <th>Действие</th>
+              <th>Вес</th>
+              <th>Биомасса водоёма</th>
+            </tr>
+          </thead>
+          <tbody id="ecoLogBody"></tbody>
         </table>
       </div>
     </section>
@@ -261,8 +294,9 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
               : '—';
             const loc = NODE_LABELS[s.currentNodeId] || s.currentNodeId;
             const onlineBadge = isOnline(s.lastSeenAt) ? ' <span class="badge badge-on">online</span>' : '';
+            const regBadge = s.isRegistered ? ' <span class="badge badge-src">✓ акк</span>' : '';
             return '<tr>' +
-              '<td><b>' + esc(s.playerName) + '</b>' + onlineBadge + '</td>' +
+              '<td><b>' + esc(s.playerName) + '</b>' + regBadge + onlineBadge + '</td>' +
               '<td class="mono" title="' + esc(s.sessionId) + '">' + esc(s.sessionId.slice(0, 8)) + ' <span class="badge badge-src">' + esc(s.source) + '</span></td>' +
               '<td>' + s.visitsCount + '</td>' +
               '<td>' + fmtDuration(s.playSeconds) + '</td>' +
@@ -291,8 +325,107 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
       loadStats();
     };
 
+    async function loadEcosystem() {
+      const headers = {};
+      if (token) headers['x-admin-token'] = token;
+      try {
+        const res = await fetch('/api/admin/ecosystem', { headers });
+        if (!res.ok) return;
+        const data = await res.json();
+        renderEcosystem(data);
+      } catch (err) {
+        console.error('ecosystem load error', err);
+      }
+    }
+
+    async function tickEco(days) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['x-admin-token'] = token;
+      const res = await fetch('/api/admin/ecosystem/tick', {
+        method: 'POST', headers, body: JSON.stringify({ days }),
+      });
+      if (res.ok) renderEcosystem(await res.json());
+    }
+
+    async function resetPool(wbId) {
+      const headers = {};
+      if (token) headers['x-admin-token'] = token;
+      const res = await fetch('/api/admin/ecosystem/' + encodeURIComponent(wbId) + '/reset', {
+        method: 'POST', headers,
+      });
+      if (res.ok) renderEcosystem(await res.json());
+    }
+
+    function renderEcosystem(data) {
+      const WB_LABELS = {
+        buzuluk_bridge: 'р. Бузулук (мост)',
+        tsaplino_lake: 'оз. Цаплино',
+        mokhovets_deep: 'оз. Моховец',
+        chiganak_oxbow: 'старица Чиганак',
+      };
+      const grid = $('ecoGrid');
+      const pools = data.pools || [];
+      grid.innerHTML = pools.map((p) => {
+        const deltaColor = p.depletionPct < -0.5 ? '#f87171' : p.depletionPct > 0.5 ? '#4ade80' : '#93a7ba';
+        const spRows = (p.species || []).map((sp) => {
+          const dc = sp.deltaPct < -0.5 ? '#fca5a5' : sp.deltaPct > 0.5 ? '#86efac' : '#93a7ba';
+          return '<tr><td>' + esc(sp.name) + (sp.role === 'predator' ? ' 🦷' : '') + '</td>' +
+            '<td>' + sp.count + '</td>' +
+            '<td>' + sp.biomassKg.toFixed(1) + ' кг</td>' +
+            '<td style="color:' + dc + '">' + (sp.deltaPct > 0 ? '+' : '') + sp.deltaPct.toFixed(1) + '%</td></tr>';
+        }).join('');
+        const trophies = (p.trackedFish || []).map((t) =>
+          '<span class="badge" style="margin:2px;' + (t.alive ? 'background:rgba(74,222,128,.14);color:#86efac;border:1px solid rgba(74,222,128,.4);' : 'background:rgba(248,113,113,.14);color:#fca5a5;border:1px solid rgba(248,113,113,.4);text-decoration:line-through;') + '">' +
+          esc(t.nickname) + ' ' + Number(t.weightKg).toFixed(2) + 'кг</span>'
+        ).join('');
+        return '<div class="card" style="background:var(--panel-2);">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
+            '<div><b style="font-size:15px;">' + esc(WB_LABELS[p.waterbodyId] || p.name) + '</b><div class="sub">День ' + p.simDay.toFixed(1) + ' · ' + p.areaHa + ' га · ' + p.waterbodyId + '</div></div>' +
+            '<button data-reset-wb="' + esc(p.waterbodyId) + '" style="padding:4px 9px;font-size:11px;">Сбросить пул</button>' +
+          '</div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">' +
+            '<span>Биомасса: <b>' + p.totalBiomassKg.toFixed(1) + ' / ' + p.capacityKg.toFixed(0) + ' кг</b> (' + p.fillPct.toFixed(1) + '%)</span>' +
+            '<span style="color:' + deltaColor + '">Δ ' + (p.depletionPct > 0 ? '+' : '') + p.depletionPct.toFixed(2) + '%</span>' +
+          '</div>' +
+          '<div class="loc-bar-bg" style="margin-bottom:8px;"><div class="loc-bar-fg" style="width:' + Math.min(100, Math.max(0, p.fillPct)) + '%"></div></div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted);margin-bottom:8px;">' +
+            '<span>Поймано: <b style="color:var(--gold)">' + p.totalCaughtCount + ' шт (' + p.totalCaughtKg.toFixed(2) + ' кг)</b></span>' +
+            '<span>Отпущено: <b style="color:var(--accent)">' + p.totalReleasedCount + '</b></span>' +
+            '<span>Хищники: <b>' + p.predatorSharePct.toFixed(1) + '%</b></span>' +
+            '<span>Корм: <b>' + p.foodAvail.toFixed(2) + '</b></span>' +
+          '</div>' +
+          '<div style="max-height:170px;overflow-y:auto;margin-bottom:8px;"><table><thead><tr><th>Вид</th><th>Шт</th><th>Вес</th><th>Δ%</th></tr></thead><tbody>' + spRows + '</tbody></table></div>' +
+          '<div style="font-size:11px;color:var(--muted);">Именные трофеи (' + p.aliveTrackedCount + '/' + p.totalTrackedCount + '):<div style="margin-top:4px;">' + (trophies || '—') + '</div></div>' +
+        '</div>';
+      }).join('');
+
+      const logBody = $('ecoLogBody');
+      const logs = data.recentCatchLog || [];
+      logBody.innerHTML = logs.length
+        ? logs.map((l) => {
+            const diff = l.biomassAfterKg - l.biomassBeforeKg;
+            const dc = diff < 0 ? '#fca5a5' : diff > 0 ? '#86efac' : '#93a7ba';
+            return '<tr>' +
+              '<td class="mono">' + fmtDate(l.createdAt) + '</td>' +
+              '<td>' + esc(WB_LABELS[l.waterbodyId] || l.waterbodyId) + '</td>' +
+              '<td><b>' + esc(l.playerName) + '</b></td>' +
+              '<td>' + esc(SPECIES_LABELS[l.speciesId] || l.speciesId) + '</td>' +
+              '<td>' + esc(l.outcome) + '</td>' +
+              '<td>' + Number(l.weightKg).toFixed(2) + ' кг</td>' +
+              '<td class="mono">' + l.biomassBeforeKg.toFixed(1) + ' → ' + l.biomassAfterKg.toFixed(1) + ' кг (<span style="color:' + dc + '">' + (diff > 0 ? '+' : '') + diff.toFixed(2) + '</span>)</td>' +
+            '</tr>';
+          }).join('')
+        : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px;">Событий вылова пока нет.</td></tr>';
+    }
+
+    $('ecoGrid').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-reset-wb]');
+      if (btn) resetPool(btn.getAttribute('data-reset-wb'));
+    });
+
     loadStats();
-    setInterval(() => { if ($('autoRefresh').checked) loadStats(); }, 15000);
+    loadEcosystem();
+    setInterval(() => { if ($('autoRefresh').checked) { loadStats(); loadEcosystem(); } }, 15000);
   </script>
 </body>
 </html>`;

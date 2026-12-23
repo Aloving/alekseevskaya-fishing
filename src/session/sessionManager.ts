@@ -1,22 +1,13 @@
 /**
- * Orchestrates browser-local session persistence and resilient PostgreSQL backend sync.
- * LocalStorage always stays authoritative for zero-latency gameplay; backend syncs progress & analytics.
+ * Orchestrates browser-local session persistence, painless local account auth, and PostgreSQL sync.
  */
 import type { GameState } from '../core/types';
 import { deserializeGameState, serializeGameState } from '../storage';
+import { AuthApiClient, type AuthApiResult } from './authClient';
+import { extractProgressSummary, SessionApiClient, type FetchLike, type SessionSyncStatus } from './sessionApiClient';
 import {
-  extractProgressSummary,
-  SessionApiClient,
-  type FetchLike,
-  type SessionSyncStatus,
-} from './sessionApiClient';
-import {
-  getBrowserLocalStorage,
-  getOrCreateLocalSession,
-  SessionScopedStorageAdapter,
-  type KeyValueStorage,
-  type LocalSessionMeta,
-  type SessionSource,
+  getBrowserLocalStorage, getOrCreateLocalSession, saveLocalSessionMeta, SessionScopedStorageAdapter,
+  type KeyValueStorage, type LocalSessionMeta, type SessionSource,
 } from './sessionIdentity';
 
 export interface SessionStatusSnapshot {
@@ -28,6 +19,10 @@ export interface SessionStatusSnapshot {
   readonly lastSyncedAt: string | null;
   readonly source: SessionSource;
   readonly isNewLocal: boolean;
+  readonly isRegistered: boolean;
+  readonly accountId: string | null;
+  readonly username: string | null;
+  readonly savePromptDeclined: boolean;
 }
 
 export interface SessionManagerOptions {
@@ -40,13 +35,14 @@ export interface SessionManagerOptions {
 }
 
 export class SessionManager {
-  readonly meta: LocalSessionMeta;
+  meta: LocalSessionMeta;
   readonly isNewLocal: boolean;
   readonly storage: SessionScopedStorageAdapter;
+  private readonly kv: KeyValueStorage | null;
   private readonly api: SessionApiClient;
+  private readonly auth: AuthApiClient;
   private readonly minSyncIntervalMs: number;
   private readonly nowMs: () => number;
-
   private syncStatus: SessionSyncStatus = 'idle';
   private visitsCount = 1;
   private lastSyncedAt: string | null = null;
@@ -59,77 +55,117 @@ export class SessionManager {
   private unbindLifecycle?: () => void;
 
   constructor(opts: SessionManagerOptions = {}) {
-    const kv = opts.kv !== undefined ? opts.kv : getBrowserLocalStorage();
-    const created = getOrCreateLocalSession(kv, opts.source ?? 'browser');
+    this.kv = opts.kv !== undefined ? opts.kv : getBrowserLocalStorage();
+    const created = getOrCreateLocalSession(this.kv, opts.source ?? 'browser');
     this.meta = created.meta;
     this.isNewLocal = created.isNewLocal;
-    this.storage = new SessionScopedStorageAdapter(this.meta.sessionId, kv);
+    this.storage = new SessionScopedStorageAdapter(this.meta.sessionId, this.kv);
     this.api = new SessionApiClient(opts.apiBaseUrl, opts.fetchFn);
+    this.auth = new AuthApiClient(opts.apiBaseUrl, opts.fetchFn);
     this.minSyncIntervalMs = opts.minSyncIntervalMs ?? 12_000;
     this.nowMs = opts.nowMs ?? (() => Date.now());
     this.lastPlayTickMs = this.nowMs();
   }
 
+  getAuthToken(): string | null { return this.meta.authToken ?? null; }
+
   getSnapshot(state?: GameState): SessionStatusSnapshot {
     const curState = state ?? this.latestState;
     return {
-      sessionId: this.meta.sessionId,
-      shortId: this.meta.sessionId.slice(0, 8),
-      playerName: curState?.player.name || this.meta.defaultName,
-      visitsCount: this.visitsCount,
-      syncStatus: this.syncStatus,
-      lastSyncedAt: this.lastSyncedAt,
-      source: this.meta.source,
-      isNewLocal: this.isNewLocal,
+      sessionId: this.meta.sessionId, shortId: this.meta.sessionId.slice(0, 8),
+      playerName: curState?.player.name || this.meta.username || this.meta.defaultName,
+      visitsCount: this.visitsCount, syncStatus: this.syncStatus, lastSyncedAt: this.lastSyncedAt,
+      source: this.meta.source, isNewLocal: this.isNewLocal,
+      isRegistered: Boolean(this.meta.isRegistered && this.meta.authToken),
+      accountId: this.meta.accountId ?? null, username: this.meta.username ?? null,
+      savePromptDeclined: Boolean(this.meta.savePromptDeclined),
     };
   }
 
   async bootstrap(
     state: GameState,
-    hooks?: {
-      readonly onRemoteHydrate?: (restored: GameState) => void;
-      readonly onStatusChange?: () => void;
-    },
+    hooks?: { readonly onRemoteHydrate?: (restored: GameState) => void; readonly onStatusChange?: () => void },
   ): Promise<void> {
     this.latestState = state;
     this.onStatusChange = hooks?.onStatusChange;
-
     if (!this.storage.hadLocalSave() && (!state.player.name || state.player.name === 'Рыбак')) {
-      state.player.name = this.meta.defaultName;
+      state.player.name = this.meta.username || this.meta.defaultName;
       this.storage.save(serializeGameState(state));
     }
-
     this.bindBrowserLifecycle();
     this.syncStatus = 'syncing';
     this.onStatusChange?.();
-
+    if (this.meta.authToken) {
+      const me = await this.auth.verifyMe(this.meta.authToken);
+      if (me) {
+        this.updateMeta({ isRegistered: true, accountId: me.account.accountId, username: me.account.username, source: 'account' });
+        state.player.name = me.account.username;
+      } else {
+        this.updateMeta({ authToken: null, isRegistered: false, accountId: null, username: null });
+      }
+    }
     const includeState = !this.storage.hadLocalSave();
     const res = await this.api.initSession(this.meta, state, includeState);
-    if (!res || !res.ok) {
-      this.syncStatus = 'offline';
-      this.onStatusChange?.();
-      return;
-    }
-
+    if (!res || !res.ok) { this.syncStatus = 'offline'; this.onStatusChange?.(); return; }
     this.visitsCount = res.session.visitsCount;
     this.lastSyncedAt = res.session.lastSeenAt;
     this.lastSyncAttemptMs = this.nowMs();
     this.lastPlayTickMs = this.nowMs();
     this.syncStatus = 'synced';
-
     if (includeState && res.remoteState && typeof res.remoteState === 'object') {
       const restored = deserializeGameState(JSON.stringify(res.remoteState));
-      if (restored) {
-        this.storage.save(serializeGameState(restored));
-        hooks?.onRemoteHydrate?.(restored);
-      }
+      if (restored) { this.storage.save(serializeGameState(restored)); hooks?.onRemoteHydrate?.(restored); }
     } else if (res.session.playerName && this.storage.hadLocalSave() && state.player.name === 'Рыбак') {
       state.player.name = res.session.playerName;
       this.storage.save(serializeGameState(state));
     }
-
     this.lastSyncedFingerprint = this.buildFingerprint(state);
     this.onStatusChange?.();
+  }
+
+  async register(state: GameState, username: string, password: string): Promise<AuthApiResult> {
+    this.latestState = state;
+    const res = await this.auth.register(this.meta.sessionId, username.trim(), password, state);
+    if (res.ok) {
+      state.player.name = res.account.username;
+      this.storage.save(serializeGameState(state));
+      this.updateMeta({ authToken: res.authToken, accountId: res.account.accountId, username: res.account.username, isRegistered: true, source: 'account', savePromptDeclined: false });
+      this.syncStatus = 'synced';
+      this.lastSyncedAt = new Date(this.nowMs()).toISOString();
+      this.lastSyncedFingerprint = this.buildFingerprint(state);
+      this.onStatusChange?.();
+    }
+    return res;
+  }
+
+  async login(username: string, password: string, onHydrate?: (restored: GameState) => void): Promise<AuthApiResult> {
+    const res = await this.auth.login(username.trim(), password);
+    if (res.ok) {
+      this.updateMeta({ authToken: res.authToken, accountId: res.account.accountId, username: res.account.username, isRegistered: true, source: 'account', savePromptDeclined: false });
+      if (res.remoteState && typeof res.remoteState === 'object') {
+        const restored = deserializeGameState(JSON.stringify(res.remoteState));
+        if (restored) { restored.player.name = res.account.username; this.storage.save(serializeGameState(restored)); this.latestState = restored; onHydrate?.(restored); }
+      } else if (this.latestState) {
+        this.latestState.player.name = res.account.username;
+        this.storage.save(serializeGameState(this.latestState));
+      }
+      this.syncStatus = 'synced';
+      this.onStatusChange?.();
+    }
+    return res;
+  }
+
+  async logout(): Promise<void> {
+    if (this.meta.authToken) await this.auth.logout(this.meta.authToken);
+    this.updateMeta({ authToken: null, accountId: null, username: null, isRegistered: false, source: 'browser' });
+    this.onStatusChange?.();
+  }
+
+  declineSavePrompt(): void { this.updateMeta({ savePromptDeclined: true }); this.onStatusChange?.(); }
+
+  private updateMeta(patch: Partial<LocalSessionMeta>): void {
+    this.meta = { ...this.meta, ...patch };
+    saveLocalSessionMeta(this.kv, this.meta);
   }
 
   private buildFingerprint(state: GameState): string {
@@ -146,16 +182,9 @@ export class SessionManager {
 
   notifySaved(state: GameState, opts?: { readonly immediate?: boolean }): void {
     this.latestState = state;
-    const now = this.nowMs();
-    const fp = this.buildFingerprint(state);
-    const milestoneChanged = fp !== this.lastSyncedFingerprint;
-    const elapsed = now - this.lastSyncAttemptMs;
-    if (!opts?.immediate && !milestoneChanged && elapsed < this.minSyncIntervalMs) {
-      return;
-    }
-    if (!opts?.immediate && elapsed < 2500) {
-      return;
-    }
+    const elapsed = this.nowMs() - this.lastSyncAttemptMs;
+    if (!opts?.immediate && this.buildFingerprint(state) === this.lastSyncedFingerprint && elapsed < this.minSyncIntervalMs) return;
+    if (!opts?.immediate && elapsed < 2500) return;
     void this.syncNow(state);
   }
 
@@ -167,16 +196,9 @@ export class SessionManager {
     const delta = this.consumePlaySeconds();
     this.syncStatus = 'syncing';
     this.onStatusChange?.();
-
     const res = await this.api.syncSession(this.meta.sessionId, state, delta, this.meta.source);
     this.inFlight = false;
-
-    if (!res || !res.ok) {
-      this.syncStatus = 'offline';
-      this.onStatusChange?.();
-      return false;
-    }
-
+    if (!res || !res.ok) { this.syncStatus = 'offline'; this.onStatusChange?.(); return false; }
     this.visitsCount = Math.max(this.visitsCount, res.session.visitsCount);
     this.lastSyncedAt = res.savedAt;
     this.lastSyncedFingerprint = this.buildFingerprint(state);
@@ -187,46 +209,28 @@ export class SessionManager {
 
   async renamePlayer(state: GameState, rawName: string): Promise<{ ok: boolean; name: string; synced: boolean }> {
     const cleaned = rawName.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 32);
-    if (!cleaned) {
-      return { ok: false, name: state.player.name, synced: false };
-    }
+    if (!cleaned) return { ok: false, name: state.player.name, synced: false };
     state.player.name = cleaned;
     this.latestState = state;
     this.storage.save(serializeGameState(state));
-
     let synced = await this.api.renameSession(this.meta.sessionId, cleaned);
-    if (!synced) {
-      synced = await this.syncNow(state);
-    } else {
-      this.lastSyncedAt = new Date(this.nowMs()).toISOString();
-      this.lastSyncedFingerprint = this.buildFingerprint(state);
-      this.syncStatus = 'synced';
-      this.onStatusChange?.();
-    }
+    if (!synced) synced = await this.syncNow(state);
+    else { this.lastSyncedAt = new Date(this.nowMs()).toISOString(); this.lastSyncedFingerprint = this.buildFingerprint(state); this.syncStatus = 'synced'; this.onStatusChange?.(); }
     return { ok: true, name: cleaned, synced };
   }
 
   flushBeacon(state?: GameState): void {
     const st = state ?? this.latestState;
-    if (!st) return;
-    const delta = this.consumePlaySeconds();
-    this.api.syncSessionBeacon(this.meta.sessionId, st, delta, this.meta.source);
+    if (st) this.api.syncSessionBeacon(this.meta.sessionId, st, this.consumePlaySeconds(), this.meta.source);
   }
 
   private bindBrowserLifecycle(): void {
     if (typeof window === 'undefined' || typeof document === 'undefined' || this.unbindLifecycle) return;
-    const onHide = (): void => {
-      if (document.visibilityState === 'hidden') this.flushBeacon();
-    };
-    const onPageHide = (): void => {
-      this.flushBeacon();
-    };
+    const onHide = (): void => { if (document.visibilityState === 'hidden') this.flushBeacon(); };
+    const onPageHide = (): void => { this.flushBeacon(); };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', onPageHide);
-    this.unbindLifecycle = () => {
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onPageHide);
-    };
+    this.unbindLifecycle = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onPageHide); };
   }
 
   destroy(finalState?: GameState): void {

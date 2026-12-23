@@ -48,9 +48,12 @@ export function createPgPool(connectionString = process.env['DATABASE_URL']): Po
 }
 
 export async function ensureSchema(pool: Pool): Promise<void> {
-  const localPath = join(__dirname, 'migrations', '001_player_sessions.sql');
-  const fallbackPath = join(process.cwd(), 'server', 'migrations', '001_player_sessions.sql');
-  const migrationPath = existsSync(localPath) ? localPath : fallbackPath;
-  const sql = readFileSync(migrationPath, 'utf8');
-  await pool.query(sql);
+  const migrations = ['001_player_sessions.sql', '002_multiplayer_and_pools.sql'];
+  for (const filename of migrations) {
+    const localPath = join(__dirname, 'migrations', filename);
+    const fallbackPath = join(process.cwd(), 'server', 'migrations', filename);
+    const migrationPath = existsSync(localPath) ? localPath : fallbackPath;
+    const sql = readFileSync(migrationPath, 'utf8');
+    await pool.query(sql);
+  }
 }

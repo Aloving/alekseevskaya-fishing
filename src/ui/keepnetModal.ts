@@ -13,7 +13,7 @@ import {
   sellKeepnetFish,
 } from '../core/inventory';
 import { createRng } from '../core/rng';
-import type { GameCatalogs, GameState } from '../core/types';
+import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
 import { renderFishVisual } from './fishArt';
 
 export function openKeepnetModal(params: {
@@ -21,6 +21,7 @@ export function openKeepnetModal(params: {
   state: GameState;
   catalogs: GameCatalogs;
   onChange: () => void;
+  onReleaseFish?: (fish: KeepnetFish) => void;
   onClose: () => void;
 }): () => void {
   const { root, state, catalogs, onChange, onClose } = params;
@@ -158,6 +159,7 @@ export function openKeepnetModal(params: {
       relBtn.textContent = 'Выпустить';
       relBtn.onclick = () => {
         const res = releaseKeepnetFish(state, selFish.id, catalogs, createRng(state.seed + selFish.id + rngTick++));
+        if (res.ok) params.onReleaseFish?.(selFish);
         statusMsg = res.ok ? 'Рыба выпущена в водоём и запомнилась в экосистеме!' : 'Ошибка.';
         onChange();
         render();

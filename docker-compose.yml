@@ -1,0 +1,48 @@
+name: alekseevskaya-fishing
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: alekseevskaya-fishing-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lemon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lemon_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-alekseevskaya_fishing_db}
+    ports:
+      - "${POSTGRES_PORT:-5451}:5432"
+    volumes:
+      - alekseevskaya_fishing_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lemon} -d ${POSTGRES_DB:-alekseevskaya_fishing_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: alekseevskaya-fishing-app:latest
+    container_name: alekseevskaya-fishing-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-4295}:3095"
+    environment:
+      NODE_ENV: production
+      PORT: 3095
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD:-lemon_dev_password}@postgres:5432/${POSTGRES_DB:-alekseevskaya_fishing_db}
+      CORS_ORIGIN: "*"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3095/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  alekseevskaya_fishing_pgdata:

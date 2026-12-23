@@ -34,7 +34,7 @@ describe('Client Local Session & Backend Sync', () => {
     const first = getOrCreateLocalSession(kv);
     expect(first.isNewLocal).toBe(true);
     expect(isValidSessionUuid(first.meta.sessionId)).toBe(true);
-    expect(first.meta.defaultName).toMatch(/^Рыбак-[0-9A-F]{4}$/);
+    expect(first.meta.defaultName).toMatch(/^[А-ЯЁа-яё]+-[0-9A-F]{4}$/);
     expect(kv.getItem(SESSION_META_KEY)).not.toBeNull();
 
     const second = getOrCreateLocalSession(kv);

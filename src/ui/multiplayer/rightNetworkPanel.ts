@@ -1,0 +1,178 @@
+/**
+ * Right-column collapsible multiplayer panel on the fishing screen:
+ * Tabs: "Лог" (catches, trophies, breaks, releases), "Чат" (registered only), "Рядом" (same spot & time).
+ */
+import type { GameCatalogs } from '../../core/types';
+import type { MultiplayerSnapshot, OnlinePlayerPresence } from '../../multiplayer/multiplayerTypes';
+import { renderNetworkChatTab, renderNetworkLogTab, renderNetworkNearbyTab } from './networkPanelViews';
+
+export interface RightNetworkPanelCallbacks {
+  readonly onSendChat: (text: string) => Promise<{ ok: boolean; error?: string; message?: string }>;
+  readonly onPromptRegister: (reason: string) => void;
+  readonly isRegistered: () => boolean;
+  readonly getSelfContext: () => { sessionId: string; nodeId: string; simHour: number };
+  readonly getNearbyPlayers: () => OnlinePlayerPresence[];
+}
+
+export class RightNetworkPanel {
+  readonly element: HTMLElement;
+  readonly mobileToggleBtn: HTMLButtonElement;
+  private tab: 'log' | 'chat' | 'nearby' = 'log';
+  private collapsed = false;
+  private mobileOpen = false;
+  private lastSnap: MultiplayerSnapshot | null = null;
+  private chatNotice = '';
+
+  private readonly tabLogBtn: HTMLButtonElement;
+  private readonly tabChatBtn: HTMLButtonElement;
+  private readonly tabNearBtn: HTMLButtonElement;
+  private readonly contentEl: HTMLElement;
+  private readonly chatForm: HTMLFormElement;
+  private readonly chatInput: HTMLInputElement;
+  private readonly chatBanner: HTMLElement;
+  private readonly statusDot: HTMLElement;
+
+  constructor(private readonly catalogs: GameCatalogs, private readonly cb: RightNetworkPanelCallbacks) {
+    this.element = document.createElement('aside');
+    this.element.className = 'af-mp-panel';
+
+    const head = document.createElement('div');
+    head.className = 'af-olive-head';
+    const titleWrap = document.createElement('span');
+    titleWrap.style.cssText = 'display:flex;align-items:center;gap:5px;';
+    this.statusDot = document.createElement('span');
+    this.statusDot.className = 'af-mp-dot';
+    titleWrap.append(this.statusDot, document.createTextNode('Сеть'));
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.className = 'af-olive-toggle';
+    toggleBtn.textContent = '▲';
+    toggleBtn.onclick = () => {
+      this.collapsed = !this.collapsed;
+      this.element.classList.toggle('collapsed', this.collapsed);
+      this.element.classList.remove('mobile-open');
+      this.mobileOpen = false;
+      toggleBtn.textContent = this.collapsed ? '▼' : '▲';
+    };
+    head.append(titleWrap, toggleBtn);
+
+    const body = document.createElement('div');
+    body.className = 'af-mp-body';
+    const tabs = document.createElement('div');
+    tabs.className = 'af-mp-tabs';
+    this.tabLogBtn = this.mkTab('📡 Лог', 'log');
+    this.tabChatBtn = this.mkTab('💬 Чат', 'chat');
+    this.tabNearBtn = this.mkTab('👥 Рядом', 'nearby');
+    tabs.append(this.tabLogBtn, this.tabChatBtn, this.tabNearBtn);
+
+    this.contentEl = document.createElement('div');
+    this.contentEl.className = 'af-mp-scroll';
+    this.chatBanner = document.createElement('div');
+    this.chatBanner.className = 'af-mp-notice';
+    this.chatBanner.style.display = 'none';
+
+    this.chatForm = document.createElement('form');
+    this.chatForm.className = 'af-mp-chat-form';
+    this.chatForm.style.display = 'none';
+    this.chatInput = document.createElement('input');
+    this.chatInput.type = 'text';
+    this.chatInput.maxLength = 280;
+    this.chatInput.placeholder = 'Сообщение...';
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'submit';
+    sendBtn.className = 'af-btn primary';
+    sendBtn.textContent = '➤';
+    sendBtn.style.padding = '3px 8px';
+    this.chatForm.append(this.chatInput, sendBtn);
+
+    this.chatInput.onfocus = () => {
+      if (!this.cb.isRegistered()) {
+        this.chatNotice = 'Чат доступен только зарегистрированным игрокам.';
+        this.renderBody();
+      }
+    };
+    this.chatForm.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!this.cb.isRegistered()) {
+        this.cb.onPromptRegister('💬 Чтобы писать в чат, пройдите быструю регистрацию (ник + пароль).');
+        return;
+      }
+      const text = this.chatInput.value.trim();
+      if (!text) return;
+      this.chatInput.value = '';
+      const res = await this.cb.onSendChat(text);
+      if (!res.ok) {
+        if (res.error === 'REGISTRATION_REQUIRED') {
+          this.cb.onPromptRegister('💬 Чат доступен только зарегистрированным игрокам.');
+        } else {
+          this.chatNotice = res.message ?? 'Не удалось отправить сообщение.';
+          this.renderBody();
+        }
+      } else {
+        this.chatNotice = '';
+      }
+    };
+
+    body.append(tabs, this.contentEl, this.chatBanner, this.chatForm);
+    this.element.append(head, body);
+
+    this.mobileToggleBtn = document.createElement('button');
+    this.mobileToggleBtn.className = 'af-mp-mobile-pill';
+    this.mobileToggleBtn.textContent = '📡 Лог / Чат';
+    this.mobileToggleBtn.onclick = () => {
+      this.mobileOpen = !this.mobileOpen;
+      this.collapsed = false;
+      this.element.classList.remove('collapsed');
+      this.element.classList.toggle('mobile-open', this.mobileOpen);
+    };
+  }
+
+  private mkTab(label: string, key: 'log' | 'chat' | 'nearby'): HTMLButtonElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'af-mp-tab';
+    b.textContent = label;
+    b.onclick = () => { this.tab = key; this.chatNotice = ''; this.syncTabs(); this.renderBody(); };
+    return b;
+  }
+
+  private syncTabs(): void {
+    this.tabLogBtn.classList.toggle('active', this.tab === 'log');
+    this.tabChatBtn.classList.toggle('active', this.tab === 'chat');
+    this.tabNearBtn.classList.toggle('active', this.tab === 'nearby');
+    const n = this.cb.getNearbyPlayers().length;
+    this.tabNearBtn.textContent = n > 0 ? `👥 Рядом (${n})` : '👥 Рядом';
+    this.mobileToggleBtn.textContent = `📡 Сеть (${this.lastSnap?.onlinePlayers.length ?? 0})`;
+  }
+
+  update(snap: MultiplayerSnapshot): void {
+    this.lastSnap = snap;
+    this.statusDot.dataset['online'] = snap.connected ? '1' : '0';
+    this.statusDot.title = snap.connected ? 'Онлайн (SSE подключён)' : 'Переподключение...';
+    this.syncTabs();
+    this.renderBody();
+  }
+
+  refreshNearby(): void {
+    this.syncTabs();
+    if (this.tab === 'nearby' || this.tab === 'chat') this.renderBody();
+  }
+
+  private renderBody(): void {
+    this.contentEl.innerHTML = '';
+    this.chatForm.style.display = this.tab === 'chat' ? 'flex' : 'none';
+    this.chatBanner.style.display = 'none';
+    if (this.tab === 'log') {
+      renderNetworkLogTab(this.contentEl, this.lastSnap);
+    } else if (this.tab === 'chat') {
+      renderNetworkChatTab(this.contentEl, this.lastSnap, {
+        banner: this.chatBanner,
+        isRegistered: this.cb.isRegistered(),
+        notice: this.chatNotice,
+        onPromptRegister: this.cb.onPromptRegister,
+      });
+    } else {
+      renderNetworkNearbyTab(this.contentEl, this.catalogs, this.lastSnap, this.cb.getSelfContext(), this.cb.getNearbyPlayers());
+    }
+  }
+}

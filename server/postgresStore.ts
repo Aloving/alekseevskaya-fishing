@@ -40,6 +40,7 @@ interface SessionDbRow {
   save_version: number;
   state_updated_at: Date | string | null;
   has_remote_state: boolean;
+  is_registered?: boolean;
   user_agent: string | null;
   locale: string | null;
   referrer: string | null;
@@ -52,6 +53,7 @@ const SESSION_COLUMNS = `
   total_caught_count, keepnet_count, personal_best_weight_kg,
   personal_best_species_id, save_version, state_updated_at,
   (state_json IS NOT NULL) AS has_remote_state,
+  is_registered,
   user_agent, locale, referrer
 `;
 
@@ -96,6 +98,7 @@ function mapRow(row: SessionDbRow): SessionRecord {
     saveVersion: Number(row.save_version) || 1,
     stateUpdatedAt: toIso(row.state_updated_at),
     hasRemoteState: Boolean(row.has_remote_state),
+    isRegistered: Boolean(row.is_registered),
     userAgent: row.user_agent,
     locale: row.locale,
     referrer: row.referrer,

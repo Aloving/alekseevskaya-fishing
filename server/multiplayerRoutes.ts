@@ -1,0 +1,397 @@
+/**
+ * HTTP routes for painless registration/login, multiplayer presence/SSE,
+ * registered-only chat, network activity log, and shared waterbody fish pools.
+ */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { hashPassword, validatePassword, validateUsername } from './authCrypto';
+import type { MultiplayerHub } from './multiplayerHub';
+import type {
+  MultiplayerStore,
+  NetworkEventKind,
+  ScreenKind,
+  WaterbodyPoolRecord,
+} from './multiplayerTypes';
+import type { SessionProgressSummary } from './types';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const VALID_EVENTS = new Set<NetworkEventKind>([
+  'catch',
+  'trophy',
+  'line_break',
+  'rod_break',
+  'bite_off',
+  'release',
+  'join',
+]);
+
+export interface MultiplayerRouteDeps {
+  readonly mpStore: MultiplayerStore;
+  readonly hub: MultiplayerHub;
+  readonly sendJson: (res: ServerResponse, status: number, payload: unknown) => void;
+  readonly readJsonBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
+  readonly parseSummary: (raw: unknown) => SessionProgressSummary | null;
+  readonly checkAdminAuth: (req: IncomingMessage, url: URL) => boolean;
+}
+
+function extractBearerToken(req: IncomingMessage): string {
+  const auth = req.headers['authorization'];
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return '';
+}
+
+function sanitizeScreen(raw: unknown): ScreenKind {
+  if (raw === 'base' || raw === 'fishing') return raw;
+  return 'menu';
+}
+
+function sanitizeShortText(raw: unknown, fallback: string, maxLen: number): string {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim().slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function serializePoolForClient(p: WaterbodyPoolRecord) {
+  return {
+    waterbodyId: p.waterbodyId,
+    name: p.name,
+    simDay: p.simDay,
+    cohorts: p.cohorts,
+    trackedFish: p.trackedFish,
+    totalCaughtCount: p.totalCaughtCount,
+    totalCaughtKg: p.totalCaughtKg,
+    totalReleasedCount: p.totalReleasedCount,
+    updatedAt: p.updatedAt,
+  };
+}
+
+export async function handleMultiplayerRoute(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  deps: MultiplayerRouteDeps,
+): Promise<boolean> {
+  const method = req.method ?? 'GET';
+  const pathname = url.pathname;
+  const { mpStore, hub, sendJson, readJsonBody, parseSummary, checkAdminAuth } = deps;
+
+  // --- Auth (painless username + password, no external OAuth) ---
+  if (method === 'POST' && pathname === '/api/auth/register') {
+    const body = await readJsonBody(req);
+    const sessionId = typeof body['sessionId'] === 'string' ? body['sessionId'].trim() : '';
+    if (!UUID_RE.test(sessionId)) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_SESSION_ID' });
+      return true;
+    }
+    const u = validateUsername(body['username']);
+    if (!u.ok) {
+      sendJson(res, 400, { ok: false, error: u.error });
+      return true;
+    }
+    const p = validatePassword(body['password']);
+    if (!p.ok) {
+      sendJson(res, 400, { ok: false, error: p.error });
+      return true;
+    }
+    const result = await mpStore.registerAccount({
+      sessionId,
+      username: u.username,
+      usernameLower: u.lower,
+      passwordHash: hashPassword(p.password),
+      stateJson: body['state'],
+      summary: parseSummary(body['summary']) ?? undefined,
+    });
+    if (!result.ok) {
+      sendJson(res, result.error === 'USERNAME_TAKEN' ? 409 : 400, result);
+      return true;
+    }
+    sendJson(res, 201, result);
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/login') {
+    const body = await readJsonBody(req);
+    const u = validateUsername(body['username']);
+    if (!u.ok) {
+      sendJson(res, 400, { ok: false, error: u.error });
+      return true;
+    }
+    const p = validatePassword(body['password']);
+    if (!p.ok) {
+      sendJson(res, 400, { ok: false, error: p.error });
+      return true;
+    }
+    const result = await mpStore.loginAccount({ usernameLower: u.lower, password: p.password });
+    if (!result.ok) {
+      sendJson(res, 401, result);
+      return true;
+    }
+    sendJson(res, 200, result);
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/auth/me') {
+    const token = extractBearerToken(req);
+    const verified = await mpStore.verifyAuthToken(token);
+    if (!verified) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, ...verified });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/auth/logout') {
+    const token = extractBearerToken(req);
+    await mpStore.logoutSession(token);
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  // --- Multiplayer Presence & SSE ---
+  if (method === 'POST' && pathname === '/api/multiplayer/heartbeat') {
+    const body = await readJsonBody(req);
+    const sessionId = typeof body['sessionId'] === 'string' ? body['sessionId'].trim() : '';
+    if (!UUID_RE.test(sessionId)) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_SESSION_ID' });
+      return true;
+    }
+    const token = extractBearerToken(req);
+    const verified = token ? await mpStore.verifyAuthToken(token) : null;
+    const isRegistered = Boolean(verified);
+    const playerName = verified
+      ? sanitizeShortText(body['playerName'], verified.account.username, 32)
+      : sanitizeShortText(body['playerName'], `Рыбак-${sessionId.slice(0, 4).toUpperCase()}`, 32);
+
+    const presence = hub.upsertPresence({
+      sessionId,
+      playerName,
+      isRegistered,
+      currentNodeId: sanitizeShortText(body['currentNodeId'], 'spot_buzuluk_bridge', 64),
+      screen: sanitizeScreen(body['screen']),
+      simDay: Number.isFinite(Number(body['simDay'])) ? Math.max(1, Math.round(Number(body['simDay']))) : 1,
+      simHour: Number.isFinite(Number(body['simHour'])) ? Number(body['simHour']) : 5.5,
+      rodPhase: sanitizeShortText(body['rodPhase'], 'idle', 24),
+      totalCaughtCount: Number.isFinite(Number(body['totalCaughtCount'])) ? Math.max(0, Math.round(Number(body['totalCaughtCount']))) : 0,
+      personalBestWeightKg: Number.isFinite(Number(body['personalBestWeightKg'])) ? Math.max(0, Number(body['personalBestWeightKg'])) : 0,
+    });
+    sendJson(res, 200, {
+      ok: true,
+      presence,
+      onlinePlayers: hub.getOnlinePlayers(),
+      nearbyPlayers: hub.getNearbyPlayers(sessionId),
+    });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/multiplayer/leave') {
+    const body = await readJsonBody(req);
+    const sessionId = typeof body['sessionId'] === 'string' ? body['sessionId'].trim() : '';
+    if (UUID_RE.test(sessionId)) {
+      hub.removePresence(sessionId);
+    }
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/multiplayer/state') {
+    const [chatMessages, networkEvents, pools] = await Promise.all([
+      mpStore.getRecentChat(50),
+      mpStore.getRecentEvents(60),
+      mpStore.getAllWaterbodyPools(),
+    ]);
+    sendJson(res, 200, {
+      ok: true,
+      onlinePlayers: hub.getOnlinePlayers(),
+      chatMessages,
+      networkEvents,
+      pools: pools.map(serializePoolForClient),
+    });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/multiplayer/stream') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.flushHeaders?.();
+    hub.addSseClient(res);
+    const [chatMessages, networkEvents, pools] = await Promise.all([
+      mpStore.getRecentChat(50),
+      mpStore.getRecentEvents(60),
+      mpStore.getAllWaterbodyPools(),
+    ]);
+    hub.sendSseEvent(res, 'snapshot', {
+      onlinePlayers: hub.getOnlinePlayers(),
+      chatMessages,
+      networkEvents,
+      pools: pools.map(serializePoolForClient),
+    });
+    return true;
+  }
+
+  // --- Registered-only Chat ---
+  if (method === 'POST' && pathname === '/api/multiplayer/chat') {
+    const token = extractBearerToken(req);
+    const verified = await mpStore.verifyAuthToken(token);
+    if (!verified) {
+      sendJson(res, 403, {
+        ok: false,
+        error: 'REGISTRATION_REQUIRED',
+        message: 'Чат доступен только зарегистрированным игрокам.',
+      });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const text = sanitizeShortText(body['text'], '', 280);
+    if (!text) {
+      sendJson(res, 400, { ok: false, error: 'EMPTY_MESSAGE' });
+      return true;
+    }
+    const msg = await mpStore.addChatMessage({
+      sessionId: verified.sessionId,
+      accountId: verified.account.accountId,
+      playerName: verified.account.username,
+      channel: sanitizeShortText(body['channel'], 'global', 32),
+      nodeId: sanitizeShortText(body['nodeId'], 'spot_buzuluk_bridge', 64),
+      simHour: Number.isFinite(Number(body['simHour'])) ? Number(body['simHour']) : 5.5,
+      text,
+    });
+    hub.broadcast('chat', msg);
+    sendJson(res, 201, { ok: true, message: msg });
+    return true;
+  }
+
+  // --- Shared Network Log & Waterbody Pool Events ---
+  if (method === 'POST' && pathname === '/api/multiplayer/events') {
+    const body = await readJsonBody(req);
+    const sessionId = typeof body['sessionId'] === 'string' ? body['sessionId'].trim() : '';
+    if (!UUID_RE.test(sessionId)) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_SESSION_ID' });
+      return true;
+    }
+    const kindRaw = typeof body['eventKind'] === 'string' ? body['eventKind'] : '';
+    if (!VALID_EVENTS.has(kindRaw as NetworkEventKind)) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_EVENT_KIND' });
+      return true;
+    }
+    const eventKind = kindRaw as NetworkEventKind;
+    const playerName = sanitizeShortText(body['playerName'], `Рыбак-${sessionId.slice(0, 4).toUpperCase()}`, 32);
+    const nodeId = sanitizeShortText(body['nodeId'], 'spot_buzuluk_bridge', 64);
+    const waterbodyId = typeof body['waterbodyId'] === 'string' && body['waterbodyId'].trim()
+      ? body['waterbodyId'].trim().slice(0, 64)
+      : null;
+    const speciesId = typeof body['speciesId'] === 'string' && body['speciesId'].trim()
+      ? body['speciesId'].trim().slice(0, 48)
+      : null;
+    const weightKg = Number.isFinite(Number(body['weightKg'])) ? Number(body['weightKg']) : null;
+    const message = sanitizeShortText(body['message'], eventKind, 240);
+
+    const record = await mpStore.addNetworkEvent({
+      sessionId,
+      playerName,
+      eventKind,
+      nodeId,
+      waterbodyId,
+      speciesId,
+      weightKg,
+      message,
+    });
+    hub.broadcast('event', record);
+
+    let updatedPool: WaterbodyPoolRecord | null = null;
+    if (waterbodyId && speciesId) {
+      const outcome =
+        eventKind === 'catch' || eventKind === 'trophy'
+          ? 'caught'
+          : eventKind === 'release'
+            ? 'released'
+            : eventKind === 'line_break' || eventKind === 'bite_off'
+              ? 'line_break'
+              : eventKind === 'rod_break'
+                ? 'rod_break'
+                : null;
+      if (outcome) {
+        const resPool = await mpStore.recordPoolOutcome({
+          waterbodyId,
+          sessionId,
+          playerName,
+          speciesId,
+          weightKg: weightKg ?? 0.25,
+          outcome,
+          trackedFishId: typeof body['trackedFishId'] === 'string' ? body['trackedFishId'] : null,
+          nickname: typeof body['nickname'] === 'string' ? body['nickname'] : null,
+        });
+        if (resPool) {
+          updatedPool = resPool.pool;
+          hub.broadcast('pool_update', serializePoolForClient(updatedPool));
+        }
+      }
+    }
+
+    sendJson(res, 201, {
+      ok: true,
+      event: record,
+      pool: updatedPool ? serializePoolForClient(updatedPool) : null,
+    });
+    return true;
+  }
+
+  // --- Shared Waterbody Fish Pools ---
+  if (method === 'GET' && pathname === '/api/waterbodies/pools') {
+    const pools = await mpStore.getAllWaterbodyPools();
+    sendJson(res, 200, { ok: true, pools: pools.map(serializePoolForClient) });
+    return true;
+  }
+
+  // --- Admin Ecosystem Analytics & Simulator ---
+  if (method === 'GET' && pathname === '/api/admin/ecosystem') {
+    if (!checkAdminAuth(req, url)) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    const report = await mpStore.getAdminEcosystemReport();
+    sendJson(res, 200, { ok: true, ...report });
+    return true;
+  }
+
+  if (method === 'POST' && pathname === '/api/admin/ecosystem/tick') {
+    if (!checkAdminAuth(req, url)) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const days = Math.max(0.05, Math.min(365, Number(body['days']) || 1));
+    const updated = await mpStore.advanceAllPools(days);
+    for (const p of updated) {
+      hub.broadcast('pool_update', serializePoolForClient(p));
+    }
+    const report = await mpStore.getAdminEcosystemReport();
+    sendJson(res, 200, { ok: true, ...report });
+    return true;
+  }
+
+  const resetMatch = /^\/api\/admin\/ecosystem\/([^/]+)\/reset$/.exec(pathname);
+  if (method === 'POST' && resetMatch) {
+    if (!checkAdminAuth(req, url)) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    const wbId = decodeURIComponent(resetMatch[1] ?? '');
+    const reset = await mpStore.resetWaterbodyPool(wbId);
+    if (!reset) {
+      sendJson(res, 404, { ok: false, error: 'WATERBODY_NOT_FOUND' });
+      return true;
+    }
+    hub.broadcast('pool_update', serializePoolForClient(reset));
+    const report = await mpStore.getAdminEcosystemReport();
+    sendJson(res, 200, { ok: true, ...report });
+    return true;
+  }
+
+  return false;
+}

@@ -6,6 +6,10 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { renderAdminDashboardHtml } from './adminPage';
+import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
+import { MultiplayerHub } from './multiplayerHub';
+import { handleMultiplayerRoute } from './multiplayerRoutes';
+import type { MultiplayerStore } from './multiplayerTypes';
 import type {
   AdminSortField,
   SessionProgressSummary,
@@ -38,12 +42,15 @@ const MIME_TYPES: Record<string, string> = {
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
   '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 export interface RouterOptions {
   readonly corsOrigin?: string;
   readonly adminToken?: string;
   readonly staticDir?: string;
+  readonly multiplayerStore?: MultiplayerStore;
+  readonly hub?: MultiplayerHub;
 }
 
 function setCors(res: ServerResponse, origin: string): void {
@@ -135,7 +142,7 @@ function checkAdminAuth(req: IncomingMessage, url: URL, adminToken?: string): bo
   return false;
 }
 
-function tryServeStatic(res: ServerResponse, staticDir: string, pathname: string): boolean {
+function tryServeStatic(res: ServerResponse, staticDir: string, pathname: string, isHead = false): boolean {
   if (!existsSync(staticDir)) return false;
   const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const candidate = normalize(join(staticDir, rel));
@@ -145,14 +152,25 @@ function tryServeStatic(res: ServerResponse, staticDir: string, pathname: string
     : join(staticDir, 'index.html');
   if (!existsSync(filePath) || !statSync(filePath).isFile()) return false;
   const mime = MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': mime });
-  res.end(readFileSync(filePath));
+  const buf = readFileSync(filePath);
+  const headers: Record<string, string> = {
+    'Content-Type': mime,
+    'Content-Length': String(buf.length),
+  };
+  if (pathname === '/sw.js' || pathname.endsWith('.html')) {
+    headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+  }
+  res.writeHead(200, headers);
+  res.end(isHead ? undefined : buf);
   return true;
 }
 
 export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) {
   const corsOrigin = opts.corsOrigin ?? '*';
   const adminToken = opts.adminToken?.trim() || undefined;
+  const mpStore = opts.multiplayerStore ?? new InMemoryMultiplayerStore();
+  const hub = opts.hub ?? new MultiplayerHub();
+  hub.startTimers();
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     setCors(res, corsOrigin);
@@ -176,6 +194,16 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         });
         return;
       }
+
+      const handledMp = await handleMultiplayerRoute(req, res, url, {
+        mpStore,
+        hub,
+        sendJson,
+        readJsonBody,
+        parseSummary,
+        checkAdminAuth: (r, u) => checkAdminAuth(r, u, adminToken),
+      });
+      if (handledMp) return;
 
       if (method === 'GET' && (pathname === '/admin' || pathname === '/admin/')) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -278,8 +306,8 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         }
       }
 
-      if (method === 'GET' && opts.staticDir && !pathname.startsWith('/api/')) {
-        if (tryServeStatic(res, opts.staticDir, pathname)) return;
+      if ((method === 'GET' || method === 'HEAD') && opts.staticDir && !pathname.startsWith('/api/')) {
+        if (tryServeStatic(res, opts.staticDir, pathname, method === 'HEAD')) return;
       }
 
       sendJson(res, 404, { ok: false, error: 'NOT_FOUND' });

@@ -7,6 +7,7 @@ import { sellAllKeepnetFish } from '../../core/inventory';
 import type { GameCatalogs, GameState } from '../../core/types';
 import { getWeatherEmoji, getWeatherLabelRu } from '../../core/weather';
 import { formatSimClock } from '../../core/worldMap';
+import type { OnlinePlayerPresence } from '../../multiplayer/multiplayerTypes';
 
 const WEEKDAYS_RU = [
   'Воскресенье',
@@ -42,6 +43,8 @@ export class BaseClubScreen {
   private readonly clockEl: HTMLElement;
   private readonly dayEl: HTMLElement;
   private readonly statusEl: HTMLElement;
+  private readonly onlineListEl: HTMLElement;
+  private readonly onlineTitleEl: HTMLElement;
   private readonly footerHint: HTMLElement;
 
   constructor(
@@ -109,27 +112,28 @@ export class BaseClubScreen {
         },
       },
       { icon: '🏆', label: 'Трофеи и копчение', hint: 'Открыть садок, зачётные трофеи и коптильню (+35% к цене)', onClick: cb.onOpenKeepnet },
-      {
-        icon: '🏅',
-        label: 'Турнир',
-        hint: 'Станичный турнир дня: «Карась Цаплино» и «Ночной судак Бузулука» (скоро в AFISH-8)',
-        onClick: () => {
-          this.footerHint.textContent = '🏅 Турнир станицы: поймайте трофейного судака >4.5 кг на Бузулуке или карася >1.1 кг на Цаплино!';
-        },
-      },
-      { icon: '🎫', label: 'Путёвка / Карта', hint: 'Выбрать водоём на 2.5D-карте станицы Алексеевской', onClick: cb.onOpenMap },
       { icon: '🏡', label: 'Мой домик', hint: 'Сон до 100%, печь, сундук на 100 слотов, коптильня и барометр на 12 ч', onClick: cb.onOpenCabin },
     ];
 
     const tier2: readonly MedallionSpec[] = [
-      { icon: '📊', label: 'Рекорды (сеть)', hint: '🔒 Таблица онлайн-рекордов — откроется после запуска сетевой игры', locked: true },
-      { icon: '🌐', label: 'Интернет', hint: '🔒 Игра по интернету — запланирована на следующий этап', locked: true },
-      { icon: '📰', label: 'Новости', hint: '🔒 Последние новости клуба — откроется с сетевым сервером', locked: true },
+      { icon: '🏅', label: 'Турниры', hint: '🔒 Турниры временно отключены — оставлена базовая рыбалка', locked: true },
+      { icon: '🧭', label: 'Поездки', hint: '🔒 Дальние поездки временно отключены', locked: true },
+      { icon: '🚗', label: 'Машина', hint: '🔒 Машина временно отключена', locked: true },
     ];
 
+    const onlineCard = document.createElement('div');
+    onlineCard.className = 'af-base-online';
+    this.onlineTitleEl = document.createElement('div');
+    this.onlineTitleEl.className = 'af-base-tier-label';
+    this.onlineTitleEl.textContent = '👥 Игроки на базе и водоёмах (0)';
+    this.onlineListEl = document.createElement('div');
+    this.onlineListEl.className = 'af-base-online-list';
+    onlineCard.append(this.onlineTitleEl, this.onlineListEl);
+
     tiers.append(
-      this.buildTier('Уровень 1 · База и клуб', tier1),
-      this.buildTier('Уровень 2 · Сетевые функции (позже)', tier2),
+      this.buildTier('Уровень 1 · Базовая рыбалка и клуб', tier1),
+      this.buildTier('Временно отключено', tier2),
+      onlineCard,
     );
 
     const sign = document.createElement('div');
@@ -146,6 +150,11 @@ export class BaseClubScreen {
 
     const footBtns = document.createElement('div');
     footBtns.className = 'af-row';
+    const mapBtn = document.createElement('button');
+    mapBtn.className = 'af-wood-btn';
+    mapBtn.textContent = '🗺️ Водоёмы';
+    mapBtn.onclick = cb.onOpenMap;
+
     const goFishBtn = document.createElement('button');
     goFishBtn.className = 'af-wood-btn';
     goFishBtn.textContent = '🎣 На водоём';
@@ -156,7 +165,7 @@ export class BaseClubScreen {
     exitBtn.textContent = 'Выход в меню';
     exitBtn.onclick = cb.onBackToMenu;
 
-    footBtns.append(goFishBtn, exitBtn);
+    footBtns.append(mapBtn, goFishBtn, exitBtn);
     footer.append(this.footerHint, footBtns);
 
     this.element.append(layout, footer);
@@ -174,6 +183,8 @@ export class BaseClubScreen {
     for (const item of items) {
       const btn = document.createElement('button');
       btn.className = item.locked ? 'af-medallion locked' : 'af-medallion';
+      btn.disabled = Boolean(item.locked);
+      if (item.locked) btn.setAttribute('aria-disabled', 'true');
       btn.innerHTML = `
         <span class="af-medallion-ico">${item.icon}</span>
         <span class="af-medallion-lbl">${item.label}</span>
@@ -197,7 +208,7 @@ export class BaseClubScreen {
     this.element.style.display = visible ? 'flex' : 'none';
   }
 
-  sync(state: GameState): void {
+  sync(state: GameState, onlinePlayers: readonly OnlinePlayerPresence[] = []): void {
     this.moneyEl.textContent = `👛 ${state.player.money} ₽`;
     this.clockEl.textContent = `⏱️ ${formatSimClock(state.player.simHour)}`;
     const wd = WEEKDAYS_RU[(state.player.simDay - 1) % 7] ?? 'Воскресенье';
@@ -208,5 +219,23 @@ export class BaseClubScreen {
       <div>Еда: <b>${Math.round(state.player.hunger)}%</b> · Вода: <b>${Math.round(state.player.thirst)}%</b></div>
       <div>Бодрость: <b>${Math.round(state.player.energy)}%</b></div>
     `;
+    this.onlineTitleEl.textContent = `👥 Игроки на базе и водоёмах (${onlinePlayers.length})`;
+    if (onlinePlayers.length === 0) {
+      this.onlineListEl.innerHTML = '<div style="font-size:11px;color:#cbd5e1;">Пока вы один на сервере — пригласите друзей!</div>';
+    } else {
+      this.onlineListEl.innerHTML = '';
+      for (const p of onlinePlayers) {
+        const loc = this.catalogs.region.nodes.find((n) => n.id === p.currentNodeId)?.name ?? p.currentNodeId;
+        const row = document.createElement('div');
+        row.className = 'af-base-online-row';
+        const left = document.createElement('b');
+        left.textContent = `${p.isRegistered ? '✓' : '○'} ${p.playerName}`;
+        const right = document.createElement('span');
+        right.style.color = '#fde68a';
+        right.textContent = `${loc} · ${formatSimClock(p.simHour)}`;
+        row.append(left, right);
+        this.onlineListEl.appendChild(row);
+      }
+    }
   }
 }

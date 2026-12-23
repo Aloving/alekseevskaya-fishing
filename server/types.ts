@@ -42,6 +42,7 @@ export interface SessionRecord {
   readonly saveVersion: number;
   readonly stateUpdatedAt: string | null;
   readonly hasRemoteState: boolean;
+  readonly isRegistered?: boolean;
   readonly userAgent: string | null;
   readonly locale: string | null;
   readonly referrer: string | null;

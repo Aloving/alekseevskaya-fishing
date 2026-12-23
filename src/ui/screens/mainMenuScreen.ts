@@ -14,6 +14,7 @@ export interface MainMenuCallbacks {
   readonly onOpenBackpack: () => void;
   readonly onOpenSandbox: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onOpenPlayerMenu?: () => void;
   readonly onSaveGame: () => void;
   readonly onContinueFishing: () => void;
   readonly onExit?: () => void;
@@ -77,7 +78,7 @@ export class MainMenuScreen {
         ? `Сессия #${s.shortId} (визитов: ${s.visitsCount}) · Нажмите, чтобы сменить имя рыбака или проверить синхронизацию`
         : 'Профиль рыбака и настройки сессии';
     };
-    this.profileBtn.onclick = () => cb.onOpenSettings?.();
+    this.profileBtn.onclick = () => (cb.onOpenPlayerMenu ?? cb.onOpenSettings)?.();
 
     const wallet = document.createElement('div');
     wallet.className = 'af-wallet-pill';
@@ -95,16 +96,16 @@ export class MainMenuScreen {
       { icon: '🏡', label: 'База', hint: 'Станичный рыболовный клуб — магазин, продажа, турниры, домик', xPct: 76, yPct: 30, action: cb.onOpenBase },
       { icon: '🎒', label: 'Рюкзак', hint: 'Снасти, сборка 3 удилищ, глубина, еда и вода', xPct: 14, yPct: 54, action: cb.onOpenBackpack },
       { icon: '🧪', label: 'Экосистема', hint: 'Редактор карт дна и песочница экосистемы', xPct: 86, yPct: 54, action: cb.onOpenSandbox },
-      { icon: '🌐', label: 'Сеть 🔒', hint: 'Игра по интернету (будет добавлена позже)', xPct: 25, yPct: 77, locked: true },
+      { icon: '👤', label: 'Игрок / Сеть', hint: 'Выбор ника, регистрация, вход и доступ к общему чату', xPct: 25, yPct: 77, action: cb.onOpenPlayerMenu ?? cb.onOpenSettings },
       {
         icon: '💾',
         label: 'Сохранить',
-        hint: 'Сохранить прогресс рыбака локально и на сервер',
+        hint: 'Сохранить прогресс рыбака локально и в облако',
         xPct: 75,
         yPct: 77,
         action: () => {
           cb.onSaveGame();
-          this.hintLabel.textContent = '💾 Прогресс сохранён локально и отправлен в базу сессий.';
+          this.hintLabel.textContent = '💾 Прогресс сохранён!';
         },
       },
       { icon: '🎣', label: cb.onExit ? 'Выход' : 'На рыбалку', hint: cb.onExit ? 'Вернуться к глобусу Lemon Boards' : 'Сразу на берег выбранного водоёма', xPct: 50, yPct: 83, action: cb.onExit ?? cb.onContinueFishing },
@@ -149,9 +150,13 @@ export class MainMenuScreen {
     this.element.style.display = visible ? 'flex' : 'none';
   }
 
-  sync(state: GameState, session?: SessionStatusSnapshot): void {
+  sync(state: GameState, session?: SessionStatusSnapshot, onlineCount?: number): void {
     this.walletAmt.textContent = `${state.player.money} ₽`;
-    this.profileNameEl.textContent = state.player.name || session?.playerName || 'Рыбак';
+    const badge = session?.isRegistered ? ' ✓' : '';
+    this.profileNameEl.textContent = `${state.player.name || session?.playerName || 'Рыбак'}${badge}`;
+    if (typeof onlineCount === 'number') {
+      this.profileBtn.title = `Онлайн на сервере: ${onlineCount} · Нажмите для меню игрока`;
+    }
     if (session) {
       this.latestSession = session;
       this.syncDotEl.dataset['status'] = session.syncStatus;
