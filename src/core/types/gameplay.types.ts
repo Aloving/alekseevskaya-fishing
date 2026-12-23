@@ -22,6 +22,19 @@ export interface InventoryItem {
   storedIn: 'backpack' | 'cabin_chest';
 }
 
+export interface PreparedGroundbait {
+  id: string;
+  name: string;
+  baseItemId: string;
+  additiveBaitId: string | null;
+  flavorId: string | null;
+  portions: number;
+  radiusNorm: number;
+  durationGameHours: number;
+  baseBonus: number;
+  targetSpecies: string[];
+}
+
 export interface RigSlot {
   slotIndex: 0 | 1 | 2;
   rodInstanceId: string | null;
@@ -32,6 +45,7 @@ export interface RigSlot {
   baitItemId: string | null;
   floatDepthMeters: number;
   dragLevel: number;
+  retrieveSpeedLevel?: number;
 }
 
 export interface RigEffectiveStrengths {
@@ -76,6 +90,7 @@ export interface HookedFish {
   dashTimerSec: number;
   dashStrength: number;
   aggression: number;
+  overloadSec?: number;
   distanceMeters: number;
   initialDistanceMeters: number;
   headingX: number;
@@ -127,6 +142,7 @@ export interface PlayerProfile {
   name: string;
   money: number;
   hunger: number;
+  thirst: number;
   energy: number;
   currentNodeId: string;
   simDay: number;
@@ -172,6 +188,7 @@ export interface GameEvent {
     | 'plop'
     | 'nibble'
     | 'bite_strike'
+    | 'bell_ring'
     | 'hooked'
     | 'caught'
     | 'escaped'
@@ -185,6 +202,7 @@ export interface GameEvent {
     | 'gear_recovered';
   readonly message: string;
   readonly slotIndex?: 0 | 1 | 2;
+  readonly rigType?: RigType;
   readonly fish?: KeepnetFish;
   readonly recoveredGear?: readonly string[];
 }
@@ -195,6 +213,8 @@ export interface GameState {
   player: PlayerProfile;
   cabinUpgrades: Record<string, boolean>;
   inventory: InventoryItem[];
+  preparedGroundbaits: PreparedGroundbait[];
+  selectedGroundbaitId: string | null;
   rigSlots: [RigSlot, RigSlot, RigSlot];
   rodStates: [RodRuntimeState, RodRuntimeState, RodRuntimeState];
   activeSlotIndex: 0 | 1 | 2;

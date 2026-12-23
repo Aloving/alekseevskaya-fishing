@@ -12,6 +12,7 @@ import {
 } from '../inventory';
 import { clamp, type RngFn } from '../rng';
 import type { BakedBathymetry, GameCatalogs, GameEvent, GameState } from '../types';
+import { waterNormToDistanceMeters } from './castGeometry';
 import { pushEventFeed, retrieveToIdle } from './casting';
 
 export function attemptSnagAction(
@@ -137,9 +138,9 @@ export function dragRetrieveStep(
   rs.castY = nextY;
   rs.waterDepthAtCast = sample.depthMeters;
   if (strengths?.rigType !== 'float') rs.effectiveHookDepth = sample.depthMeters;
-  rs.lineOutMeters = Math.max(0, Math.round(Math.hypot((nextX - 0.5) * 42, (0.98 - nextY) * 46) * 10) / 10);
+  rs.lineOutMeters = waterNormToDistanceMeters(nextX, nextY, baked.waterSpanMeters);
 
-  if (nextY >= 0.89 || rs.lineOutMeters < 2.2) {
+  if (nextY >= 0.9 || rs.lineOutMeters <= 2.6) {
     retrieveToIdle(state, slotIndex);
     const msg = `[Слот ${slotIndex + 1}] Снасть вымотана на берег.`;
     events.push({ kind: 'log', message: msg, slotIndex });

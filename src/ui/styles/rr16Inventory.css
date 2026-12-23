@@ -1,0 +1,621 @@
+/* --- Russian Fishing 1.6 Authentic Compact Inventory ("Инвентарь") --- */
+.rr-inv-modal {
+  width: min(726px, 98%);
+  height: min(528px, 95%);
+  background: linear-gradient(180deg, #749838 0%, #63832c 100%);
+  border: 2px solid #2b4111;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px #b8d87a, 0 22px 54px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f7fce9;
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+}
+
+/* Classic pale-sky glass RR 1.6 window titlebar */
+.rr-inv-titlebar {
+  height: 29px;
+  padding: 0 10px;
+  background: linear-gradient(180deg, #edf7fc 0%, #cce5f4 48%, #b6d8ec 52%, #d4ecf8 100%);
+  border-bottom: 1px solid #4d6b24;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #13222b;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.rr-inv-title-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: #2f5212;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rr-inv-shell {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid #8eb24d;
+  margin: 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #6e9233 0%, #5c7d27 100%);
+}
+
+/* Main 4-column Tackle layout matching ref_inventory.jpg */
+.rr-inv-tackle-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 232px 104px 218px 1fr;
+  gap: 9px;
+}
+
+/* Left Column: dotted line + rod dropdown + tall white showcase + dostat + bottom info */
+.rr-inv-rod-col {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  grid-template-rows: auto auto 1fr auto auto;
+  column-gap: 4px;
+  row-gap: 4px;
+  min-height: 0;
+}
+
+.rr-inv-dots {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 9px;
+  padding-bottom: 11px;
+}
+
+.rr-inv-dots-track {
+  width: 6px;
+  flex: 1;
+  background-image: radial-gradient(circle, #e5f8aa 1.6px, #4e6e1b 2.4px, transparent 3px);
+  background-size: 6px 10px;
+  background-repeat: repeat-y;
+}
+
+.rr-inv-dots-arrow {
+  font-size: 11px;
+  font-weight: 900;
+  color: #d9f99d;
+  text-shadow: 0 1px 2px #213607;
+  line-height: 1;
+  margin-top: -2px;
+  transform: translateX(4px);
+}
+
+.rr-inv-select {
+  width: 100%;
+  height: 24px;
+  background: #f1f5f9;
+  color: #0b2d6b;
+  border: 2px inset #7c9652;
+  border-radius: 2px;
+  padding: 1px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-inv-rod-cap {
+  font-size: 11.5px;
+  color: #f8fde9;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.rr-inv-rod-frame {
+  background: #3d5a14;
+  border: 1px solid #9dc157;
+  border-radius: 3px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+}
+
+.rr-inv-rod-white {
+  flex: 1;
+  min-height: 0;
+  background: #ffffff;
+  border: 1px solid #2b420c;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.rr-inv-rod-badge {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #365314;
+  background: rgba(236, 252, 203, 0.9);
+  border: 1px solid #a3e635;
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+/* Iconic glowing lime-green "достать" button */
+.rr-inv-dostat-btn {
+  align-self: center;
+  min-width: 106px;
+  padding: 3px 16px;
+  background: linear-gradient(180deg, #e5fb82 0%, #a5ea34 52%, #7cc915 100%);
+  border: 2px solid #c5fa66;
+  outline: 1px solid #2f4d08;
+  border-radius: 6px;
+  color: #162d03;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+.rr-inv-dostat-btn:hover { filter: brightness(1.07); }
+
+/* Bottom-left compact olive rig specs & inline depth/drag */
+.rr-inv-specs-box {
+  grid-column: 2;
+  background: rgba(65, 91, 24, 0.78);
+  border: 1px solid #9bc056;
+  border-radius: 3px;
+  padding: 5px 6px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rr-inv-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.rr-inv-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.rr-inv-step-btn {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid #2b450c;
+  background: linear-gradient(180deg, #9ad14b 0%, #5c8f1d 100%);
+  color: #132204;
+  font-weight: 900;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.rr-inv-step-btn:hover { filter: brightness(1.1); }
+
+/* Middle-left Column: Slot switcher + 4 white callout boxes with left triangles */
+.rr-inv-slots-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.rr-inv-slot-tabs {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  height: 24px;
+}
+
+.rr-inv-slot-tab {
+  flex: 1;
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid #30490f;
+  background: linear-gradient(180deg, #5d7e28 0%, #435c1a 100%);
+  color: #e7f6ca;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+}
+.rr-inv-slot-tab.viewing {
+  background: linear-gradient(180deg, #d9f977 0%, #8cd925 100%);
+  color: #152804;
+  border-color: #fef08a;
+}
+.rr-inv-slot-tab .in-hand {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fde047;
+  margin-left: 2px;
+  vertical-align: middle;
+}
+
+.rr-inv-boxes-stack {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.rr-inv-callout {
+  position: relative;
+  background: #47681b;
+  border: 1px solid #9cc059;
+  border-radius: 4px;
+  padding: 3px;
+  cursor: pointer;
+  display: flex;
+  min-height: 0;
+}
+
+/* Left-pointing green speech triangle toward the rod */
+.rr-inv-callout::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 11px solid #9cc059;
+}
+.rr-inv-callout::after {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-right: 9px solid #47681b;
+}
+
+.rr-inv-callout.active {
+  border-color: #fef08a;
+  box-shadow: 0 0 0 1px #fde047, 0 0 8px rgba(254, 240, 138, 0.55);
+}
+
+.rr-inv-callout-inner {
+  flex: 1;
+  background: #ffffff;
+  border: 1px solid #2d460e;
+  border-radius: 2px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px 3px;
+  color: #465d18;
+  text-align: center;
+}
+
+.rr-inv-callout-cap {
+  position: absolute;
+  bottom: 1px;
+  left: 2px;
+  right: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #4b5e1e;
+  background: rgba(255, 255, 255, 0.85);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-inv-detach {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 15px;
+  height: 15px;
+  border: none;
+  border-radius: 2px;
+  background: rgba(220, 38, 38, 0.12);
+  color: #991b1b;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.45;
+  padding: 0;
+}
+.rr-inv-callout:hover .rr-inv-detach { opacity: 1; background: rgba(220, 38, 38, 0.22); }
+
+.rr-inv-line-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: #5b6d16;
+  line-height: 1.22;
+  padding: 2px;
+}
+
+.rr-inv-leader-strip {
+  width: 100%;
+  margin-top: auto;
+  padding: 2px 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  border-top: 1px dashed #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.rr-inv-leader-strip.active {
+  background: #fef9c3;
+  color: #713f12;
+}
+
+/* Middle-Right Column: Classic Windows Listbox + Large White Item Preview */
+.rr-inv-list-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.rr-inv-listbox {
+  height: 142px;
+  flex-shrink: 0;
+  background: #d7dadb;
+  border: 2px inset #49651e;
+  border-radius: 2px;
+  overflow-y: auto;
+  font-size: 12px;
+  color: #0b2247;
+}
+
+.rr-inv-list-row {
+  padding: 2px 6px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+  white-space: nowrap;
+}
+.rr-inv-list-row:hover { background: #c5dbf5; }
+.rr-inv-list-row.selected {
+  background: #2380e8;
+  color: #ffffff;
+  font-weight: 700;
+}
+.rr-inv-list-row .tag {
+  font-size: 10px;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.rr-inv-preview-box {
+  flex: 1;
+  min-height: 0;
+  background: #ffffff;
+  border: 2px solid #436117;
+  box-shadow: 0 0 0 1px #9ec158;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  color: #1e293b;
+  overflow: hidden;
+}
+
+.rr-inv-preview-art {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rr-inv-preview-art svg { max-width: 100%; max-height: 125px; }
+
+.rr-inv-preview-meta {
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.25;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Far-Right Sidebar: Tackle box cycler, quantity, authentic RR 1.6 help text */
+.rr-inv-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.rr-inv-tackle-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rr-inv-box-btn {
+  background: rgba(74, 102, 28, 0.65);
+  border: 1px solid #9fc25c;
+  border-radius: 4px;
+  padding: 2px 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rr-inv-box-btn:hover { filter: brightness(1.1); }
+
+.rr-inv-next-btn {
+  width: 28px;
+  height: 36px;
+  border-radius: 5px;
+  border: 2px solid #a8eb44;
+  outline: 1px solid #2b450c;
+  background: linear-gradient(180deg, #b9f15a 0%, #6eb51b 100%);
+  color: #142804;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rr-inv-next-btn:hover { filter: brightness(1.08); }
+
+.rr-inv-qty {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f9fde8;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  line-height: 1.25;
+}
+
+.rr-inv-help {
+  font-size: 10.5px;
+  line-height: 1.32;
+  color: #eff8d8;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.38);
+}
+
+/* Iconic Bottom Action Strip (3 Groundbait Cups + Разное + Выход) */
+.rr-inv-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.rr-inv-status {
+  flex: 1;
+  font-size: 11px;
+  color: #fef08a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-inv-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rr-inv-chum-btn {
+  position: relative;
+  height: 48px;
+  padding: 2px 14px;
+  background: linear-gradient(180deg, #7da13e 0%, #5c7d27 100%);
+  border: 1px solid #a6c963;
+  outline: 1px solid #355011;
+  border-radius: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #f7fce9;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.rr-inv-chum-btn:hover { filter: brightness(1.08); }
+.rr-inv-chum-btn.active {
+  border-color: #fef08a;
+  box-shadow: 0 0 0 2px #facc15;
+}
+
+.rr-inv-chum-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: #facc15;
+  color: #1c2d05;
+  border: 1px solid #365314;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 0 5px;
+}
+
+.rr-inv-btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 96px;
+}
+
+.rr-inv-btn-stack .rr-green-btn {
+  padding: 3px 10px;
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-color: #a9e947;
+  outline: 1px solid #2b450c;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+/* Compact scroll container for Groundbait & Misc sub-views */
+.rr-inv-subview {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+@media (max-width: 720px) {
+  .rr-inv-modal { height: 96%; }
+  .rr-inv-tackle-grid { grid-template-columns: 1fr 94px; overflow-y: auto; }
+}

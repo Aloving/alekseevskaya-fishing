@@ -10,13 +10,22 @@
 - **Акварельная 2.5D-карта станицы Алексеевской (`src/map/`)** с реальными полигонами зданий, дорог, лесов, р. Бузулук и озёр из OpenStreetMap.
 - **Инвентарь, магазин «У Михалыча», ежедневный бесплатный набор (Daily Starter Kit), прикормка, садок (отпускание/живец/коптильня), кемпинг (костёр, уха, палатка) и домик рыбака (сундук, печь, коптильня, барометр на 12 ч).**
 - **Встроенный редактор карт дна и песочница экосистемы** (`src/tools/sandbox/`).
+- **Локальные сессии + PostgreSQL-бэкенд и дашборд `/admin`**: автосоздание уникального `sessionId` в браузере, загрузка при повторном заходе, фоновое сохранение новых сессий и прогресса в PostgreSQL (`server/`), смена имени рыбака и веб-дашборд аналитики `/admin`.
 - **Готовность к встраиванию в `lemon-boards`** через `mountAlekseevskayaFishing()` (`src/embed.ts`).
 
 ## Команды
 ```bash
 npm install
-npm run dev        # Запуск dev-сервера Vite
-npm run typecheck  # Проверка строгой типизации TypeScript
-npm run test       # Автотесты инвариантов T-01..T-10 (Vitest)
-npm run build      # Сборка production-бандла
+npm run dev          # Запуск dev-сервера Vite (проксирует /api и /admin на localhost:3001)
+npm run dev:server   # Запуск Node.js + PostgreSQL сервера сессий (требует DATABASE_URL)
+npm run typecheck    # Проверка строгой типизации TypeScript (клиент + сервер)
+npm run test         # Автотесты инвариантов, клиента сессий и HTTP API (Vitest)
+npm run build        # Сборка production-бандла фронтенда (dist/)
+npm run build:server # Компиляция сервера (dist-server/)
 ```
+
+## Настройка PostgreSQL-бэкенда сессий
+1. Скопируйте `.env.example` в `.env` и укажите свой `DATABASE_URL` (таблицы `player_sessions` и `session_events` создаются автоматически при старте из `server/migrations/001_player_sessions.sql`).
+2. Запустите бэкенд: `npm run dev:server` (по умолчанию порт `3001`).
+3. Запустите фронтенд: `npm run dev` (или после `npm run build` сервер сам отдаёт `dist/` на `/`).
+4. Откройте дашборд посещаемости и прогресса игроков: `http://localhost:3001/admin` (или `/admin` через Vite dev-сервер). При необходимости задайте `ADMIN_TOKEN` в `.env`.

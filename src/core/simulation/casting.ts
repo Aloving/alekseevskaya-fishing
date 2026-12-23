@@ -9,9 +9,18 @@ import {
   countBaitQty,
   findBaitDef,
   getBestEchoSounder,
+  getSelectedGroundbait,
 } from '../inventory';
 import { clamp, rngRange, type RngFn } from '../rng';
 import type { BakedBathymetry, GameCatalogs, GameEvent, GameState } from '../types';
+import {
+  CAST_MAX_X,
+  CAST_MAX_Y,
+  CAST_MIN_X,
+  CAST_MIN_Y,
+  evaluateCastTarget,
+  waterNormToDistanceMeters,
+} from './castGeometry';
 
 export function pushEventFeed(state: GameState, msg: string): void {
   if (!msg) return;
@@ -72,28 +81,27 @@ export function castRig(
     consumeOneBait(state, baitDef.id);
   }
 
-  const nx = clamp(targetX, 0.04, 0.96);
-  const ny = clamp(targetY, 0.08, 0.88);
-  const distFromShoreNorm = Math.hypot((nx - 0.5) * 0.8, 0.98 - ny);
-  const maxNormRange = clamp(strengths.castRangeMeters / 58, 0.25, 0.95);
-  let castX = nx;
-  let castY = ny;
-  if (distFromShoreNorm > maxNormRange) {
-    const scale = maxNormRange / distFromShoreNorm;
-    castX = clamp(0.5 + (nx - 0.5) * scale, 0.04, 0.96);
-    castY = clamp(0.98 - (0.98 - ny) * scale, 0.08, 0.88);
-  }
+  const evalCast = evaluateCastTarget({
+    targetX,
+    targetY,
+    baseRangeMeters: strengths.castRangeMeters,
+    rigType: strengths.rigType,
+    windSpeedMps: state.weather.windSpeedMps,
+    waterSpanMeters: baked.waterSpanMeters,
+  });
+  let castX = evalCast.landX;
+  let castY = evalCast.landY;
 
-  if (getNeedsDebuffs(state.player.hunger, state.player.energy).active) {
-    castX = clamp(castX + rngRange(rng, -0.04, 0.04), 0.04, 0.96);
-    castY = clamp(castY + rngRange(rng, -0.03, 0.03), 0.08, 0.88);
+  if (getNeedsDebuffs(state.player.hunger, state.player.energy, state.player.thirst).active) {
+    castX = clamp(castX + rngRange(rng, -0.04, 0.04), CAST_MIN_X, CAST_MAX_X);
+    castY = clamp(castY + rngRange(rng, -0.03, 0.03), CAST_MIN_Y, CAST_MAX_Y);
   }
 
   const sample = sampleBathymetry(baked, castX, castY);
   const echo = getBestEchoSounder(state, catalogs.shop);
   revealFogCircle(eco.fogMask, castX, castY, echo ? echo.revealRadiusNorm : 0.025);
 
-  const lineOutMeters = Math.max(3, Math.round(Math.hypot((castX - 0.5) * 42, (0.98 - castY) * 46) * 10) / 10);
+  const lineOutMeters = waterNormToDistanceMeters(castX, castY, baked.waterSpanMeters);
   const effectiveHookDepth =
     strengths.rigType === 'feeder' ? sample.depthMeters : Math.min(sample.depthMeters, slot.floatDepthMeters);
 
@@ -114,7 +122,9 @@ export function castRig(
 
   state.player.energy = clamp(state.player.energy - 0.35, 0, 100);
 
-  const castMsg = `[Слот ${slotIndex + 1}] Заброс ${lineOutMeters.toFixed(1)} м · гл. ${sample.depthMeters.toFixed(2)} м · ${sample.tactileLog}`;
+  const rigTag = strengths.rigType === 'feeder' ? 'Донка' : strengths.rigType === 'spin' ? 'Спиннинг' : 'Поплавок';
+  const shortNote = evalCast.outOfRange ? ` (предел ${evalCast.effectiveRangeMeters.toFixed(1)} м)` : '';
+  const castMsg = `[Слот ${slotIndex + 1}] ${rigTag} ${lineOutMeters.toFixed(1)} м${shortNote} · гл. ${sample.depthMeters.toFixed(2)} м · ${sample.tactileLog}`;
   events.push({ kind: 'cast', message: castMsg, slotIndex });
   events.push({ kind: 'plop', message: '', slotIndex });
 
@@ -168,4 +178,71 @@ export function throwGroundbait(
   const msg = `Заброшен прикорм «${def.name}»! Пятно работает ~${def.durationGameHours} ч.`;
   pushEventFeed(state, msg);
   return { ok: true, message: msg };
+}
+
+export type ThrowSelectedChumResult =
+  | {
+      readonly ok: true;
+      readonly message: string;
+      readonly remainingPortions: number;
+      readonly mixName: string;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: 'NO_WATERBODY' | 'NOT_SELECTED';
+      readonly message: string;
+    };
+
+export function throwSelectedGroundbait(
+  state: GameState,
+  targetX: number,
+  targetY: number,
+  waterbodyId: string,
+): ThrowSelectedChumResult {
+  const eco = state.ecosystems[waterbodyId];
+  if (!eco) {
+    return {
+      ok: false,
+      reason: 'NO_WATERBODY',
+      message: 'Прикормку можно бросать только на водоёме.',
+    };
+  }
+
+  const mix = getSelectedGroundbait(state);
+  if (!mix) {
+    state.selectedGroundbaitId = null;
+    const hasAnyPrepared = state.preparedGroundbaits.some((m) => m.portions > 0);
+    const message = hasAnyPrepared
+      ? 'Прикормка не выбрана! Выберите собранную прикормку в рюкзаке [I].'
+      : 'Прикормка не выбрана! Соберите и выберите прикормку в рюкзаке [I].';
+    pushEventFeed(state, message);
+    return { ok: false, reason: 'NOT_SELECTED', message };
+  }
+
+  mix.portions -= 1;
+  const remainingPortions = Math.max(0, mix.portions);
+  if (remainingPortions <= 0) {
+    state.preparedGroundbaits = state.preparedGroundbaits.filter((m) => m.id !== mix.id);
+    state.selectedGroundbaitId = null;
+  }
+
+  eco.chumPatches.push({
+    id: `chum_${eco.nextEntitySeq++}`,
+    waterbodyId,
+    groundbaitId: mix.baseItemId,
+    x: clamp(targetX, 0.05, 0.95),
+    y: clamp(targetY, 0.1, 0.88),
+    radiusNorm: mix.radiusNorm,
+    createdAtHours: getCurrentSimHours(state),
+    durationGameHours: mix.durationGameHours,
+    baseBonus: mix.baseBonus,
+    targetSpecies: [...mix.targetSpecies],
+  });
+
+  const msg =
+    remainingPortions > 0
+      ? `Заброшен шар «${mix.name}»! Осталось ${remainingPortions} ш. (~${mix.durationGameHours} ч).`
+      : `Заброшен последний шар «${mix.name}»! Соберите новую прикормку в рюкзаке [I].`;
+  pushEventFeed(state, msg);
+  return { ok: true, message: msg, remainingPortions, mixName: mix.name };
 }

@@ -1,14 +1,29 @@
 /**
- * Zero-asset procedural Web Audio API sound effects (plop, bell, splash, drag click, snap, trophy).
- * Unlocks gracefully on first user gesture.
+ * Web Audio API sound effects (plop, authentic RR 1.6 feeder bell, float bite, drag click, snap, trophy).
+ * Automatically supports an optional drop-in custom bell file at `./assets/sounds/ring.wav`
+ * and seamlessly falls back to high-fidelity metallic bell synthesis when absent.
  */
+import {
+  synthFeederBell,
+  synthFloatBite,
+  type FeederBellIntensity,
+} from './feederBellSynth';
+
+const CUSTOM_BELL_URL = './assets/sounds/ring.wav';
+
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private muted = false;
   private lastDragClickMs = 0;
+  private customBellBuffer: AudioBuffer | null = null;
+  private customBellProbeStarted = false;
 
   isMuted(): boolean {
     return this.muted;
+  }
+
+  hasCustomBellAudio(): boolean {
+    return this.customBellBuffer !== null;
   }
 
   toggleMute(): boolean {
@@ -26,6 +41,25 @@ export class SoundManager {
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
+    }
+    if (this.ctx && !this.customBellProbeStarted) {
+      this.customBellProbeStarted = true;
+      void this.tryLoadCustomBell(this.ctx);
+    }
+  }
+
+  private async tryLoadCustomBell(ctx: AudioContext): Promise<void> {
+    if (typeof fetch !== 'function') return;
+    try {
+      const res = await fetch(CUSTOM_BELL_URL);
+      if (!res.ok) return;
+      const contentType = res.headers.get('content-type') ?? '';
+      if (contentType.includes('text/html')) return;
+      const arr = await res.arrayBuffer();
+      if (arr.byteLength < 64) return;
+      this.customBellBuffer = await ctx.decodeAudioData(arr.slice(0));
+    } catch {
+      // Silently stay on procedural brass bell synth when no custom ring.wav is placed
     }
   }
 
@@ -46,22 +80,34 @@ export class SoundManager {
     osc.stop(now + 0.16);
   }
 
-  playBell(): void {
+  playFeederBell(intensity: FeederBellIntensity = 'strike'): void {
     if (this.muted || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    for (const freq of [1320, 1760]) {
-      const osc = this.ctx.createOscillator();
+    if (this.customBellBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.customBellBuffer;
       const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.09, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      osc.connect(gain);
+      gain.gain.setValueAtTime(
+        intensity === 'nibble' ? 0.38 : intensity === 'followUp' ? 0.65 : 0.92,
+        this.ctx.currentTime,
+      );
+      src.connect(gain);
       gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.38);
+      src.start(this.ctx.currentTime);
+      if (intensity === 'nibble') {
+        src.stop(this.ctx.currentTime + Math.min(0.32, this.customBellBuffer.duration));
+      }
+      return;
     }
+    synthFeederBell(this.ctx, intensity);
+  }
+
+  playBell(): void {
+    this.playFeederBell('strike');
+  }
+
+  playFloatBite(): void {
+    if (this.muted || !this.ctx) return;
+    synthFloatBite(this.ctx);
   }
 
   playDragClick(loadRatio: number, nowMs: number): void {

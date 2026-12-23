@@ -1,6 +1,6 @@
 /**
- * Interactive 2.5D Watercolor World Map Modal for Stanitsa Alexeyevskaya.
- * Drag to pan, wheel to zoom, click any node to inspect and travel.
+ * Fixed 2.5D Watercolor World Map Modal for Stanitsa Alexeyevskaya.
+ * Auto-fits all locations into the viewport — click any node or label to inspect and travel.
  */
 import { getNodeTravelCost } from '../core/worldMap';
 import type { GameCatalogs, GameState, WorldNode } from '../core/types';
@@ -22,7 +22,7 @@ export function openWorldMapModal(params: {
   backdrop.className = 'af-modal-backdrop';
 
   const modal = document.createElement('div');
-  modal.className = 'af-modal fullmap';
+  modal.className = 'af-modal rr-modal fullmap';
 
   const header = document.createElement('div');
   header.className = 'af-modal-header';
@@ -30,18 +30,16 @@ export function openWorldMapModal(params: {
   title.textContent = '🗺️ Карта станицы Алексеевской (OSM 2.5D · Акварель)';
   const headerBtns = document.createElement('div');
   headerBtns.className = 'af-row';
-  const resetBtn = document.createElement('button');
-  resetBtn.className = 'af-btn';
-  resetBtn.textContent = 'Центр';
   const closeBtn = document.createElement('button');
-  closeBtn.className = 'af-btn';
-  closeBtn.textContent = 'Закрыть [Esc]';
-  headerBtns.append(resetBtn, closeBtn);
+  closeBtn.className = 'rr-green-btn';
+  closeBtn.textContent = 'Выход ▸';
+  headerBtns.append(closeBtn);
   header.append(title, headerBtns);
 
   const body = document.createElement('div');
   body.className = 'af-modal-body';
-  body.style.padding = '10px';
+  body.style.padding = '8px';
+  body.style.overflow = 'hidden';
 
   const mapWrap = document.createElement('div');
   mapWrap.className = 'af-map-wrap';
@@ -59,14 +57,6 @@ export function openWorldMapModal(params: {
   root.appendChild(backdrop);
 
   const renderer = new AlekseevskayaMapRenderer();
-  let panX = 0;
-  let panY = 0;
-  let zoom = 0.92;
-  let isDragging = false;
-  let downX = 0;
-  let downY = 0;
-  let lastX = 0;
-  let lastY = 0;
   let selectedNodeId: string | null = state.player.currentNodeId;
   let hoveredNodeId: string | null = null;
   let projected: ProjectedWorldNode[] = [];
@@ -133,9 +123,6 @@ export function openWorldMapModal(params: {
       projected = renderer.render(ctx, {
         width: rect.width,
         height: rect.height,
-        panX,
-        panY,
-        zoom,
         now,
         simHour: state.player.simHour,
         weatherCondition: state.weather.condition,
@@ -155,51 +142,42 @@ export function openWorldMapModal(params: {
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
-    for (const p of projected) {
-      if (Math.hypot(x - p.x, y - p.y) <= p.radius + 8) return p;
+    for (let i = projected.length - 1; i >= 0; i--) {
+      const p = projected[i]!;
+      if (Math.hypot(x - p.x, y - p.y) <= p.radius + 6) return p;
+    }
+    for (let i = projected.length - 1; i >= 0; i--) {
+      const p = projected[i]!;
+      const b = p.pill;
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return p;
     }
     return null;
   }
 
-  const onPointerDown = (e: PointerEvent): void => {
-    isDragging = true;
-    downX = e.clientX;
-    downY = e.clientY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-  };
   const onPointerMove = (e: PointerEvent): void => {
     const hit = hitTest(e.clientX, e.clientY);
     hoveredNodeId = hit?.node.id ?? null;
-    canvas.style.cursor = hit ? 'pointer' : isDragging ? 'grabbing' : 'grab';
-    if (!isDragging) return;
-    panX += e.clientX - lastX;
-    panY += e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    canvas.style.cursor = hit ? 'pointer' : 'default';
   };
-  const onPointerUp = (e: PointerEvent): void => {
-    const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-    isDragging = false;
-    if (moved < 6) {
-      const hit = hitTest(e.clientX, e.clientY);
-      if (hit) {
-        selectedNodeId = hit.node.id;
-        renderNodeCard();
-      }
+  const onPointerLeave = (): void => {
+    hoveredNodeId = null;
+    canvas.style.cursor = 'default';
+  };
+  const onClick = (e: MouseEvent): void => {
+    const hit = hitTest(e.clientX, e.clientY);
+    if (hit) {
+      selectedNodeId = hit.node.id;
+      renderNodeCard();
     }
   };
-  const onWheel = (e: WheelEvent): void => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.14 : 0.88;
-    zoom = Math.max(0.45, Math.min(3.4, zoom * factor));
+  const onDblClick = (e: MouseEvent): void => {
+    const hit = hitTest(e.clientX, e.clientY);
+    if (hit) {
+      onTravel(hit.node.id);
+      cleanup();
+    }
   };
 
-  resetBtn.onclick = () => {
-    panX = 0;
-    panY = 0;
-    zoom = 0.92;
-  };
   closeBtn.onclick = () => {
     cleanup();
     onClose();
@@ -212,12 +190,13 @@ export function openWorldMapModal(params: {
   };
 
   window.addEventListener('resize', resize);
-  canvas.addEventListener('pointerdown', onPointerDown);
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerup', onPointerUp);
-  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('click', onClick);
+  canvas.addEventListener('dblclick', onDblClick);
 
   resize();
+  requestAnimationFrame(resize);
   renderNodeCard();
   rafId = requestAnimationFrame(loop);
 
@@ -226,10 +205,10 @@ export function openWorldMapModal(params: {
     alive = false;
     cancelAnimationFrame(rafId);
     window.removeEventListener('resize', resize);
-    canvas.removeEventListener('pointerdown', onPointerDown);
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    canvas.removeEventListener('wheel', onWheel);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerleave', onPointerLeave);
+    canvas.removeEventListener('click', onClick);
+    canvas.removeEventListener('dblclick', onDblClick);
     backdrop.remove();
   }
 

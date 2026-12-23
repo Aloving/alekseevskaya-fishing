@@ -62,6 +62,7 @@ export interface SpeciesGrowthParams {
 export interface SpeciesDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly role: FishRole;
   readonly predatorFear: number;
   readonly canBeLiveBait: boolean;
@@ -141,6 +142,7 @@ export interface HookOrToolDef {
 export interface BaitDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly category: BaitCategory;
   readonly isOrganic: boolean;
   readonly packQty: number;
@@ -157,10 +159,20 @@ export interface GroundbaitDef {
   readonly price: number;
 }
 
+export interface GroundbaitFlavorDef {
+  readonly id: string;
+  readonly name: string;
+  readonly bonusAdd: number;
+  readonly radiusAdd: number;
+  readonly durationAddHours: number;
+  readonly targetSpecies: readonly string[];
+}
+
 export interface FoodOrCampDef {
   readonly id: string;
   readonly name: string;
   readonly hungerRestore?: number;
+  readonly thirstRestore?: number;
   readonly energyRestore?: number;
   readonly requiresFishKg?: number;
   readonly permanentTool?: boolean;
@@ -197,87 +209,9 @@ export interface ShopCatalog {
   readonly hooksAndTools: readonly HookOrToolDef[];
   readonly baits: readonly BaitDef[];
   readonly groundbaits: readonly GroundbaitDef[];
+  readonly groundbaitFlavors?: readonly GroundbaitFlavorDef[];
   readonly campingAndFood: readonly FoodOrCampDef[];
   readonly cabinUpgrades: readonly CabinUpgradeDef[];
 }
 
-export interface BottomFeature {
-  readonly id: string;
-  readonly type: 'reed_belt' | 'sandbar' | 'pit' | 'channel';
-  readonly x: number;
-  readonly y: number;
-  readonly rx: number;
-  readonly ry: number;
-  readonly depthOffset: number;
-  readonly edgeSharpness?: number;
-  readonly substrate: SubstrateType;
-  readonly coverBonus: number;
-}
-
-export interface Snag3D {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
-  readonly radiusNorm: number;
-  readonly heightAboveBottomMeters: number;
-  readonly density: number;
-  readonly shelterRadiusNorm: number;
-  readonly trophyWeightBonus: number;
-}
-
-export interface StarterTrophySpec {
-  readonly speciesId: string;
-  readonly weightKg: number;
-  readonly nickname: string;
-  readonly x: number;
-  readonly y: number;
-}
-
-export interface WaterbodyConfig {
-  readonly id: string;
-  readonly name: string;
-  readonly visualTheme: WaterbodyVisualTheme;
-  readonly areaHa: number;
-  readonly trophicClass: 'oligotrophic' | 'mesotrophic' | 'eutrophic';
-  readonly carryingCapacityKgPerHa: number;
-  readonly spawningQuality: number;
-  readonly npcFishingPressure: number;
-  readonly winterkillRisk: number;
-  readonly baseShoreSlopeMeters: number;
-  readonly defaultSubstrate: SubstrateType;
-  readonly currentStrength: number;
-  readonly features: readonly BottomFeature[];
-  readonly snags: readonly Snag3D[];
-  readonly initialSpeciesMix: Readonly<Record<string, number>>;
-  readonly starterTrophies: readonly StarterTrophySpec[];
-}
-
-export interface GeoBounds {
-  readonly minLat: number;
-  readonly maxLat: number;
-  readonly minLon: number;
-  readonly maxLon: number;
-}
-
-export interface WorldNode {
-  readonly id: string;
-  readonly type: 'cabin' | 'shop' | 'fishing_spot';
-  readonly name: string;
-  readonly lat: number;
-  readonly lon: number;
-  readonly travelMinutesFromBase: number;
-  readonly energyCost: number;
-  readonly hungerCost: number;
-  readonly description: string;
-  readonly waterbodyId?: string;
-  readonly knownSpecies?: readonly string[];
-}
-
-export interface RegionMapConfig {
-  readonly id: string;
-  readonly name: string;
-  readonly center: { readonly lat: number; readonly lon: number };
-  readonly bounds: GeoBounds;
-  readonly nodes: readonly WorldNode[];
-  readonly roads: readonly (readonly [string, string])[];
-}
+export * from './map.types';

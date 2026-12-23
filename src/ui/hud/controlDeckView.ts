@@ -1,235 +1,231 @@
 /**
- * Bottom Russian Fishing 1.6 Control Deck:
- * 3 Rod Slots, Dual Load Meters (Бланк / Леска), Depth/Drag tuning, Action buttons, and Event Feed.
+ * Authentic Russian Fishing 1.6 Dark-Wood Bottom Console (Screenshot #1):
+ * LCD clock, left reel/rod bezel + 2 slanted olive load meters, compact fight/snag controls,
+ * round white porcelain bait dish, 3 carved wooden buttons (Рюкзак / Настройка / Трофеи), & compass.
  */
-import { getNeedsDebuffs } from '../../core/camping';
-import {
-  computeRigStrengths,
-  countBaitQty,
-  findBaitDef,
-  getItemName,
-} from '../../core/inventory';
+import { computeRigStrengths, countBaitQty, findBaitDef } from '../../core/inventory';
 import type { GameCatalogs, GameState } from '../../core/types';
+import { formatSimClock } from '../../core/worldMap';
+import { renderBaitVisual } from './baitPlateArt';
 
 export interface ControlDeckCallbacks {
-  readonly onSelectSlot: (idx: 0 | 1 | 2) => void;
-  readonly onAdjustDepth: (delta: number) => void;
-  readonly onAdjustDrag: (delta: number) => void;
   readonly onStrike: () => void;
   readonly onReelHold: (held: boolean) => void;
   readonly onPullHold: (held: boolean) => void;
   readonly onDragStep: () => void;
   readonly onRetrieve: () => void;
-  readonly onThrowChum: () => void;
-  readonly onToggleDepthMap: () => boolean;
-  readonly onTogglePinMode: () => boolean;
   readonly onSnagRetriever: () => void;
   readonly onSnagBreak: () => void;
+  readonly onCycleBait: () => void;
+  readonly onOpenBackpack: () => void;
+  readonly onOpenTackleTune: () => void;
+  readonly onOpenSettings: () => void;
+  readonly onOpenTrophies: () => void;
+  readonly onOpenMap: () => void;
 }
 
-function meterColor(ratio: number): string {
-  if (ratio >= 0.8) return '#ef4444';
-  if (ratio >= 0.55) return '#f59e0b';
-  return '#22c55e';
+function gaugeGradient(ratio: number): string {
+  if (ratio >= 0.8) return 'linear-gradient(90deg,#ef4444,#b91c1c)';
+  if (ratio >= 0.55) return 'linear-gradient(90deg,#f59e0b,#d97706)';
+  return 'linear-gradient(90deg,#a3e635,#65a30d)';
 }
 
 export class ControlDeckView {
   readonly element: HTMLElement;
-  private readonly slotBtns: HTMLButtonElement[] = [];
-  private readonly rigInfo: HTMLElement;
-  private readonly depthPill: HTMLElement;
-  private readonly dragPill: HTMLElement;
-  private readonly rodFill: HTMLElement;
+  private readonly clockLcd: HTMLElement;
   private readonly lineFill: HTMLElement;
-  private readonly meterMeta: HTMLElement;
+  private readonly rodFill: HTMLElement;
+  private readonly lineLabel: HTMLElement;
+  private readonly rodLabel: HTMLElement;
+  private readonly baitDish: HTMLButtonElement;
+  private readonly baitQty: HTMLElement;
   private readonly btnStrike: HTMLButtonElement;
-  private readonly btnDepthMap: HTMLButtonElement;
-  private readonly btnPin: HTMLButtonElement;
+  private readonly btnReel: HTMLButtonElement;
+  private readonly btnPull: HTMLButtonElement;
   private readonly btnRetriever: HTMLButtonElement;
   private readonly btnBreak: HTMLButtonElement;
-  private readonly feedEl: HTMLElement;
+  private readonly btnTrophies: HTMLButtonElement;
+  private lastBaitKey = '';
 
   constructor(cb: ControlDeckCallbacks) {
     this.element = document.createElement('footer');
-    this.element.className = 'af-deck';
+    this.element.className = 'af-wood-console';
 
-    const mkBtn = (label: string, cls = 'af-btn', fn?: () => void): HTMLButtonElement => {
+    // Digital LCD Clock perched above left gauges
+    this.clockLcd = document.createElement('div');
+    this.clockLcd.className = 'af-clock-lcd';
+    this.clockLcd.textContent = '05:30';
+
+    // Left: Olive bezel + 2 slanted meters (Top: Reel/Line, Bottom: Rod)
+    const gaugesWrap = document.createElement('div');
+    gaugesWrap.className = 'af-gauges-wrap';
+    const bezel = document.createElement('div');
+    bezel.className = 'af-gauges-bezel clickable';
+    bezel.title = 'Нажмите для настройки поплавка и скорости катушки';
+    bezel.innerHTML = '<span>⚙️</span><span>🎣</span>';
+    bezel.onclick = cb.onOpenTackleTune;
+
+    const bars = document.createElement('div');
+    bars.className = 'af-slanted-bars';
+
+    const { track: lineTrack, fill: lineFill, label: lineLabel } = this.mkSlantedGauge('Леска / катушка');
+    const { track: rodTrack, fill: rodFill, label: rodLabel } = this.mkSlantedGauge('Удилище');
+    this.lineFill = lineFill;
+    this.rodFill = rodFill;
+    this.lineLabel = lineLabel;
+    this.rodLabel = rodLabel;
+    bars.append(lineTrack, rodTrack);
+    gaugesWrap.append(bezel, bars);
+
+    // Center: Compact fight / snag / retrieve controls
+    const center = document.createElement('div');
+    center.className = 'af-center-controls';
+    const row1 = document.createElement('div');
+    row1.className = 'af-row';
+    row1.style.justifyContent = 'center';
+
+    const mkWood = (txt: string, fn?: () => void): HTMLButtonElement => {
       const b = document.createElement('button');
-      b.className = cls;
-      b.textContent = label;
-      if (fn) b.onclick = fn;
+      b.className = 'af-wood-btn';
+      b.type = 'button';
+      b.textContent = txt;
+      if (fn) b.onclick = () => { b.blur(); fn(); };
       return b;
     };
 
-    // Box 1: 3 Rod Slots
-    const boxSlots = document.createElement('div');
-    boxSlots.className = 'af-deck-box';
-    const slotTabs = document.createElement('div');
-    slotTabs.className = 'af-slot-tabs';
-    for (const idx of [0, 1, 2] as const) {
-      const b = document.createElement('button');
-      b.className = 'af-slot-tab';
-      b.onclick = () => cb.onSelectSlot(idx);
-      this.slotBtns.push(b);
-      slotTabs.appendChild(b);
-    }
-    this.rigInfo = document.createElement('div');
-    this.rigInfo.style.cssText = 'font-size:11px;color:#cbd5e1;';
-    const tuneRow = document.createElement('div');
-    tuneRow.className = 'af-row';
-    this.depthPill = document.createElement('span');
-    this.depthPill.style.cssText = 'font-size:11px;font-weight:700;';
-    this.dragPill = document.createElement('span');
-    this.dragPill.style.cssText = 'font-size:11px;font-weight:700;';
-    tuneRow.append(
-      mkBtn('Гл−', 'af-btn', () => cb.onAdjustDepth(-0.2)),
-      this.depthPill,
-      mkBtn('Гл+', 'af-btn', () => cb.onAdjustDepth(0.2)),
-      mkBtn('Фр−', 'af-btn', () => cb.onAdjustDrag(-1)),
-      this.dragPill,
-      mkBtn('Фр+', 'af-btn', () => cb.onAdjustDrag(1)),
-    );
-    boxSlots.append(slotTabs, this.rigInfo, tuneRow);
+    const bindHoldBtn = (btn: HTMLButtonElement, onHold: (held: boolean) => void): void => {
+      let down = false;
+      const release = (): void => {
+        if (!down) return;
+        down = false;
+        onHold(false);
+      };
+      btn.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        down = true;
+        btn.blur();
+        onHold(true);
+      };
+      btn.onpointerup = release;
+      btn.onpointercancel = release;
+      btn.onpointerleave = release;
+    };
 
-    // Box 2: Dual Load Meters
-    const boxMeters = document.createElement('div');
-    boxMeters.className = 'af-deck-box';
-    this.rodFill = document.createElement('div');
-    this.rodFill.className = 'af-meter-fill';
-    this.lineFill = document.createElement('div');
-    this.lineFill.className = 'af-meter-fill';
-    this.meterMeta = document.createElement('div');
-    this.meterMeta.style.cssText = 'font-size:11px;color:#93a7ba;';
-    boxMeters.append(this.buildMeter('Бланк', this.rodFill), this.buildMeter('Леска', this.lineFill), this.meterMeta);
+    this.btnStrike = mkWood('Подсечь [Space]', cb.onStrike);
+    this.btnReel = mkWood('Тянуть [G]');
+    bindHoldBtn(this.btnReel, cb.onReelHold);
+    this.btnPull = mkWood('Подтянуть [H]');
+    bindHoldBtn(this.btnPull, cb.onPullHold);
+    row1.append(this.btnStrike, this.btnReel, this.btnPull);
 
-    // Box 3: Actions
-    const boxActions = document.createElement('div');
-    boxActions.className = 'af-deck-box';
-    const actRow1 = document.createElement('div');
-    actRow1.className = 'af-row';
-    this.btnStrike = mkBtn('Подсечь [Space]', 'af-btn primary', cb.onStrike);
-    const btnReel = mkBtn('Тянуть [G / ЛКМ]');
-    btnReel.onpointerdown = () => cb.onReelHold(true);
-    btnReel.onpointerup = () => cb.onReelHold(false);
-    btnReel.onpointerleave = () => cb.onReelHold(false);
-    const btnPull = mkBtn('Подтяжка [H]');
-    btnPull.onpointerdown = () => cb.onPullHold(true);
-    btnPull.onpointerup = () => cb.onPullHold(false);
-    btnPull.onpointerleave = () => cb.onPullHold(false);
-    actRow1.append(
-      this.btnStrike,
-      btnReel,
-      btnPull,
-      mkBtn('Протяжка', 'af-btn', cb.onDragStep),
-      mkBtn('Вымотать [X]', 'af-btn', cb.onRetrieve),
-    );
-
-    const actRow2 = document.createElement('div');
-    actRow2.className = 'af-row';
-    this.btnDepthMap = mkBtn('Слой дна [O]', 'af-btn', () => this.setDepthMapActive(cb.onToggleDepthMap()));
-    this.btnPin = mkBtn('📍 Булавка', 'af-btn', () => this.setPinModeActive(cb.onTogglePinMode()));
-    this.btnRetriever = mkBtn('Отцеп', 'af-btn amber', cb.onSnagRetriever);
-    this.btnBreak = mkBtn('Оборвать', 'af-btn danger', cb.onSnagBreak);
-    actRow2.append(
-      mkBtn('Прикормить [B]', 'af-btn', cb.onThrowChum),
-      this.btnDepthMap,
-      this.btnPin,
+    const row2 = document.createElement('div');
+    row2.className = 'af-row';
+    row2.style.justifyContent = 'center';
+    this.btnRetriever = mkWood('Отцеп', cb.onSnagRetriever);
+    this.btnBreak = mkWood('Оборвать', cb.onSnagBreak);
+    this.btnBreak.classList.add('alert');
+    row2.append(
+      mkWood('Протяжка', cb.onDragStep),
+      mkWood('Вымотать [X]', cb.onRetrieve),
       this.btnRetriever,
       this.btnBreak,
     );
-    boxActions.append(actRow1, actRow2);
+    center.append(row1, row2);
 
-    // Box 4: Event Feed
-    const boxFeed = document.createElement('div');
-    boxFeed.className = 'af-deck-box';
-    this.feedEl = document.createElement('div');
-    this.feedEl.className = 'af-feed';
-    boxFeed.appendChild(this.feedEl);
+    // Right: Round white porcelain bait dish + 3 wooden nav buttons + Compass
+    const rightGroup = document.createElement('div');
+    rightGroup.className = 'af-bait-dish-wrap';
 
-    this.element.append(boxSlots, boxMeters, boxActions, boxFeed);
+    const dishBox = document.createElement('div');
+    dishBox.style.position = 'relative';
+    this.baitDish = document.createElement('button');
+    this.baitDish.className = 'af-bait-dish';
+    this.baitDish.title = 'Нажмите, чтобы быстро сменить наживку';
+    this.baitDish.onclick = cb.onCycleBait;
+    this.baitQty = document.createElement('span');
+    this.baitQty.className = 'af-bait-qty';
+    dishBox.append(this.baitDish, this.baitQty);
+
+    const navCol = document.createElement('div');
+    navCol.className = 'af-wood-nav';
+    const btnBackpack = mkWood('Рюкзак', cb.onOpenBackpack);
+    btnBackpack.classList.add('alert');
+    const btnSettings = mkWood('Настройка', cb.onOpenSettings);
+    this.btnTrophies = mkWood('Трофеи', cb.onOpenTrophies);
+    navCol.append(btnBackpack, btnSettings, this.btnTrophies);
+
+    const compassBtn = document.createElement('button');
+    compassBtn.className = 'af-compass-btn';
+    compassBtn.title = 'Карта станицы Алексеевской [M]';
+    compassBtn.textContent = '🧭';
+    compassBtn.onclick = cb.onOpenMap;
+
+    rightGroup.append(dishBox, navCol, compassBtn);
+    this.element.append(this.clockLcd, gaugesWrap, center, rightGroup);
   }
 
-  private buildMeter(label: string, fill: HTMLElement): HTMLElement {
-    const r = document.createElement('div');
-    r.className = 'af-meter-row';
-    const l = document.createElement('span');
-    l.className = 'af-meter-label';
-    l.textContent = label;
-    const t = document.createElement('div');
-    t.className = 'af-meter-track';
-    t.appendChild(fill);
-    r.append(l, t);
-    return r;
+  private mkSlantedGauge(text: string): { track: HTMLElement; fill: HTMLElement; label: HTMLElement } {
+    const track = document.createElement('div');
+    track.className = 'af-slanted-track';
+    const fill = document.createElement('div');
+    fill.className = 'af-slanted-fill';
+    const label = document.createElement('span');
+    label.className = 'af-slanted-label';
+    label.textContent = text;
+    track.append(fill, label);
+    return { track, fill, label };
   }
 
-  setDepthMapActive(active: boolean): void {
-    this.btnDepthMap.className = active ? 'af-btn active' : 'af-btn';
-  }
-
-  setPinModeActive(active: boolean): void {
-    this.btnPin.className = active ? 'af-btn active' : 'af-btn';
-  }
-
-  sync(state: GameState, catalogs: GameCatalogs): void {
-    for (const idx of [0, 1, 2] as const) {
-      const btn = this.slotBtns[idx];
-      const rs = state.rodStates[idx];
-      if (!btn) continue;
-      const cls = ['af-slot-tab'];
-      if (idx === state.activeSlotIndex) cls.push('selected');
-      if (rs.phase === 'strike') cls.push('bite');
-      if (rs.phase === 'fighting') cls.push('fight');
-      btn.className = cls.join(' ');
-      const label =
-        rs.phase === 'idle' ? 'Пусто'
-          : rs.phase === 'waiting' ? '• Ждём'
-            : rs.phase === 'nibble' ? 'Тычок'
-              : rs.phase === 'strike' ? '! КЛЮЁТ!'
-                : rs.phase === 'fighting' ? '⚡ Тащим!'
-                  : '⚠ Зацеп';
-      btn.textContent = `[${idx + 1}] ${label}`;
-    }
+  sync(
+    state: GameState,
+    catalogs: GameCatalogs,
+    holds?: { readonly reeling: boolean; readonly pulling: boolean },
+  ): void {
+    this.clockLcd.textContent = formatSimClock(state.player.simHour);
 
     const slot = state.rigSlots[state.activeSlotIndex];
     const rs = state.rodStates[state.activeSlotIndex];
-    const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
-    const baitName = slot.baitItemId ? getItemName(catalogs.shop, 'bait', slot.baitItemId) : 'нет';
-    const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
-    const qtyStr = baitDef?.isOrganic && slot.baitItemId ? `×${countBaitQty(state, slot.baitItemId)}` : '∞';
 
-    this.rigInfo.textContent = strengths
-      ? `${strengths.rigType === 'float' ? 'Поплавок' : strengths.rigType === 'feeder' ? 'Фидер' : 'Спиннинг'} · ${baitName} (${qtyStr})`
-      : 'Снасть не собрана — откройте [I]';
-    this.depthPill.textContent = `Гл: ${slot.floatDepthMeters.toFixed(1)} м`;
-    this.dragPill.textContent = `Фр: ${slot.dragLevel}`;
+    this.btnReel.style.borderColor = holds?.reeling ? '#fde047' : '';
+    this.btnReel.style.filter = holds?.reeling ? 'brightness(1.25)' : '';
+    this.btnPull.style.borderColor = holds?.pulling ? '#fde047' : '';
+    this.btnPull.style.filter = holds?.pulling ? 'brightness(1.25)' : '';
 
-    this.rodFill.style.width = `${Math.round(rs.rodLoadRatio * 100)}%`;
-    this.rodFill.style.background = meterColor(rs.rodLoadRatio);
     this.lineFill.style.width = `${Math.round(rs.lineLoadRatio * 100)}%`;
-    this.lineFill.style.background = meterColor(rs.lineLoadRatio);
+    this.lineFill.style.background = gaugeGradient(rs.lineLoadRatio);
+    this.rodFill.style.width = `${Math.round(rs.rodLoadRatio * 100)}%`;
+    this.rodFill.style.background = gaugeGradient(rs.rodLoadRatio);
 
-    if (rs.phase === 'fighting' && rs.hooked) {
-      this.meterMeta.textContent = `Дист.: ${rs.hooked.distanceMeters.toFixed(1)} м · Сила: ${Math.round(rs.lineLoadRatio * 100)}%`;
-    } else if (rs.phase === 'snagged') {
-      this.meterMeta.textContent = `Зацеп! Попыток отстрела: ${rs.snag?.twitchAttempts ?? 0}/${rs.snag?.maxTwitchAttempts ?? 3}`;
-    } else {
-      const deb = getNeedsDebuffs(state.player.hunger, state.player.energy);
-      const wl =
-        strengths?.weakestLink === 'leader' ? 'Поводок'
-          : strengths?.weakestLink === 'line' ? 'Леска'
-            : strengths?.weakestLink === 'rod' ? 'Бланк!'
-              : '—';
-      this.meterMeta.textContent = deb.active ? '⚠ Усталость / голод' : `Слабое звено: ${wl}`;
-    }
+    const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
+    this.lineLabel.textContent =
+      rs.phase === 'fighting' && rs.hooked
+        ? `Леска · ${rs.hooked.distanceMeters.toFixed(1)} м (Фр ${slot.dragLevel})`
+        : `Леска / Фрикцион ${slot.dragLevel}`;
+    this.rodLabel.textContent =
+      strengths?.rigType === 'feeder'
+        ? 'Удилище · Донка (со дна 🔔)'
+        : strengths?.rigType === 'spin'
+          ? 'Удилище · Спиннинг'
+          : `Удилище · Спуск ${slot.floatDepthMeters.toFixed(1)} м`;
 
     const isSnagged = rs.phase === 'snagged';
     this.btnRetriever.style.display = isSnagged ? '' : 'none';
     this.btnBreak.style.display = isSnagged ? '' : 'none';
-    this.btnStrike.textContent = isSnagged ? 'Отстрел [Space]' : 'Подсечь [Space]';
+    this.btnStrike.textContent = isSnagged ? 'Отстрел [Space]' : rs.phase === 'strike' ? 'ПОДСЕКАЙ! [Space]' : 'Подсечь [Space]';
 
-    this.feedEl.innerHTML = state.eventFeed
-      .slice(0, 5)
-      .map((line) => `<div class="af-feed-line">${line}</div>`)
-      .join('');
+    this.btnTrophies.textContent = `Трофеи (${state.keepnet.length})`;
+
+    // Update porcelain bait dish artwork only when bait changes
+    const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
+    const baitKey = `${slot.baitItemId ?? 'none'}|${baitDef?.image ?? ''}`;
+    if (baitKey !== this.lastBaitKey) {
+      this.lastBaitKey = baitKey;
+      this.baitDish.innerHTML = renderBaitVisual(baitDef, 'dish');
+      this.baitDish.title = baitDef
+        ? `Наживка: ${baitDef.name} (клик — сменить)`
+        : 'Нет наживки (клик — выбрать)';
+    }
+    const qty = slot.baitItemId ? countBaitQty(state, slot.baitItemId) : 0;
+    this.baitQty.textContent = !baitDef ? '—' : baitDef.isOrganic ? `×${qty}` : '∞';
   }
 }

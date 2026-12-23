@@ -95,6 +95,7 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
     waterbodyId: config.id,
     width: GRID_W,
     height: GRID_H,
+    waterSpanMeters: config.waterSpanMeters ?? 34,
     depthGrid,
     substrateGrid,
     dropOffGrid,

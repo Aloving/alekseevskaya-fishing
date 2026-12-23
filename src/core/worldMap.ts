@@ -72,6 +72,7 @@ export function travelToNode(
   state.player.currentNodeId = targetNodeId;
   state.player.energy = clamp(state.player.energy - cost.energyCost, 0, 100);
   state.player.hunger = clamp(state.player.hunger - cost.hungerCost, 0, 100);
+  state.player.thirst = clamp(state.player.thirst - Math.round(cost.hungerCost * 1.15), 0, 100);
 
   const dtHours = cost.minutes / 60;
   const totalHours = state.player.simHour + dtHours;

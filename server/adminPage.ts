@@ -1,0 +1,299 @@
+/**
+ * Self-contained HTML/CSS/JS analytics dashboard rendered at GET /admin.
+ * Shows active users, returning sessions, 14-day visit chart, location breakdown, and player progress table.
+ */
+
+export function renderAdminDashboardHtml(requiresToken: boolean): string {
+  return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Алексеевская рыбалка — Дашборд сессий</title>
+  <style>
+    :root {
+      --bg: #0f1720; --panel: #162230; --panel-2: #1c2c3d; --border: #2b3f55;
+      --text: #e6eef7; --muted: #93a7ba; --accent: #4ade80; --gold: #facc15; --sky: #38bdf8; --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 18px 40px; }
+    header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { border-color: var(--sky); }
+    button.primary { background: #1f4d35; border-color: #2f7a52; color: #dcfce7; }
+    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .kpi-lbl { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .kpi-val { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .green { color: var(--accent); }
+    .gold { color: var(--gold); }
+    .sky { color: var(--sky); }
+    .grid-two { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 860px) { .grid-two { grid-template-columns: 1fr; } }
+    .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+    .chart { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 140px; padding-top: 12px; }
+    .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar-stack { width: 100%; max-width: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; flex: 1; }
+    .bar-visits { background: rgba(56, 189, 248, 0.35); border: 1px solid rgba(56, 189, 248, 0.7); border-radius: 4px 4px 0 0; min-height: 2px; }
+    .bar-new { background: rgba(74, 222, 128, 0.85); border-radius: 3px; min-height: 2px; }
+    .bar-lbl { font-size: 10px; color: var(--muted); }
+    .loc-list { display: flex; flex-direction: column; gap: 8px; }
+    .loc-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; gap: 8px; }
+    .loc-bar-bg { flex: 1; height: 8px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+    .loc-bar-fg { height: 100%; background: linear-gradient(90deg, #38bdf8, #4ade80); border-radius: 99px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:hover td { background: rgba(255, 255, 255, 0.03); }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .badge-on { background: rgba(74, 222, 128, 0.16); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.4); }
+    .badge-src { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+    .err { background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.45); color: #fecaca; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; display: none; }
+    .auth-box { display: none; gap: 8px; align-items: center; margin-bottom: 14px; }
+    .auth-box.visible { display: flex; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🎣 Алексеевская рыбалка — Сессии и прогресс</h1>
+        <div class="sub" id="statusLine">Загрузка данных из PostgreSQL...</div>
+      </div>
+      <div class="controls">
+        <a href="/" style="color:#7dd3fc;text-decoration:none;font-size:13px;margin-right:6px;">← В игру</a>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="autoRefresh" checked /> Авто (15с)
+        </label>
+        <button class="primary" id="refreshBtn">Обновить</button>
+      </div>
+    </header>
+
+    <div class="card auth-box" id="authBox">
+      <span style="font-size:13px;">🔐 Требуется ADMIN_TOKEN:</span>
+      <input type="password" id="tokenInput" placeholder="Введите токен администратора" style="min-width:240px;" />
+      <button class="primary" id="tokenSaveBtn">Войти</button>
+    </div>
+
+    <div class="err" id="errBox"></div>
+
+    <section class="grid-kpi" id="kpiGrid"></section>
+
+    <section class="grid-two">
+      <div class="card">
+        <h2>
+          <span>Посещаемость за 14 дней</span>
+          <span style="font-size:11px;color:var(--muted);font-weight:400;">
+            <span style="color:#38bdf8;">■</span> визиты &nbsp; <span style="color:#4ade80;">■</span> новые сессии
+          </span>
+        </h2>
+        <div class="chart" id="activityChart"></div>
+      </div>
+      <div class="card">
+        <h2>Популярные локации</h2>
+        <div class="loc-list" id="locList"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <h2 style="margin:0;">Игровые сессии</h2>
+        <div class="controls">
+          <input type="search" id="searchInput" placeholder="Поиск по имени, ID, локации..." style="min-width:220px;" />
+          <select id="sortSelect">
+            <option value="last_seen">По последней активности</option>
+            <option value="created">По дате первого входа</option>
+            <option value="caught">По количеству рыб</option>
+            <option value="record">По рекорду (кг)</option>
+            <option value="money">По балансу (₽)</option>
+            <option value="visits">По числу визитов</option>
+            <option value="play_seconds">По времени в игре</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Рыбак</th>
+              <th>Session ID</th>
+              <th>Визиты</th>
+              <th>В игре</th>
+              <th>День</th>
+              <th>Баланс</th>
+              <th>Поймано</th>
+              <th>Рекорд</th>
+              <th>Локация</th>
+              <th>Первый вход</th>
+              <th>Последняя активность</th>
+            </tr>
+          </thead>
+          <tbody id="sessionsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const REQUIRES_TOKEN = ${requiresToken ? 'true' : 'false'};
+    const NODE_LABELS = {
+      home_cabin: 'Домик рыбака',
+      shop_mikhalyich: 'Магазин «У Михалыча»',
+      spot_buzuluk_bridge: 'р. Бузулук (мост)',
+      spot_tsaplino_lake: 'оз. Цаплино',
+      spot_mokhovets_deep: 'оз. Моховец',
+      spot_chiganak_oxbow: 'старица Чиганак',
+    };
+    const SPECIES_LABELS = {
+      crucian: 'Карась', roach: 'Плотва', bleak: 'Уклейка', gudgeon: 'Пескарь',
+      rudd: 'Краснопёрка', perch: 'Окунь', bream: 'Лещ', chub: 'Голавль',
+      ide: 'Язь', tench: 'Линь', pike: 'Щука', zander: 'Судак', carp: 'Карп', catfish: 'Сом',
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const fmtDuration = (sec) => {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+      if (h > 0) return h + 'ч ' + m + 'м';
+      if (m > 0) return m + 'м ' + (s % 60) + 'с';
+      return s + 'с';
+    };
+    const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—';
+    const isOnline = (iso) => iso && (Date.now() - new Date(iso).getTime()) < 15 * 60 * 1000;
+
+    let token = sessionStorage.getItem('af_admin_token') || '';
+    if (REQUIRES_TOKEN && !token) $('authBox').classList.add('visible');
+
+    function showError(msg) {
+      const box = $('errBox');
+      if (!msg) { box.style.display = 'none'; return; }
+      box.textContent = msg;
+      box.style.display = 'block';
+    }
+
+    async function loadStats() {
+      const params = new URLSearchParams({
+        sort: $('sortSelect').value,
+        limit: '120',
+      });
+      const q = $('searchInput').value.trim();
+      if (q) params.set('search', q);
+
+      const headers = {};
+      if (token) headers['x-admin-token'] = token;
+
+      try {
+        const res = await fetch('/api/admin/stats?' + params.toString(), { headers });
+        if (res.status === 401) {
+          $('authBox').classList.add('visible');
+          showError('Нет доступа: укажите корректный ADMIN_TOKEN.');
+          return;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        $('authBox').classList.remove('visible');
+        showError('');
+        renderDashboard(data);
+      } catch (err) {
+        showError('Не удалось загрузить статистику: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function renderDashboard(data) {
+      const ov = data.overview;
+      const retention = ov.totalSessions > 0 ? Math.round((ov.returningSessions / ov.totalSessions) * 100) : 0;
+      const recSpecies = ov.topRecordSpeciesId ? (SPECIES_LABELS[ov.topRecordSpeciesId] || ov.topRecordSpeciesId) : '—';
+
+      $('statusLine').textContent = 'Обновлено: ' + fmtDate(data.generatedAt) + ' · БД PostgreSQL подключена';
+
+      $('kpiGrid').innerHTML = [
+        { lbl: 'Всего сессий', val: ov.totalSessions, sub: 'Вернулись: ' + ov.returningSessions + ' (' + retention + '%)', cls: 'sky' },
+        { lbl: 'Сейчас онлайн (15 мин)', val: ov.activeLast15m, sub: 'За 24ч: ' + ov.activeToday + ' · За 7д: ' + ov.activeLast7d, cls: 'green' },
+        { lbl: 'Новых за 24ч', val: ov.newToday, sub: 'Уникальных браузеров', cls: '' },
+        { lbl: 'Всего поймано рыб', val: ov.totalFishCaught, sub: 'Средний баланс: ' + ov.avgMoney + ' ₽', cls: 'gold' },
+        { lbl: 'Суммарно в игре', val: fmtDuration(ov.totalPlaySeconds), sub: 'По всем сессиям', cls: '' },
+        { lbl: 'Рекорд сервера', val: ov.topRecordWeightKg > 0 ? ov.topRecordWeightKg.toFixed(2) + ' кг' : '—', sub: ov.topRecordPlayerName ? (recSpecies + ' · ' + ov.topRecordPlayerName) : 'Пока без улова', cls: 'gold' },
+      ].map((k) =>
+        '<div class="card"><div class="kpi-lbl">' + esc(k.lbl) + '</div><div class="kpi-val ' + k.cls + '">' + esc(k.val) + '</div><div class="kpi-sub">' + esc(k.sub) + '</div></div>'
+      ).join('');
+
+      const maxVal = Math.max(1, ...data.dailyActivity.map((d) => Math.max(d.totalVisits, d.newSessions)));
+      $('activityChart').innerHTML = data.dailyActivity.map((d) => {
+        const vh = Math.round((d.totalVisits / maxVal) * 95);
+        const nh = Math.round((d.newSessions / maxVal) * 95);
+        return '<div class="bar-col" title="' + esc(d.day) + ': визитов ' + d.totalVisits + ', новых ' + d.newSessions + '">' +
+          '<div class="bar-stack">' +
+            '<div class="bar-visits" style="height:' + Math.max(2, vh) + 'px"></div>' +
+            '<div class="bar-new" style="height:' + Math.max(d.newSessions ? 4 : 0, nh) + 'px"></div>' +
+          '</div>' +
+          '<div class="bar-lbl">' + esc(d.day.slice(5)) + '</div>' +
+        '</div>';
+      }).join('');
+
+      const maxLoc = Math.max(1, ...data.locationBreakdown.map((l) => l.count));
+      $('locList').innerHTML = data.locationBreakdown.length
+        ? data.locationBreakdown.map((l) => {
+            const pct = Math.round((l.count / maxLoc) * 100);
+            const label = NODE_LABELS[l.nodeId] || l.nodeId;
+            return '<div class="loc-row"><span style="min-width:130px;">' + esc(label) + '</span>' +
+              '<div class="loc-bar-bg"><div class="loc-bar-fg" style="width:' + pct + '%"></div></div>' +
+              '<b>' + l.count + '</b></div>';
+          }).join('')
+        : '<div style="color:var(--muted);font-size:13px;">Пока нет данных по локациям</div>';
+
+      $('sessionsBody').innerHTML = data.sessions.length
+        ? data.sessions.map((s) => {
+            const rec = s.personalBestWeightKg > 0
+              ? s.personalBestWeightKg.toFixed(2) + ' кг (' + esc(SPECIES_LABELS[s.personalBestSpeciesId] || s.personalBestSpeciesId || '') + ')'
+              : '—';
+            const loc = NODE_LABELS[s.currentNodeId] || s.currentNodeId;
+            const onlineBadge = isOnline(s.lastSeenAt) ? ' <span class="badge badge-on">online</span>' : '';
+            return '<tr>' +
+              '<td><b>' + esc(s.playerName) + '</b>' + onlineBadge + '</td>' +
+              '<td class="mono" title="' + esc(s.sessionId) + '">' + esc(s.sessionId.slice(0, 8)) + ' <span class="badge badge-src">' + esc(s.source) + '</span></td>' +
+              '<td>' + s.visitsCount + '</td>' +
+              '<td>' + fmtDuration(s.playSeconds) + '</td>' +
+              '<td>Д' + s.simDay + '</td>' +
+              '<td class="gold">' + s.money + ' ₽</td>' +
+              '<td><b>' + s.totalCaughtCount + '</b> <span class="mono">(садок ' + s.keepnetCount + ')</span></td>' +
+              '<td>' + rec + '</td>' +
+              '<td>' + esc(loc) + '</td>' +
+              '<td class="mono">' + fmtDate(s.createdAt) + '</td>' +
+              '<td class="mono">' + fmtDate(s.lastSeenAt) + '</td>' +
+            '</tr>';
+          }).join('')
+        : '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px;">Сессий пока нет — откройте игру в браузере, и первая запись появится здесь автоматически.</td></tr>';
+    }
+
+    $('refreshBtn').onclick = loadStats;
+    $('sortSelect').onchange = loadStats;
+    let searchTimer = null;
+    $('searchInput').oninput = () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadStats, 260);
+    };
+    $('tokenSaveBtn').onclick = () => {
+      token = $('tokenInput').value.trim();
+      sessionStorage.setItem('af_admin_token', token);
+      loadStats();
+    };
+
+    loadStats();
+    setInterval(() => { if ($('autoRefresh').checked) loadStats(); }, 15000);
+  </script>
+</body>
+</html>`;
+}

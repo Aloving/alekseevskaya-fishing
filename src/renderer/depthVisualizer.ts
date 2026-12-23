@@ -13,10 +13,12 @@ export function renderDepthOverlay(params: {
   readonly baked: BakedBathymetry;
   readonly eco: WaterbodyEcosystem;
   readonly showsSnags: boolean;
+  readonly waterTopRatio?: number;
 }): void {
   const { ctx, width, height, baked, eco, showsSnags } = params;
-  const top = height * WATER_TOP_RATIO;
-  const waterH = height * (WATER_BOTTOM_RATIO - WATER_TOP_RATIO);
+  const topRatio = params.waterTopRatio ?? WATER_TOP_RATIO;
+  const top = height * topRatio;
+  const waterH = height * (WATER_BOTTOM_RATIO - topRatio);
   const step = 4; // Downsample 4x for crisp 60fps overlay
   const cellW = (width / baked.width) * step;
   const cellH = (waterH / baked.height) * step;

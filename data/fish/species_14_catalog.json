@@ -517,6 +517,7 @@
     {
       "id": "gudgeon",
       "name": "Пескарь",
+      "image": "./assets/fish/gudgeon.jpg",
       "role": "prey",
       "predatorFear": 0.9,
       "canBeLiveBait": true,
@@ -813,6 +814,7 @@
     {
       "id": "rudd",
       "name": "Красноперка",
+      "image": "./assets/fish/rudd.jpg",
       "role": "prey",
       "predatorFear": 0.8,
       "canBeLiveBait": true,
@@ -1316,6 +1318,7 @@
     {
       "id": "carp",
       "name": "Карп",
+      "image": "./assets/fish/carp.jpg",
       "role": "opportunist",
       "predatorFear": 0.1,
       "canBeLiveBait": false,

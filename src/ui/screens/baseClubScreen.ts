@@ -1,0 +1,212 @@
+/**
+ * Iconic Russian Fishing 1.6 Base / Club Screen (Screenshot #3):
+ * Wooden cabins by the pond, left olive status panel (wallet, watch, weekday),
+ * Tier 1 active glass medallions, Tier 2 locked online medallions, and bottom status bar.
+ */
+import { sellAllKeepnetFish } from '../../core/inventory';
+import type { GameCatalogs, GameState } from '../../core/types';
+import { getWeatherEmoji, getWeatherLabelRu } from '../../core/weather';
+import { formatSimClock } from '../../core/worldMap';
+
+const WEEKDAYS_RU = [
+  'Воскресенье',
+  'Понедельник',
+  'Вторник',
+  'Среда',
+  'Четверг',
+  'Пятница',
+  'Суббота',
+] as const;
+
+export interface BaseClubCallbacks {
+  readonly onOpenShop: () => void;
+  readonly onOpenKeepnet: () => void;
+  readonly onOpenCabin: () => void;
+  readonly onOpenMap: () => void;
+  readonly onGoFish: () => void;
+  readonly onBackToMenu: () => void;
+  readonly onStateMutated: () => void;
+}
+
+interface MedallionSpec {
+  readonly icon: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly locked?: boolean;
+  readonly onClick?: () => void;
+}
+
+export class BaseClubScreen {
+  readonly element: HTMLElement;
+  private readonly moneyEl: HTMLElement;
+  private readonly clockEl: HTMLElement;
+  private readonly dayEl: HTMLElement;
+  private readonly statusEl: HTMLElement;
+  private readonly footerHint: HTMLElement;
+
+  constructor(
+    private readonly getState: () => GameState,
+    private readonly catalogs: GameCatalogs,
+    cb: BaseClubCallbacks,
+  ) {
+    this.element = document.createElement('section');
+    this.element.className = 'af-full-screen';
+    this.element.style.backgroundImage = "url('./assets/ui/base_club_bg.jpg')";
+
+    const layout = document.createElement('div');
+    layout.className = 'af-base-layout';
+
+    // Left olive status column
+    const sidebar = document.createElement('aside');
+    sidebar.className = 'af-base-sidebar';
+
+    const walletCard = document.createElement('div');
+    walletCard.className = 'af-base-card';
+    this.moneyEl = document.createElement('div');
+    this.moneyEl.style.cssText = 'font-size:18px;font-weight:900;color:#fef9c3;';
+    walletCard.appendChild(this.moneyEl);
+
+    const timeCard = document.createElement('div');
+    timeCard.className = 'af-base-card';
+    this.clockEl = document.createElement('div');
+    this.clockEl.style.cssText = 'font-size:16px;font-weight:800;';
+    this.dayEl = document.createElement('div');
+    this.dayEl.style.cssText = 'font-size:12px;color:#ecfccb;';
+    timeCard.append(this.clockEl, this.dayEl);
+
+    const locCard = document.createElement('div');
+    locCard.className = 'af-base-card';
+    locCard.style.marginTop = 'auto';
+    locCard.innerHTML = '<div style="font-weight:800;font-size:14px;color:#fef08a;">ст. Алексеевская</div>';
+    this.statusEl = document.createElement('div');
+    this.statusEl.style.cssText = 'font-size:11px;margin-top:4px;line-height:1.45;';
+    locCard.appendChild(this.statusEl);
+
+    sidebar.append(walletCard, timeCard, locCard);
+
+    // Right medallion area
+    const stage = document.createElement('div');
+    stage.className = 'af-base-stage';
+
+    const tiers = document.createElement('div');
+    tiers.className = 'af-base-tiers';
+
+    const tier1: readonly MedallionSpec[] = [
+      { icon: '🎣', label: 'Купить снасть', hint: 'Магазин «У Михалыча»: снасти, наживки, еда, вода и бесплатный набор', onClick: cb.onOpenShop },
+      {
+        icon: '⚖️',
+        label: 'Продать рыбу',
+        hint: 'Взвесить и продать весь улов из садка',
+        onClick: () => {
+          const st = this.getState();
+          if (st.keepnet.length === 0) {
+            this.footerHint.textContent = 'Садок пуст — сначала наловите рыбы на водоёме!';
+            return;
+          }
+          const res = sellAllKeepnetFish(st, this.catalogs);
+          this.footerHint.textContent = `Продано ${res.count} шт на сумму +${res.earned} ₽!`;
+          cb.onStateMutated();
+        },
+      },
+      { icon: '🏆', label: 'Трофеи и копчение', hint: 'Открыть садок, зачётные трофеи и коптильню (+35% к цене)', onClick: cb.onOpenKeepnet },
+      {
+        icon: '🏅',
+        label: 'Турнир',
+        hint: 'Станичный турнир дня: «Карась Цаплино» и «Ночной судак Бузулука» (скоро в AFISH-8)',
+        onClick: () => {
+          this.footerHint.textContent = '🏅 Турнир станицы: поймайте трофейного судака >4.5 кг на Бузулуке или карася >1.1 кг на Цаплино!';
+        },
+      },
+      { icon: '🎫', label: 'Путёвка / Карта', hint: 'Выбрать водоём на 2.5D-карте станицы Алексеевской', onClick: cb.onOpenMap },
+      { icon: '🏡', label: 'Мой домик', hint: 'Сон до 100%, печь, сундук на 100 слотов, коптильня и барометр на 12 ч', onClick: cb.onOpenCabin },
+    ];
+
+    const tier2: readonly MedallionSpec[] = [
+      { icon: '📊', label: 'Рекорды (сеть)', hint: '🔒 Таблица онлайн-рекордов — откроется после запуска сетевой игры', locked: true },
+      { icon: '🌐', label: 'Интернет', hint: '🔒 Игра по интернету — запланирована на следующий этап', locked: true },
+      { icon: '📰', label: 'Новости', hint: '🔒 Последние новости клуба — откроется с сетевым сервером', locked: true },
+    ];
+
+    tiers.append(
+      this.buildTier('Уровень 1 · База и клуб', tier1),
+      this.buildTier('Уровень 2 · Сетевые функции (позже)', tier2),
+    );
+
+    const sign = document.createElement('div');
+    sign.className = 'af-club-sign';
+    sign.innerHTML = 'КЛУБ<br/><span style="font-size:11px;color:#fde68a;">АЛЕКСЕЕВСКАЯ</span>';
+
+    stage.append(tiers, sign);
+    layout.append(sidebar, stage);
+
+    const footer = document.createElement('div');
+    footer.className = 'af-base-footer';
+    this.footerHint = document.createElement('span');
+    this.footerHint.textContent = 'Наведите на значок, чтобы выбрать действие на базе';
+
+    const footBtns = document.createElement('div');
+    footBtns.className = 'af-row';
+    const goFishBtn = document.createElement('button');
+    goFishBtn.className = 'af-wood-btn';
+    goFishBtn.textContent = '🎣 На водоём';
+    goFishBtn.onclick = cb.onGoFish;
+
+    const exitBtn = document.createElement('button');
+    exitBtn.className = 'af-wood-btn';
+    exitBtn.textContent = 'Выход в меню';
+    exitBtn.onclick = cb.onBackToMenu;
+
+    footBtns.append(goFishBtn, exitBtn);
+    footer.append(this.footerHint, footBtns);
+
+    this.element.append(layout, footer);
+  }
+
+  private buildTier(title: string, items: readonly MedallionSpec[]): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
+    const lbl = document.createElement('span');
+    lbl.className = 'af-base-tier-label';
+    lbl.textContent = title;
+    const row = document.createElement('div');
+    row.className = 'af-medallion-row';
+
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.className = item.locked ? 'af-medallion locked' : 'af-medallion';
+      btn.innerHTML = `
+        <span class="af-medallion-ico">${item.icon}</span>
+        <span class="af-medallion-lbl">${item.label}</span>
+        ${item.locked ? '<span class="af-lock-badge">🔒</span>' : ''}
+      `;
+      btn.onmouseenter = () => { this.footerHint.textContent = item.hint; };
+      btn.onclick = () => {
+        if (item.locked) {
+          this.footerHint.textContent = item.hint;
+          return;
+        }
+        item.onClick?.();
+      };
+      row.appendChild(btn);
+    }
+    wrap.append(lbl, row);
+    return wrap;
+  }
+
+  setVisible(visible: boolean): void {
+    this.element.style.display = visible ? 'flex' : 'none';
+  }
+
+  sync(state: GameState): void {
+    this.moneyEl.textContent = `👛 ${state.player.money} ₽`;
+    this.clockEl.textContent = `⏱️ ${formatSimClock(state.player.simHour)}`;
+    const wd = WEEKDAYS_RU[(state.player.simDay - 1) % 7] ?? 'Воскресенье';
+    this.dayEl.textContent = `День ${state.player.simDay} · ${wd}`;
+    this.statusEl.innerHTML = `
+      <div>${getWeatherEmoji(state.weather.condition)} ${getWeatherLabelRu(state.weather.condition)} · ${state.weather.pressureMmHg.toFixed(0)} мм</div>
+      <div>Садок: <b>${state.keepnet.length} шт</b></div>
+      <div>Еда: <b>${Math.round(state.player.hunger)}%</b> · Вода: <b>${Math.round(state.player.thirst)}%</b></div>
+      <div>Бодрость: <b>${Math.round(state.player.energy)}%</b></div>
+    `;
+  }
+}

@@ -1,97 +1,126 @@
 /**
- * Foreground bank, 3 simultaneous bending rods, fishing lines, bobber/fight/snag markers, and user pins.
+ * Authentic Russian Fishing 1.6 Vertical Rods, Reels, Red Active Arrow, and Feeder Bells.
+ * Renders upright rods in the foreground reeds with cork grip, reel, rings, red/quiver tip,
+ * dynamic fight bend, taut fishing line, and delegates water markers to tackleMarkerPainter.
  */
-import { getNightBlend } from '../core/ecology';
 import { computeRigStrengths } from '../core/inventory';
 import { clamp, lerp } from '../core/rng';
-import type { GameCatalogs, GameState, RodRuntimeState, UserMapPin } from '../core/types';
-import { mixColor, WATER_BOTTOM_RATIO, waterNormToScreen } from './sceneMath';
+import type { GameCatalogs, GameState, RigType } from '../core/types';
+import { WATER_TOP_RATIO, waterNormToScreen } from './sceneMath';
+import { paintFeederBell, paintTackleMarker, paintUserPins } from './tackleMarkerPainter';
 
-export function paintUserPins(
+export { paintUserPins };
+
+function paintVerticalRR16Rod(
   ctx: CanvasRenderingContext2D,
-  w: number,
+  baseX: number,
   h: number,
-  pins: readonly UserMapPin[],
-  waterbodyId: string,
-): void {
-  for (const pin of pins) {
-    if (pin.waterbodyId !== waterbodyId) continue;
-    const { sx, sy } = waterNormToScreen(pin.x, pin.y, w, h);
-    ctx.beginPath();
-    ctx.arc(sx, sy, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fill();
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(15,23,42,0.82)';
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    const tw = ctx.measureText(pin.label).width;
-    ctx.fillRect(sx - tw * 0.5 - 4, sy - 21, tw + 8, 14);
-    ctx.fillStyle = '#fef3c7';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(pin.label, sx, sy - 14);
-  }
-}
-
-function paintTackleMarker(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  rs: RodRuntimeState,
+  bendPx: number,
+  castPt: { sx: number; sy: number },
+  rigType: RigType,
   isSelected: boolean,
-  nowMs: number,
-): void {
-  if (rs.phase === 'fighting') {
-    const r = 10 + Math.sin(nowMs * 0.018) * 6;
-    ctx.beginPath();
-    ctx.ellipse(x, y, r * 1.6, r * 0.65, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    return;
-  }
+  isCast: boolean,
+  isBiting: boolean,
+): { tipX: number; tipY: number } {
+  const rodHeight = Math.min(285, h * 0.48);
+  const handleTopY = h - 78;
+  const bendDir = isCast ? Math.sign(castPt.sx - baseX) || 1 : 0;
+  const tipX = baseX + bendDir * bendPx * 0.72;
+  const tipY = h - rodHeight + Math.abs(bendPx) * 0.45;
+  const ctrlX = baseX + bendDir * bendPx * 0.16;
+  const ctrlY = h - rodHeight * 0.56;
 
-  if (rs.phase === 'snagged') {
-    ctx.fillStyle = '#ef4444';
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('⚠ ЗАЦЕП', x, y - 10);
-    return;
-  }
-
-  const pulse = rs.phase === 'strike' ? 1.8 : rs.phase === 'nibble' ? 1.25 : 1;
-  const ringR = (9 + Math.sin(nowMs * 0.008) * 2.5) * pulse;
+  // Matte black carbon/fiberglass blank (feeder slightly thicker near butt)
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#14171a';
+  ctx.lineWidth = rigType === 'feeder' ? 5.2 : 4.6;
   ctx.beginPath();
-  ctx.ellipse(x, y + 2, ringR, ringR * 0.35, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = rs.phase === 'strike' ? 'rgba(251, 191, 36, 0.92)' : 'rgba(255,255,255,0.48)';
-  ctx.lineWidth = rs.phase === 'strike' ? 2.4 : 1.2;
+  ctx.moveTo(baseX, handleTopY);
+  ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
   ctx.stroke();
 
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rs.bite?.floatTilt ?? 0);
-  ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : '#ef4444';
-  ctx.fillRect(-1.5, -17, 3, 12);
+  // Subtle metallic highlight along rod shaft
+  ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.ellipse(0, -3, 5, 7, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#f8fafc';
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
+  ctx.moveTo(baseX - 1, handleTopY);
+  ctx.quadraticCurveTo(ctrlX - 1, ctrlY, tipX - 0.5, tipY);
+  ctx.stroke();
+
+  // Upper tip section: bright chartreuse/orange quiver-tip for feeder, iconic RR red for float
+  const tipStartT = rigType === 'feeder' ? 0.74 : 0.78;
+  const sx =
+    (1 - tipStartT) * (1 - tipStartT) * baseX +
+    2 * (1 - tipStartT) * tipStartT * ctrlX +
+    tipStartT * tipStartT * tipX;
+  const sy =
+    (1 - tipStartT) * (1 - tipStartT) * handleTopY +
+    2 * (1 - tipStartT) * tipStartT * ctrlY +
+    tipStartT * tipStartT * tipY;
+  ctx.strokeStyle = isBiting ? '#fde047' : rigType === 'feeder' ? '#f97316' : '#dc2626';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+
+  // Guide rings along the blank
+  ctx.fillStyle = '#0f172a';
+  for (const t of [0.28, 0.48, 0.66, 0.82]) {
+    const gx = (1 - t) * (1 - t) * baseX + 2 * (1 - t) * t * ctrlX + t * t * tipX;
+    const gy = (1 - t) * (1 - t) * handleTopY + 2 * (1 - t) * t * ctrlY + t * t * tipY;
+    ctx.fillRect(gx - 4.5, gy - 1.5, 4, 3);
+  }
+
+  // Warm orange-tan cork handle
+  const corkGrad = ctx.createLinearGradient(baseX - 5, 0, baseX + 5, 0);
+  corkGrad.addColorStop(0, '#a16207');
+  corkGrad.addColorStop(0.45, '#f59e0b');
+  corkGrad.addColorStop(1, '#78350f');
+  ctx.fillStyle = corkGrad;
+  ctx.fillRect(baseX - 4.5, handleTopY, 9, 82);
+  ctx.strokeStyle = '#3b1f08';
   ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(0, -6, 4.6, 3.6, 0, Math.PI, 0);
-  ctx.fillStyle = '#dc2626';
-  ctx.fill();
-  ctx.restore();
+  ctx.strokeRect(baseX - 4.5, handleTopY, 9, 82);
 
-  ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : isSelected ? '#38bdf8' : 'rgba(226,232,240,0.85)';
-  ctx.font = 'bold 11px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(rs.phase === 'strike' ? `[${rs.slotIndex + 1}] !` : `${rs.slotIndex + 1}`, x, y - 24);
+  // Reel seat + spinning reel silhouette on left side of grip
+  const reelY = handleTopY + 26;
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(baseX - 5.5, reelY - 12, 11, 24);
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.ellipse(baseX - 13, reelY + 2, 7.5, 10, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.beginPath();
+  ctx.moveTo(baseX - 13, reelY + 2);
+  ctx.lineTo(baseX - 20, reelY + 12);
+  ctx.stroke();
+
+  // Iconic bright red arrow pointing at active slot reel
+  if (isSelected) {
+    const ax = baseX - 24;
+    const ay = reelY;
+    ctx.fillStyle = '#dc2626';
+    ctx.strokeStyle = '#fef2f2';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax - 12, ay - 9);
+    ctx.lineTo(ax - 9, ay - 3);
+    ctx.lineTo(ax - 19, ay - 5);
+    ctx.lineTo(ax - 19, ay + 5);
+    ctx.lineTo(ax - 9, ay + 3);
+    ctx.lineTo(ax - 12, ay + 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  return { tipX, tipY };
 }
 
 export function paintShorelineAndRods(
@@ -101,20 +130,9 @@ export function paintShorelineAndRods(
   nowMs: number,
   state: GameState,
   catalogs: GameCatalogs,
+  waterTopRatio = WATER_TOP_RATIO,
 ): void {
-  const bot = h * WATER_BOTTOM_RATIO;
-  const night = getNightBlend(state.player.simHour);
-
-  const bankG = ctx.createLinearGradient(0, bot - 6, 0, h);
-  bankG.addColorStop(0, mixColor([118, 134, 72], [24, 34, 22], night));
-  bankG.addColorStop(1, mixColor([58, 72, 34], [12, 18, 12], night));
-  ctx.fillStyle = bankG;
-  ctx.fillRect(0, bot, w, h - bot);
-
-  ctx.fillStyle = mixColor([194, 174, 128], [52, 48, 36], night);
-  ctx.fillRect(0, bot - 3, w, 6);
-
-  const slotAnchors = [0.24, 0.5, 0.76];
+  const slotAnchors = [0.27, 0.44, 0.61];
   for (const idx of [0, 1, 2] as const) {
     const slot = state.rigSlots[idx];
     const rs = state.rodStates[idx];
@@ -122,59 +140,62 @@ export function paintShorelineAndRods(
     const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
     if (!strengths) continue;
 
-    const buttX = w * (slotAnchors[idx] ?? 0.5);
-    const buttY = h + 4;
+    const isFeeder = strengths.rigType === 'feeder';
+    const baseX = w * (slotAnchors[idx] ?? 0.44);
+    const castPt = waterNormToScreen(rs.castX, rs.castY, w, h, waterTopRatio);
+    const bend =
+      rs.phase === 'fighting'
+        ? 18 + rs.rodLoadRatio * 74
+        : rs.phase === 'strike'
+          ? (isFeeder ? 24 : 14) + Math.sin(nowMs * (isFeeder ? 0.042 : 0.025)) * (isFeeder ? 10 : 6)
+          : rs.phase === 'nibble'
+            ? (isFeeder ? 7 : 0) + Math.sin(nowMs * (isFeeder ? 0.028 : 0.015)) * (isFeeder ? 5.5 : 3)
+            : isFeeder && rs.phase === 'waiting'
+              ? 4.5
+              : 0;
 
-    ctx.strokeStyle = '#5c4028';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(buttX, bot + 18);
-    ctx.lineTo(buttX, bot - 14);
-    ctx.stroke();
+    const { tipX, tipY } = paintVerticalRR16Rod(
+      ctx,
+      baseX,
+      h,
+      bend,
+      castPt,
+      strengths.rigType,
+      isSelected,
+      rs.phase !== 'idle',
+      rs.phase === 'strike',
+    );
 
-    const castPt = waterNormToScreen(rs.castX, rs.castY, w, h);
-    const bend = rs.phase === 'fighting' ? rs.rodLoadRatio * 52 : rs.phase === 'strike' ? 14 : 0;
-    const tipBaseX =
-      rs.phase === 'idle' ? buttX + (idx === 0 ? 18 : idx === 2 ? -18 : 0) : lerp(buttX, castPt.sx, 0.14);
-    const tipBaseY = bot - (isSelected ? 78 : 64) + bend * 0.65;
-
-    ctx.strokeStyle = isSelected ? '#f59e0b' : '#b48a5a';
-    ctx.lineWidth = isSelected ? 4.5 : 3.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(buttX, buttY);
-    ctx.quadraticCurveTo(lerp(buttX, tipBaseX, 0.45), lerp(buttY, tipBaseY, 0.55) - bend * 0.45, tipBaseX, tipBaseY);
-    ctx.stroke();
-
-    if (isSelected) {
-      ctx.fillStyle = '#f59e0b';
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`#${idx + 1}`, buttX, bot + 22);
+    if (isFeeder && rs.phase !== 'idle' && rs.phase !== 'fighting') {
+      paintFeederBell(ctx, tipX, tipY, rs, nowMs);
     }
 
     if (rs.phase === 'idle') continue;
 
     const fightDistNorm = rs.hooked
-      ? clamp(rs.hooked.distanceMeters / Math.max(8, rs.hooked.initialDistanceMeters), 0.12, 1)
+      ? clamp(rs.hooked.distanceMeters / Math.max(8, rs.hooked.initialDistanceMeters), 0.14, 1)
       : 1;
-    const bobX = rs.phase === 'fighting' ? lerp(buttX, castPt.sx, fightDistNorm) : castPt.sx;
+    const bobX = rs.phase === 'fighting' ? lerp(baseX, castPt.sx, fightDistNorm) : castPt.sx;
     const bobY =
-      rs.phase === 'fighting' ? lerp(bot - 10, castPt.sy, fightDistNorm) : castPt.sy + (rs.bite?.floatOffsetY ?? 0);
+      rs.phase === 'fighting'
+        ? lerp(h - 24, castPt.sy, fightDistNorm)
+        : isFeeder
+          ? castPt.sy
+          : castPt.sy + (rs.bite?.floatOffsetY ?? 0);
 
+    const lineSag = rs.phase === 'fighting' ? 0 : isFeeder ? 5 : 18;
     ctx.strokeStyle =
-      rs.phase === 'fighting' && rs.lineLoadRatio > 0.72 ? 'rgba(248, 113, 113, 0.92)' : 'rgba(241, 245, 249, 0.7)';
-    ctx.lineWidth = rs.phase === 'fighting' ? 1.8 : 1.1;
+      rs.phase === 'fighting' && rs.lineLoadRatio > 0.72
+        ? 'rgba(248, 113, 113, 0.92)'
+        : isFeeder
+          ? 'rgba(241, 245, 249, 0.74)'
+          : 'rgba(241, 245, 249, 0.62)';
+    ctx.lineWidth = rs.phase === 'fighting' ? 1.6 : isFeeder ? 1.15 : 1.0;
     ctx.beginPath();
-    ctx.moveTo(tipBaseX, tipBaseY);
-    ctx.quadraticCurveTo(
-      (tipBaseX + bobX) * 0.5,
-      (tipBaseY + bobY) * 0.5 + (rs.phase === 'fighting' ? 0 : 12),
-      bobX,
-      bobY,
-    );
+    ctx.moveTo(tipX, tipY);
+    ctx.quadraticCurveTo((tipX + bobX) * 0.5, (tipY + bobY) * 0.5 + lineSag, bobX, bobY);
     ctx.stroke();
 
-    paintTackleMarker(ctx, bobX, bobY, rs, isSelected, nowMs);
+    paintTackleMarker(ctx, bobX, bobY, rs, strengths.rigType, isSelected, nowMs);
   }
 }

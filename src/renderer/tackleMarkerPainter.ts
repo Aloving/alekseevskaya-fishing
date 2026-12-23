@@ -1,0 +1,209 @@
+/**
+ * Water surface tackle markers (classic float bobber vs feeder submerged line entry + ripples),
+ * user bathymetry pins, and the clipped brass fishing bell on feeder quiver-tips.
+ */
+import type { RigType, RodRuntimeState, UserMapPin } from '../core/types';
+import { WATER_TOP_RATIO, waterNormToScreen } from './sceneMath';
+
+export function paintUserPins(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pins: readonly UserMapPin[],
+  waterbodyId: string,
+  waterTopRatio = WATER_TOP_RATIO,
+): void {
+  for (const pin of pins) {
+    if (pin.waterbodyId !== waterbodyId) continue;
+    const { sx, sy } = waterNormToScreen(pin.x, pin.y, w, h, waterTopRatio);
+    ctx.beginPath();
+    ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(15,23,42,0.82)';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    const tw = ctx.measureText(pin.label).width;
+    ctx.fillRect(sx - tw * 0.5 - 4, sy - 21, tw + 8, 14);
+    ctx.fillStyle = '#fef3c7';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pin.label, sx, sy - 14);
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'start';
+  }
+}
+
+export function paintFeederBell(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  tipY: number,
+  rs: RodRuntimeState,
+  nowMs: number,
+): void {
+  const isStrike = rs.phase === 'strike';
+  const isNibble = rs.phase === 'nibble';
+  const jitter = isStrike
+    ? Math.sin(nowMs * 0.055) * 0.42
+    : isNibble
+      ? Math.sin(nowMs * 0.036) * 0.16
+      : 0;
+
+  ctx.save();
+  ctx.translate(tipX, tipY + 12);
+  ctx.rotate(jitter);
+
+  // Classic green clip gripping the quiver-tip
+  ctx.fillStyle = '#15803d';
+  ctx.strokeStyle = '#052e16';
+  ctx.lineWidth = 0.9;
+  ctx.fillRect(-3.5, -3, 7, 6);
+  ctx.strokeRect(-3.5, -3, 7, 6);
+
+  // Twin brass bells on spring wire
+  for (const dx of [-5.5, 5.5]) {
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 1);
+    ctx.lineTo(dx, 5);
+    ctx.stroke();
+
+    const grad = ctx.createRadialGradient(dx - 1, 5.5, 0.5, dx, 7.5, 4.5);
+    grad.addColorStop(0, isStrike ? '#fef9c3' : '#fde68a');
+    grad.addColorStop(0.65, '#d97706');
+    grad.addColorStop(1, '#78350f');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(dx, 7.5, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+
+  // Animated metallic ringing waves during nibble/strike
+  if (isStrike || isNibble) {
+    const waveCount = isStrike ? 2 : 1;
+    for (let i = 0; i < waveCount; i++) {
+      const phase = ((nowMs * (isStrike ? 0.008 : 0.004) + i * 0.5) % 1);
+      const r = 9 + phase * (isStrike ? 16 : 9);
+      const alpha = (1 - phase) * (isStrike ? 0.92 : 0.55);
+      ctx.strokeStyle = `rgba(253, 224, 71, ${alpha})`;
+      ctx.lineWidth = isStrike ? 1.8 : 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 6, r, -0.55, 0.55);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 6, r, Math.PI - 0.55, Math.PI + 0.55);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  if (isStrike) {
+    ctx.save();
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`🔔 [${rs.slotIndex + 1}]`, tipX, tipY - 8);
+    ctx.restore();
+  }
+}
+
+export function paintTackleMarker(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rs: RodRuntimeState,
+  rigType: RigType,
+  isSelected: boolean,
+  nowMs: number,
+): void {
+  if (rs.phase === 'fighting') {
+    const r = 10 + Math.sin(nowMs * 0.018) * 6;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.65, r * 0.65, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    return;
+  }
+
+  if (rs.phase === 'snagged') {
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠ ЗАЦЕП', x, y - 10);
+    ctx.textAlign = 'start';
+    return;
+  }
+
+  // Feeder / bottom rig: no bobber on the surface — taut line enters the water cleanly
+  if (rigType === 'feeder') {
+    const pulse = rs.phase === 'strike' ? 1.9 : rs.phase === 'nibble' ? 1.3 : 1;
+    const ringR = (6.5 + Math.sin(nowMs * 0.009) * 2.0) * pulse;
+    ctx.beginPath();
+    ctx.ellipse(x, y, ringR, ringR * 0.36, 0, 0, Math.PI * 2);
+    ctx.strokeStyle =
+      rs.phase === 'strike'
+        ? 'rgba(253, 224, 71, 0.92)'
+        : rs.phase === 'nibble'
+          ? 'rgba(253, 224, 71, 0.58)'
+          : 'rgba(226, 232, 240, 0.42)';
+    ctx.lineWidth = rs.phase === 'strike' ? 2 : 1.1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+    ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : 'rgba(226, 232, 240, 0.72)';
+    ctx.fill();
+
+    if (rs.phase === 'strike' || isSelected) {
+      ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : 'rgba(226, 232, 240, 0.85)';
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(rs.phase === 'strike' ? `[${rs.slotIndex + 1}] 🔔!` : `${rs.slotIndex + 1}`, x, y - 11);
+      ctx.textAlign = 'start';
+    }
+    return;
+  }
+
+  // Float / spin marker with classic RR 1.6 red-white bobber
+  const pulse = rs.phase === 'strike' ? 1.85 : rs.phase === 'nibble' ? 1.25 : 1;
+  const ringR = (8 + Math.sin(nowMs * 0.008) * 2.2) * pulse;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2, ringR, ringR * 0.35, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = rs.phase === 'strike' ? 'rgba(251, 191, 36, 0.95)' : 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = rs.phase === 'strike' ? 2.2 : 1.1;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rs.bite?.floatTilt ?? 0);
+  ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : '#ef4444';
+  ctx.fillRect(-1.3, -15, 2.6, 11);
+  ctx.beginPath();
+  ctx.ellipse(0, -3, 4.2, 6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, -5.5, 3.8, 3, 0, Math.PI, 0);
+  ctx.fillStyle = '#dc2626';
+  ctx.fill();
+  ctx.restore();
+
+  if (rs.phase === 'strike' || isSelected) {
+    ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(rs.phase === 'strike' ? `[${rs.slotIndex + 1}] !` : `${rs.slotIndex + 1}`, x, y - 20);
+    ctx.textAlign = 'start';
+  }
+}

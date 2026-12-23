@@ -1,0 +1,187 @@
+/* --- Russian Fishing 1.6 Classic Olive / Wood Modal Theme (Keepnet, Shop, Cabin, Tune, Food) --- */
+.rr-modal {
+  background: linear-gradient(180deg, #6d8442 0%, #566b32 100%);
+  border: 3px solid #3c2614;
+  box-shadow: 0 0 0 1px #b68a4d, 0 20px 54px rgba(0, 0, 0, 0.72);
+  color: #f6fae8;
+}
+
+.rr-modal .af-modal-header {
+  background: linear-gradient(180deg, #5d7734 0%, #445824 100%);
+  border-bottom: 2px solid #3c2614;
+}
+
+.rr-modal .af-modal-header h3 {
+  color: #fef9c3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.rr-modal .af-modal-body {
+  background: linear-gradient(180deg, rgba(114, 138, 70, 0.96), rgba(84, 104, 49, 0.98));
+}
+
+.rr-panel {
+  background: linear-gradient(180deg, rgba(72, 90, 41, 0.85), rgba(50, 64, 28, 0.9));
+  border: 2px solid #3e2a16;
+  border-radius: 6px;
+  padding: 10px;
+  box-shadow: inset 0 1px 0 rgba(235, 248, 195, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rr-panel h4 {
+  margin: 0;
+  font-size: 13px;
+  color: #fef3c7;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+
+.rr-showcase {
+  width: 100%;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #e5ecf3 75%, #cad6e3 100%);
+  border: 2px solid #3c2815;
+  border-radius: 5px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Classic Windows / RR 1.6 white scrollable listbox with deep blue selection bar */
+.rr-listbox {
+  background: #ffffff;
+  border: 2px inset #7c8d67;
+  border-radius: 2px;
+  overflow-y: auto;
+  color: #111827;
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+  font-size: 13px;
+}
+
+.rr-list-item {
+  padding: 4px 8px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #eef2f6;
+  color: #0b2d6b;
+  user-select: none;
+}
+
+.rr-list-item:hover { background: #e6f0ff; }
+
+.rr-list-item.selected {
+  background: #0b4db8;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Classic glossy green RR 1.6 button ("Выход ▸", "Назад ▸", "Купить") */
+.rr-green-btn {
+  background: linear-gradient(180deg, #9ad14b 0%, #6ea828 52%, #4f7e18 100%);
+  border: 2px solid #2b450c;
+  border-radius: 5px;
+  color: #142405;
+  font-weight: 800;
+  font-size: 12.5px;
+  padding: 5px 14px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+.rr-green-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.rr-green-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+/* Shop 3-column upper deck + grassy meadow wooden category strip */
+.rr-shop-deck {
+  display: grid;
+  grid-template-columns: 210px 1fr 235px;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.rr-meadow-bar {
+  background:
+    repeating-linear-gradient(96deg, rgba(163, 214, 92, 0.14) 0px, rgba(163, 214, 92, 0.14) 2px, transparent 2px, transparent 9px),
+    linear-gradient(180deg, #5c7a2e 0%, #3d561c 65%, #2a3d12 100%);
+  border-top: 2px solid #3c2614;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.rr-cat-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.rr-cat-tile {
+  width: 64px;
+  padding: 4px 2px;
+  border-radius: 5px;
+  border: 2px solid #2b180a;
+  background:
+    repeating-linear-gradient(2deg, rgba(255, 224, 175, 0.08) 0px, rgba(255, 224, 175, 0.08) 2px, transparent 2px, transparent 6px),
+    linear-gradient(180deg, #754922 0%, #4b2b11 100%);
+  color: #fef3c7;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55);
+  transition: transform 0.1s, border-color 0.1s;
+}
+
+.rr-cat-tile:hover { transform: translateY(-2px); border-color: #fde68a; }
+.rr-cat-tile.active {
+  border-color: #fef08a;
+  box-shadow: 0 0 0 2px #facc15, 0 4px 10px rgba(0, 0, 0, 0.65);
+  transform: translateY(-2px);
+}
+
+.rr-cat-tile .ic { font-size: 20px; line-height: 1.1; }
+.rr-cat-tile .lb { font-size: 9.5px; font-weight: 700; text-align: center; line-height: 1.05; }
+
+/* Keepnet split layout (ref_keepnet.png) */
+.rr-keepnet-split {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Clickable HUD Food & Water rows */
+.af-rr-need.clickable {
+  cursor: pointer;
+  border-radius: 4px;
+  transition: transform 0.1s, filter 0.1s;
+}
+.af-rr-need.clickable:hover {
+  transform: translateX(2px);
+  filter: brightness(1.16);
+}
+.af-gauges-bezel.clickable {
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.1s;
+}
+.af-gauges-bezel.clickable:hover {
+  transform: scale(1.04);
+  border-color: #fef08a;
+}
+
+@media (max-width: 780px) {
+  .rr-shop-deck, .rr-keepnet-split { grid-template-columns: 1fr; }
+}

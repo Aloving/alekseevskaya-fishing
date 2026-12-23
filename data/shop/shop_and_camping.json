@@ -6,9 +6,9 @@
       "id": "rod_bamboo_free",
       "name": "Простая ореховая / бамбуковая удочка 3.5 м",
       "type": "float",
-      "maxLoadKg": 2.2,
+      "maxLoadKg": 3.0,
       "lengthMeters": 3.5,
-      "castRangeMeters": 8.5,
+      "castRangeMeters": 11.5,
       "durability": 1.0,
       "price": 0
     },
@@ -50,18 +50,18 @@
       "id": "rod_bamboo_old",
       "name": "Бамбуковая двухколенка 3.6 м",
       "type": "float",
-      "maxLoadKg": 2.5,
+      "maxLoadKg": 3.5,
       "lengthMeters": 3.6,
-      "castRangeMeters": 9,
+      "castRangeMeters": 13.5,
       "price": 120
     },
     {
       "id": "rod_volzhanka_500",
       "name": "Волжанка Теле 500",
       "type": "float",
-      "maxLoadKg": 5.2,
+      "maxLoadKg": 5.5,
       "lengthMeters": 5.0,
-      "castRangeMeters": 16,
+      "castRangeMeters": 17,
       "price": 850
     },
     {
@@ -105,8 +105,8 @@
     {
       "id": "reel_nevskaya",
       "name": "Инерционная «Невская»",
-      "dragPowerKg": 3.0,
-      "retrieveSpeedMps": 0.9,
+      "dragPowerKg": 2.5,
+      "retrieveSpeedMps": 0.95,
       "price": 250
     },
     {
@@ -263,6 +263,7 @@
     {
       "id": "pearl_barley",
       "name": "Перловка запаренная",
+      "image": "./assets/baits/pearl_barley.jpg",
       "category": "dough",
       "isOrganic": true,
       "packQty": 30,
@@ -279,6 +280,7 @@
     {
       "id": "curd_dough",
       "name": "Творожное тесто (на линя)",
+      "image": "./assets/baits/curd_dough.jpg",
       "category": "dough",
       "isOrganic": true,
       "packQty": 20,
@@ -287,6 +289,7 @@
     {
       "id": "pea",
       "name": "Горох пареный",
+      "image": "./assets/baits/pea.jpg",
       "category": "dough",
       "isOrganic": true,
       "packQty": 25,
@@ -359,6 +362,7 @@
     {
       "id": "gudgeon_live",
       "name": "Живец: Пескарь (или из садка)",
+      "image": "./assets/baits/gudgeon_live.jpg",
       "category": "live_bait",
       "isOrganic": true,
       "packQty": 10,
@@ -452,13 +456,111 @@
       "price": 190
     }
   ],
+  "groundbaitFlavors": [
+    {
+      "id": "flavor_anise",
+      "name": "Анисовое масло",
+      "bonusAdd": 0.12,
+      "radiusAdd": 0.008,
+      "durationAddHours": 0.5,
+      "targetSpecies": [
+        "crucian",
+        "roach",
+        "tench",
+        "rudd"
+      ]
+    },
+    {
+      "id": "flavor_garlic",
+      "name": "Чесночный экстракт",
+      "bonusAdd": 0.14,
+      "radiusAdd": 0.01,
+      "durationAddHours": 0.5,
+      "targetSpecies": [
+        "bream",
+        "silver_bream",
+        "crucian",
+        "carp"
+      ]
+    },
+    {
+      "id": "flavor_vanilla_honey",
+      "name": "Ваниль и мёд",
+      "bonusAdd": 0.15,
+      "radiusAdd": 0.01,
+      "durationAddHours": 0.5,
+      "targetSpecies": [
+        "carp",
+        "ide",
+        "bream",
+        "rudd"
+      ]
+    },
+    {
+      "id": "flavor_dill",
+      "name": "Укропный настой",
+      "bonusAdd": 0.11,
+      "radiusAdd": 0.006,
+      "durationAddHours": 0.75,
+      "targetSpecies": [
+        "tench",
+        "crucian",
+        "chub",
+        "roach"
+      ]
+    },
+    {
+      "id": "flavor_hemp",
+      "name": "Конопляное масло",
+      "bonusAdd": 0.13,
+      "radiusAdd": 0.012,
+      "durationAddHours": 0.5,
+      "targetSpecies": [
+        "roach",
+        "bream",
+        "silver_bream",
+        "bleak"
+      ]
+    }
+  ],
   "campingAndFood": [
     {
       "id": "food_bread_tea",
       "name": "Хлеб и термос с чаем",
       "hungerRestore": 30,
+      "thirstRestore": 30,
       "energyRestore": 10,
       "price": 35
+    },
+    {
+      "id": "food_boiled_eggs",
+      "name": "Яйца вкрутую с огурцом",
+      "hungerRestore": 36,
+      "thirstRestore": 10,
+      "energyRestore": 8,
+      "price": 40
+    },
+    {
+      "id": "food_salo_bread",
+      "name": "Бутерброд с салом и луком",
+      "hungerRestore": 48,
+      "energyRestore": 14,
+      "price": 50
+    },
+    {
+      "id": "drink_spring_water",
+      "name": "Родниковая вода 1.5 л",
+      "thirstRestore": 58,
+      "energyRestore": 8,
+      "price": 25
+    },
+    {
+      "id": "drink_kvas",
+      "name": "Квас станичный холодный",
+      "hungerRestore": 12,
+      "thirstRestore": 78,
+      "energyRestore": 18,
+      "price": 55
     },
     {
       "id": "food_tushonka",

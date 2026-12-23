@@ -45,9 +45,6 @@ export type { ProjectedWorldNode } from './mapOverlays';
 export interface MapRenderState {
   readonly width: number;
   readonly height: number;
-  readonly panX: number;
-  readonly panY: number;
-  readonly zoom: number;
   readonly now: number;
   readonly simHour: number;
   readonly weatherCondition: WeatherCondition;
@@ -235,6 +232,8 @@ export class AlekseevskayaMapRenderer {
       ctx,
       proj,
       pal,
+      width: state.width,
+      height: state.height,
       now: state.now,
       nodes: state.nodes,
       roads: state.roads,

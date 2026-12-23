@@ -5,7 +5,7 @@
  */
 import { SoundManager } from '../audio/soundManager';
 import { bakeBathymetry, sampleBathymetry } from '../core/bathymetry';
-import { createInitialGameState, setSlotDepth, setSlotDrag } from '../core/inventory';
+import { createInitialGameState, getSelectedGroundbait, setSlotDepth, setSlotDrag } from '../core/inventory';
 import { createRng, type RngFn } from '../core/rng';
 import {
   attemptSnagAction,
@@ -15,13 +15,16 @@ import {
   retrieveToIdle,
   stepFishingTick,
   strikeRig,
-  throwGroundbait,
+  throwSelectedGroundbait,
+  type ThrowSelectedChumResult,
 } from '../core/simulation';
 import type {
   BakedBathymetry,
   GameCatalogs,
   GameEvent,
   GameState,
+  KeepnetFish,
+  PreparedGroundbait,
   StorageAdapter,
   WaterbodyConfig,
   WeatherCondition,
@@ -42,7 +45,10 @@ export class GameController {
   private readonly storage: StorageAdapter;
   private readonly rng: RngFn;
   private readonly bakedCache = new Map<string, BakedBathymetry>();
+  private readonly waterbodies: readonly WaterbodyConfig[];
   private readonly hasExternalWeather: boolean;
+  private readonly onCatchCallback?: (fish: KeepnetFish, recoveredGear: readonly string[]) => void;
+  private readonly onPersistCallback?: (state: GameState, immediate?: boolean) => void;
 
   constructor(
     readonly catalogs: GameCatalogs,
@@ -51,21 +57,23 @@ export class GameController {
       initialNodeId?: string;
       storage?: StorageAdapter;
       externalWeather?: ExternalWeatherSync;
+      onCatch?: (fish: KeepnetFish, recoveredGear: readonly string[]) => void;
+      onPersist?: (state: GameState, immediate?: boolean) => void;
     },
   ) {
     this.storage = opts?.storage ?? new LocalStorageAdapter();
+    this.waterbodies = waterbodies;
     this.hasExternalWeather = Boolean(opts?.externalWeather);
+    this.onCatchCallback = opts?.onCatch;
+    this.onPersistCallback = opts?.onPersist;
 
     const savedRaw = this.storage.load();
     const loaded = savedRaw ? deserializeGameState(savedRaw) : null;
     this.state =
       loaded ??
-      createInitialGameState(
-        catalogs,
-        waterbodies,
-        20261223,
-        opts?.initialNodeId ?? 'spot_buzuluk_bridge',
-      );
+      createInitialGameState(catalogs, waterbodies, 20261223, opts?.initialNodeId ?? 'spot_buzuluk_bridge');
+
+    this.applyWaterbodyMetadata();
 
     if (opts?.initialNodeId && findWorldNode(catalogs.region, opts.initialNodeId)) {
       this.state.player.currentNodeId = opts.initialNodeId;
@@ -98,24 +106,67 @@ export class GameController {
     this.persist();
   }
 
+  private applyWaterbodyMetadata(): void {
+    for (const wb of this.waterbodies) {
+      const existing = this.state.waterbodyConfigs[wb.id];
+      this.state.waterbodyConfigs[wb.id] = existing
+        ? {
+            ...existing,
+            backgroundImage: existing.backgroundImage ?? wb.backgroundImage,
+            waterHorizonRatio: existing.waterHorizonRatio ?? wb.waterHorizonRatio,
+            waterSpanMeters: existing.waterSpanMeters ?? wb.waterSpanMeters,
+          }
+        : wb;
+    }
+  }
+
+  hydrateState(restored: GameState): void {
+    Object.assign(this.state, restored);
+    this.applyWaterbodyMetadata();
+    this.bakedCache.clear();
+  }
+
   getActiveWaterbodyId(): string | null {
     return getActiveWaterbodyId(this.state, this.catalogs);
   }
 
-  persist(): void {
+  persist(immediate = false): void {
     this.storage.save(serializeGameState(this.state));
+    this.onPersistCallback?.(this.state, immediate);
   }
 
   private playEventsAudio(events: readonly GameEvent[]): void {
+    let caughtFish: KeepnetFish | null = null;
+    let recovered: readonly string[] = [];
     for (const ev of events) {
       if (ev.kind === 'plop') this.sound.playPlop();
-      else if (ev.kind === 'bite_strike') this.sound.playBell();
-      else if (ev.kind === 'caught') this.sound.playCatch(false);
-      else if (ev.kind === 'trophy') this.sound.playCatch(true);
-      else if (ev.kind === 'line_break' || ev.kind === 'rod_break' || ev.kind === 'bite_off') {
-        this.sound.playSnap();
-      }
+      else if (ev.kind === 'nibble' && ev.rigType === 'feeder') this.sound.playFeederBell('nibble');
+      else if (ev.kind === 'bell_ring') this.sound.playFeederBell('followUp');
+      else if (ev.kind === 'bite_strike') {
+        if (ev.rigType === 'feeder') this.sound.playFeederBell('strike');
+        else this.sound.playFloatBite();
+      } else if (ev.kind === 'caught' || ev.kind === 'trophy') {
+        this.sound.playCatch(ev.kind === 'trophy');
+        if (ev.fish) caughtFish = ev.fish;
+      } else if (ev.kind === 'gear_recovered' && ev.recoveredGear) recovered = ev.recoveredGear;
+      else if (ev.kind === 'line_break' || ev.kind === 'rod_break' || ev.kind === 'bite_off') this.sound.playSnap();
     }
+    if (caughtFish) this.onCatchCallback?.(caughtFish, recovered);
+  }
+
+  cycleActiveBait(): void {
+    const slot = this.state.rigSlots[this.state.activeSlotIndex];
+    const uniqueBaits = Array.from(
+      new Set(
+        this.state.inventory
+          .filter((i) => i.category === 'bait' && i.storedIn === 'backpack' && i.quantity > 0)
+          .map((i) => i.itemId),
+      ),
+    );
+    if (uniqueBaits.length === 0) return;
+    const curIdx = slot.baitItemId ? uniqueBaits.indexOf(slot.baitItemId) : -1;
+    slot.baitItemId = uniqueBaits[(curIdx + 1) % uniqueBaits.length] ?? null;
+    this.persist();
   }
 
   selectSlot(idx: 0 | 1 | 2): void {
@@ -174,31 +225,24 @@ export class GameController {
     retrieveToIdle(this.state, this.state.activeSlotIndex);
   }
 
-  throwChum(): void {
+  getSelectedGroundbait(): PreparedGroundbait | null {
+    return getSelectedGroundbait(this.state);
+  }
+
+  throwChumAt(nx: number, ny: number): ThrowSelectedChumResult {
     this.sound.unlock();
     const wbId = this.getActiveWaterbodyId();
     if (!wbId) {
-      this.state.eventFeed.unshift('Прикормку можно бросать только на водоёме.');
-      return;
+      const message = 'Прикормку можно бросать только на водоёме.';
+      this.state.eventFeed.unshift(message);
+      return { ok: false, reason: 'NO_WATERBODY', message };
     }
-    const gb = this.state.inventory.find(
-      (i) => i.category === 'groundbait' && i.storedIn === 'backpack' && i.quantity > 0,
-    );
-    if (!gb) {
-      this.state.eventFeed.unshift('Нет прикормки! Купите в магазине «У Михалыча».');
-      return;
+    const res = throwSelectedGroundbait(this.state, nx, ny, wbId);
+    if (res.ok) {
+      this.sound.playPlop();
+      this.persist();
     }
-    const rs = this.state.rodStates[this.state.activeSlotIndex];
-    throwGroundbait(
-      this.state,
-      gb.itemId,
-      rs.phase !== 'idle' ? rs.castX : 0.5,
-      rs.phase !== 'idle' ? rs.castY : 0.52,
-      wbId,
-      this.catalogs,
-    );
-    this.sound.playPlop();
-    this.persist();
+    return res;
   }
 
   addPinAt(nx: number, ny: number): void {

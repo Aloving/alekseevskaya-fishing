@@ -16,22 +16,27 @@ export interface NeedsDebuffs {
   readonly moodLine: string | null;
 }
 
-export function getNeedsDebuffs(hunger: number, energy: number): NeedsDebuffs {
+export function getNeedsDebuffs(hunger: number, energy: number, thirst = 100): NeedsDebuffs {
   const hungry = hunger < 20;
+  const thirsty = thirst < 20;
   const tired = energy < 20;
-  if (!hungry && !tired) {
+  if (!hungry && !thirsty && !tired) {
     return { active: false, castAccuracyPenalty: 0, hookupPenalty: 0, moodLine: null };
   }
   const moodLine =
-    hungry && tired
-      ? 'Вы измотаны и голодны — пора перекусить и поспать!'
-      : hungry
-        ? 'Живот урчит — снижена точность заброса и реакция.'
-        : 'Усталость даёт о себе знать — руки тяжелеют.';
+    hungry && thirsty
+      ? 'Вы голодны и хочется пить — перекусите и попейте воды!'
+      : thirsty
+        ? 'Пересохло в горле — выпейте воды или чая из рюкзака!'
+        : hungry && tired
+          ? 'Вы измотаны и голодны — пора перекусить и поспать!'
+          : hungry
+            ? 'Живот урчит — снижена точность заброса и реакция.'
+            : 'Усталость даёт о себе знать — руки тяжелеют.';
   return {
     active: true,
-    castAccuracyPenalty: (hungry ? 0.025 : 0) + (tired ? 0.025 : 0),
-    hookupPenalty: (hungry ? 0.06 : 0) + (tired ? 0.08 : 0),
+    castAccuracyPenalty: (hungry ? 0.025 : 0) + (thirsty ? 0.025 : 0) + (tired ? 0.02 : 0),
+    hookupPenalty: (hungry ? 0.06 : 0) + (thirsty ? 0.06 : 0) + (tired ? 0.08 : 0),
     moodLine,
   };
 }
@@ -55,10 +60,15 @@ export function eatFood(
   }
 
   state.player.hunger = clamp(state.player.hunger + (def.hungerRestore ?? 0), 0, 100);
+  state.player.thirst = clamp(state.player.thirst + (def.thirstRestore ?? 0), 0, 100);
   state.player.energy = clamp(state.player.energy + (def.energyRestore ?? 0), 0, 100);
+  const parts: string[] = [];
+  if (def.hungerRestore) parts.push(`+${def.hungerRestore}% еды`);
+  if (def.thirstRestore) parts.push(`+${def.thirstRestore}% воды`);
+  if (def.energyRestore) parts.push(`+${def.energyRestore}% бодрости`);
   return {
     ok: true,
-    message: `Вы перекусили: ${def.name} (+${def.hungerRestore ?? 0}% сытости, +${def.energyRestore ?? 0}% бодрости).`,
+    message: `${def.name}: ${parts.join(', ')}.`,
   };
 }
 
@@ -149,6 +159,7 @@ export function sleep(
   }
 
   state.player.hunger = clamp(state.player.hunger - safeHours * 2.4, 5, 100);
+  state.player.thirst = clamp(state.player.thirst - safeHours * 2.8, 5, 100);
 
   // Advance clock & day
   const totalHours = state.player.simHour + safeHours;

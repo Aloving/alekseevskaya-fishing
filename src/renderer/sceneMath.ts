@@ -5,15 +5,16 @@ import { getNightBlend } from '../core/ecology';
 import { clamp, lerp } from '../core/rng';
 
 export const WATER_TOP_RATIO = 0.34;
-export const WATER_BOTTOM_RATIO = 0.9;
+export const WATER_BOTTOM_RATIO = 1.0;
 
 export function screenToWaterNorm(
   sx: number,
   sy: number,
   width: number,
   height: number,
+  waterTopRatio = WATER_TOP_RATIO,
 ): { nx: number; ny: number; inWater: boolean } {
-  const top = height * WATER_TOP_RATIO;
+  const top = height * waterTopRatio;
   const bot = height * WATER_BOTTOM_RATIO;
   const nx = clamp(sx / Math.max(1, width), 0.02, 0.98);
   const ny = (sy - top) / Math.max(1, bot - top);
@@ -25,8 +26,9 @@ export function waterNormToScreen(
   ny: number,
   width: number,
   height: number,
+  waterTopRatio = WATER_TOP_RATIO,
 ): { sx: number; sy: number } {
-  const top = height * WATER_TOP_RATIO;
+  const top = height * waterTopRatio;
   const bot = height * WATER_BOTTOM_RATIO;
   return { sx: nx * width, sy: top + ny * (bot - top) };
 }

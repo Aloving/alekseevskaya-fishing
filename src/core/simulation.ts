@@ -1,3 +1,4 @@
+export * from './simulation/castGeometry';
 export * from './simulation/casting';
 export * from './simulation/biteGenerator';
 export * from './simulation/fightPhysics';

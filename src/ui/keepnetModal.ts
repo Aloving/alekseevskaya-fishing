@@ -1,16 +1,20 @@
 /**
- * Keepnet (Садок) Modal: view caught fish, release (promotes to tracked_fish!),
- * convert to live bait (canBeLiveBait species), smoke (in cabin with smoker), or sell.
+ * Russian Fishing 1.6 Classic Keepnet / Trophies Modal (ref: lendex.ru/_si/0/31455781.png):
+ * Olive-green frame, large top fish showcase photo, classic white scrollable listbox
+ * with blue selection highlight, total catch weight, Release / Live Bait / Smoke / Sell,
+ * and iconic green "Выход ▸" button.
  */
 import { smokeKeepnetFish } from '../core/camping';
 import {
   convertFishToLiveBait,
   getFishSellPrice,
   releaseKeepnetFish,
+  sellAllKeepnetFish,
   sellKeepnetFish,
 } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState } from '../core/types';
+import { renderFishVisual } from './fishArt';
 
 export function openKeepnetModal(params: {
   root: HTMLElement;
@@ -22,20 +26,23 @@ export function openKeepnetModal(params: {
   const { root, state, catalogs, onChange, onClose } = params;
   let statusMsg = '';
   let rngTick = 1;
+  let selectedFishId: number | null = state.keepnet.length > 0 ? state.keepnet[state.keepnet.length - 1]!.id : null;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'af-modal-backdrop';
   const modal = document.createElement('div');
-  modal.className = 'af-modal';
+  modal.className = 'af-modal rr-modal';
+  modal.style.width = 'min(760px, 100%)';
+  modal.style.height = 'min(560px, 100%)';
 
   const header = document.createElement('div');
   header.className = 'af-modal-header';
   const title = document.createElement('h3');
-  title.textContent = '🐟 Садок (Улов, живец, отпускание и копчение)';
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'af-btn';
-  closeBtn.textContent = 'Закрыть [Esc]';
-  header.append(title, closeBtn);
+  title.textContent = '🐟 Садок и трофеи';
+  const headExit = document.createElement('button');
+  headExit.className = 'rr-green-btn';
+  headExit.textContent = 'Выход ▸';
+  header.append(title, headExit);
 
   const body = document.createElement('div');
   body.className = 'af-modal-body';
@@ -45,134 +52,186 @@ export function openKeepnetModal(params: {
 
   function render(): void {
     body.innerHTML = '';
-    const totalKg = state.keepnet.reduce((acc, f) => acc + f.weightKg, 0);
-    const totalVal = state.keepnet.reduce((acc, f) => acc + getFishSellPrice(f, catalogs), 0);
+    const reversed = [...state.keepnet].reverse();
+    if (reversed.length > 0 && !reversed.some((f) => f.id === selectedFishId)) {
+      selectedFishId = reversed[0]!.id;
+    } else if (reversed.length === 0) {
+      selectedFishId = null;
+    }
+    const selFish = reversed.find((f) => f.id === selectedFishId) ?? null;
+    const selSp = selFish ? catalogs.speciesMap[selFish.speciesId] : undefined;
 
-    const summary = document.createElement('div');
-    summary.className = 'af-row';
-    summary.innerHTML = `
-      <span class="af-pill">Рыб в садке: <b>${state.keepnet.length} шт</b></span>
-      <span class="af-pill">Общий вес: <b>${totalKg.toFixed(2)} кг</b></span>
-      <span class="af-pill money">Оценка улова: <b>${totalVal} монет</b></span>
-      <span class="af-pill">Рекорд: <b>${state.player.personalBestWeightKg.toFixed(2)} кг</b></span>
-    `;
-    body.appendChild(summary);
+    // Top white/studio fish showcase (exact RR 1.6 keepnet top window)
+    const showcase = document.createElement('div');
+    showcase.className = 'rr-showcase';
+    showcase.style.height = '188px';
+    if (selFish) {
+      showcase.innerHTML = renderFishVisual(selSp, selFish.speciesId, 280);
+    } else {
+      showcase.innerHTML =
+        '<div style="color:#475569;font-weight:700;font-size:14px;">Садок пока пуст — забросьте удочку на водоёме!</div>';
+    }
+    body.appendChild(showcase);
+
+    // Selected fish headline
+    const headline = document.createElement('div');
+    headline.style.cssText =
+      'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+    if (selFish) {
+      const price = getFishSellPrice(selFish, catalogs);
+      const badges = [
+        selFish.isTrophy ? '<span class="af-tag trophy">ТРОФЕЙ</span>' : '',
+        selFish.smoked ? '<span class="af-tag smoked">КОПЧЁНАЯ +35%</span>' : '',
+      ].filter(Boolean).join(' ');
+      headline.innerHTML = `
+        <div style="font-size:16px;font-weight:900;color:#111a08;text-shadow:0 1px 0 rgba(255,255,255,0.35);">
+          ${selSp?.name ?? selFish.speciesId} ${selFish.weightKg.toFixed(3)} кг
+          <span style="font-size:12px;font-weight:700;color:#253512;">(${selFish.lengthCm.toFixed(1)} см · ~${price} ₽)</span>
+          ${selFish.nickname ? `<span style="font-size:12px;color:#fef9c3;">«${selFish.nickname}»</span>` : ''}
+          ${badges}
+        </div>
+      `;
+    } else {
+      headline.innerHTML = '<div style="font-size:14px;font-weight:800;color:#1e2b0d;">Нет выбранной рыбы</div>';
+    }
+    body.appendChild(headline);
 
     if (statusMsg) {
       const note = document.createElement('div');
       note.className = 'af-pill';
-      note.style.borderColor = '#38bdf8';
+      note.style.cssText = 'border-color:#fde047;background:rgba(36,48,20,0.9);color:#fef9c3;';
       note.textContent = statusMsg;
       body.appendChild(note);
     }
 
-    if (state.keepnet.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'af-card';
-      empty.textContent = 'Садок пока пуст. Забросьте удочку на водоёме!';
-      body.appendChild(empty);
-      return;
+    // Bottom split: Left classic white listbox | Right stats + action buttons
+    const split = document.createElement('div');
+    split.className = 'rr-keepnet-split';
+
+    const listbox = document.createElement('div');
+    listbox.className = 'rr-listbox';
+    listbox.style.minHeight = '160px';
+    for (const fish of reversed) {
+      const sp = catalogs.speciesMap[fish.speciesId];
+      const row = document.createElement('div');
+      row.className = fish.id === selectedFishId ? 'rr-list-item selected' : 'rr-list-item';
+      const star = fish.isTrophy ? '★ ' : '';
+      const smk = fish.smoked ? ' 🔥' : '';
+      row.innerHTML = `<span>${star}${sp?.name ?? fish.speciesId}${smk}</span><span>${fish.weightKg.toFixed(3)} кг</span>`;
+      row.onclick = () => {
+        selectedFishId = fish.id;
+        render();
+      };
+      listbox.appendChild(row);
+    }
+    if (reversed.length === 0) {
+      listbox.innerHTML = '<div style="padding:10px;color:#64748b;font-size:12px;">Список пуст</div>';
     }
 
+    const rightCol = document.createElement('div');
+    rightCol.style.cssText = 'display:flex;flex-direction:column;justify-content:space-between;gap:8px;';
+
+    const totalKg = state.keepnet.reduce((acc, f) => acc + f.weightKg, 0);
+    const totalVal = state.keepnet.reduce((acc, f) => acc + getFishSellPrice(f, catalogs), 0);
+
+    const statsPanel = document.createElement('div');
+    statsPanel.className = 'rr-panel';
+    statsPanel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;font-size:13px;">
+        <span>Общий вес улова:</span><b style="color:#fef08a;">${totalKg.toFixed(3)} кг</b>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <span>Рыб в садке:</span><b>${state.keepnet.length} шт · ~${totalVal} ₽</b>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <span>Личный рекорд:</span><b>${state.player.personalBestWeightKg.toFixed(3)} кг</b>
+      </div>
+    `;
+
+    const actRow = document.createElement('div');
+    actRow.className = 'af-row';
     const canSmoke = Boolean(state.cabinUpgrades['cabin_smoker']);
-    const table = document.createElement('table');
-    table.className = 'af-table';
-    table.innerHTML =
-      '<thead><tr><th>Вид</th><th>Вес</th><th>Длина</th><th>Статус</th><th>Цена</th><th>Действия</th></tr></thead>';
-    const tbody = document.createElement('tbody');
 
-    for (const fish of [...state.keepnet].reverse()) {
-      const sp = catalogs.speciesMap[fish.speciesId];
-      const tr = document.createElement('tr');
-      const badges = [
-        fish.isTrophy ? '<span class="af-tag trophy">Трофей</span>' : '',
-        fish.smoked ? '<span class="af-tag smoked">Копчёная +35%</span>' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      tr.innerHTML = `
-        <td><b>${sp?.name ?? fish.speciesId}</b>${fish.nickname ? ` <small style="color:#93a7ba">«${fish.nickname}»</small>` : ''}</td>
-        <td>${fish.weightKg.toFixed(2)} кг</td>
-        <td>${fish.lengthCm.toFixed(1)} см</td>
-        <td>${badges || 'Живая'}</td>
-        <td>${getFishSellPrice(fish, catalogs)} м.</td>
-      `;
-      const td = document.createElement('td');
-      const actions = document.createElement('div');
-      actions.className = 'af-row';
-
+    if (selFish) {
       const relBtn = document.createElement('button');
-      relBtn.className = 'af-btn';
-      relBtn.textContent = 'Отпустить';
+      relBtn.className = 'af-wood-btn';
+      relBtn.textContent = 'Выпустить';
       relBtn.onclick = () => {
-        const res = releaseKeepnetFish(
-          state,
-          fish.id,
-          catalogs,
-          createRng(state.seed + fish.id + rngTick++),
-        );
-        statusMsg = res.ok ? 'Рыба отпущена и теперь отслеживается в водоёме (tracked_fish)!' : 'Ошибка.';
+        const res = releaseKeepnetFish(state, selFish.id, catalogs, createRng(state.seed + selFish.id + rngTick++));
+        statusMsg = res.ok ? 'Рыба выпущена в водоём и запомнилась в экосистеме!' : 'Ошибка.';
         onChange();
         render();
       };
-      actions.appendChild(relBtn);
+      actRow.appendChild(relBtn);
 
-      if (sp?.canBeLiveBait && !fish.smoked) {
+      if (selSp?.canBeLiveBait && !selFish.smoked) {
         const lbBtn = document.createElement('button');
-        lbBtn.className = 'af-btn';
+        lbBtn.className = 'af-wood-btn';
         lbBtn.textContent = 'На живца';
         lbBtn.onclick = () => {
-          const res = convertFishToLiveBait(state, fish.id, catalogs);
+          const res = convertFishToLiveBait(state, selFish.id, catalogs);
           statusMsg = res.ok ? `Подготовлен живец: ${res.baitName}` : 'Нельзя сделать живца.';
           onChange();
           render();
         };
-        actions.appendChild(lbBtn);
+        actRow.appendChild(lbBtn);
       }
 
-      if (canSmoke && !fish.smoked) {
+      if (canSmoke && !selFish.smoked) {
         const smBtn = document.createElement('button');
-        smBtn.className = 'af-btn amber';
-        smBtn.textContent = 'Закоптить';
+        smBtn.className = 'af-wood-btn';
+        smBtn.textContent = 'Закоптить (+35%)';
         smBtn.onclick = () => {
-          const res = smokeKeepnetFish(state, fish.id);
-          statusMsg = res.ok ? 'Рыба закопчена во дворе! Цена продажи выросла на +35%.' : 'Ошибка.';
+          const res = smokeKeepnetFish(state, selFish.id);
+          statusMsg = res.ok ? 'Рыба закопчена во дворе (+35% к цене)!' : 'Ошибка.';
           onChange();
           render();
         };
-        actions.appendChild(smBtn);
+        actRow.appendChild(smBtn);
       }
 
       const sellBtn = document.createElement('button');
-      sellBtn.className = 'af-btn primary';
-      sellBtn.textContent = 'Продать';
+      sellBtn.className = 'rr-green-btn';
+      sellBtn.textContent = `Продать (${getFishSellPrice(selFish, catalogs)} ₽)`;
       sellBtn.onclick = () => {
-        const res = sellKeepnetFish(state, fish.id, catalogs);
-        statusMsg = res.ok ? `Продано за +${res.earned} монет.` : 'Ошибка.';
+        const res = sellKeepnetFish(state, selFish.id, catalogs);
+        statusMsg = res.ok ? `Продано за +${res.earned} ₽.` : 'Ошибка.';
         onChange();
         render();
       };
-      actions.appendChild(sellBtn);
-
-      td.appendChild(actions);
-      tr.appendChild(td);
-      tbody.appendChild(tr);
+      actRow.appendChild(sellBtn);
     }
 
-    table.appendChild(tbody);
-    body.appendChild(table);
+    const footerRow = document.createElement('div');
+    footerRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
+    const sellAllBtn = document.createElement('button');
+    sellAllBtn.className = 'af-wood-btn';
+    sellAllBtn.disabled = state.keepnet.length === 0;
+    sellAllBtn.textContent = `Продать всё (${totalVal} ₽)`;
+    sellAllBtn.onclick = () => {
+      const res = sellAllKeepnetFish(state, catalogs);
+      statusMsg = `Продано ${res.count} шт на сумму +${res.earned} ₽!`;
+      onChange();
+      render();
+    };
+    const exitBtn = document.createElement('button');
+    exitBtn.className = 'rr-green-btn';
+    exitBtn.textContent = 'Выход ▸';
+    exitBtn.onclick = close;
+    footerRow.append(sellAllBtn, exitBtn);
+
+    rightCol.append(statsPanel, actRow, footerRow);
+    split.append(listbox, rightCol);
+    body.appendChild(split);
   }
 
-  closeBtn.onclick = () => {
+  function close(): void {
     backdrop.remove();
     onClose();
-  };
-  backdrop.onclick = (e) => {
-    if (e.target === backdrop) {
-      backdrop.remove();
-      onClose();
-    }
-  };
+  }
+
+  headExit.onclick = close;
+  backdrop.onclick = (e) => { if (e.target === backdrop) close(); };
 
   render();
   return () => backdrop.remove();

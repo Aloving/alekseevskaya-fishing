@@ -74,6 +74,12 @@ export function deserializeGameState(raw: string): GameState | null {
     }
     return {
       ...parsed,
+      player: {
+        ...parsed.player,
+        thirst: typeof parsed.player.thirst === 'number' ? parsed.player.thirst : 90,
+      },
+      preparedGroundbaits: Array.isArray(parsed.preparedGroundbaits) ? parsed.preparedGroundbaits : [],
+      selectedGroundbaitId: typeof parsed.selectedGroundbaitId === 'string' ? parsed.selectedGroundbaitId : null,
       ecosystems,
     };
   } catch {

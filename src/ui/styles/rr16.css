@@ -1,0 +1,458 @@
+/* --- Russian Fishing 1.6 Classic Framed Viewport & Skeuomorphic Theme --- */
+.af-shell {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at center, #1b2820 0%, #090e0c 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 10px;
+}
+
+.af-shell.fullscreen { padding: 0; }
+
+.af-frame {
+  width: min(960px, 100%, calc((100vh - 20px) * 1.3333));
+  height: min(720px, 100%, calc((100vw - 20px) * 0.75));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 3px solid #3c2614;
+  box-shadow: 0 0 0 1px #7d5b35, 0 24px 64px rgba(0, 0, 0, 0.8);
+  background: #0f1b14;
+}
+
+.af-shell.fullscreen .af-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+}
+
+/* --- Classic Olive Info Windows (Top Left & Top Right) --- */
+.af-olive-box {
+  position: absolute;
+  top: 10px;
+  background: linear-gradient(180deg, rgba(110, 134, 68, 0.88), rgba(78, 98, 46, 0.92));
+  border: 2px solid #3c2815;
+  box-shadow: inset 0 1px 0 rgba(235, 248, 195, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
+  border-radius: 5px;
+  color: #f6fae8;
+  padding: 6px 9px;
+  font-size: 11px;
+  z-index: 15;
+  transition: height 0.15s;
+}
+
+.af-olive-box.left { left: 10px; width: 345px; max-width: 48%; }
+.af-olive-box.right { right: 10px; width: 235px; max-width: 34%; }
+.af-olive-box.collapsed .af-olive-body { display: none; }
+
+.af-olive-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 700;
+  color: #fef9c3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.af-olive-toggle {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #2d4416;
+  background: radial-gradient(circle at 35% 30%, #d9f99d, #65a30d);
+  color: #1a2e05;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* --- Food & Water Bars Under Top-Left Box --- */
+.af-needs-stack {
+  position: absolute;
+  left: 10px;
+  top: 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 14;
+  transition: top 0.15s;
+}
+
+.af-needs-stack.high { top: 44px; }
+
+.af-rr-need {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.af-rr-need-icon {
+  width: 24px;
+  height: 20px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #654321, #3c2410);
+  border: 1px solid #9c7244;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+
+.af-rr-need-track {
+  width: 132px;
+  height: 12px;
+  background: rgba(56, 72, 34, 0.85);
+  border: 1px solid #d4e4a8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.af-rr-need-fill {
+  height: 100%;
+  transition: width 0.25s;
+}
+
+/* --- Bottom Wooden Console (Exact RR 1.6 Layout) --- */
+.af-wood-console {
+  position: relative;
+  height: 98px;
+  background:
+    repeating-linear-gradient(2deg, rgba(255, 220, 175, 0.04) 0px, rgba(255, 220, 175, 0.04) 2px, transparent 2px, transparent 7px),
+    linear-gradient(180deg, #5c3a1e 0%, #3a2210 48%, #261509 100%);
+  border-top: 3px solid #8a5e32;
+  box-shadow: inset 0 2px 6px rgba(255, 210, 145, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  gap: 10px;
+  z-index: 20;
+}
+
+.af-clock-lcd {
+  position: absolute;
+  left: 98px;
+  top: -22px;
+  background: linear-gradient(180deg, #98a883, #7c8d67);
+  border: 2px solid #3c2614;
+  border-radius: 3px;
+  padding: 1px 8px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-weight: 800;
+  font-size: 13px;
+  color: #1d2814;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.af-gauges-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 310px;
+}
+
+.af-gauges-bezel {
+  width: 78px;
+  height: 82px;
+  border-radius: 6px 46px 6px 6px;
+  background: linear-gradient(145deg, #6b8444, #405226);
+  border: 2px solid #c99d55;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+  padding: 4px;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+  font-size: 20px;
+}
+
+.af-slanted-bars {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.af-slanted-track {
+  height: 24px;
+  background: linear-gradient(180deg, #4b5e2e, #374620);
+  border: 2px solid #2b1a0c;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6);
+  clip-path: polygon(0 0, 94% 0, 100% 100%, 0 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.af-slanted-fill {
+  height: 100%;
+  transition: width 0.07s linear;
+}
+
+.af-slanted-label {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f7fee7;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+
+.af-center-controls {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.af-bait-dish-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.af-bait-dish {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin-top: -16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fbf7ec 0%, #f3ead7 68%, #dfd2b8 100%);
+  border: 5px solid #c69a52;
+  box-shadow: 0 0 0 2px #3b2310, inset 0 3px 8px rgba(0, 0, 0, 0.28), 0 6px 14px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  transition: transform 0.12s;
+}
+
+.af-bait-dish::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 3px 9px rgba(45, 30, 14, 0.34), inset 0 -2px 6px rgba(255, 250, 235, 0.4);
+  pointer-events: none;
+}
+
+.af-bait-dish:hover { transform: scale(1.04); }
+
+.af-bait-img,
+.af-bait-svg {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.af-bait-svg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.af-bait-img--dish,
+.af-bait-svg--dish {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.af-bait-img--callout,
+.af-bait-svg--callout {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.af-bait-img--preview,
+.af-bait-svg--preview {
+  width: 118px;
+  height: 118px;
+  max-width: 100%;
+  max-height: 122px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #d4c6ab;
+  box-shadow: 0 2px 6px rgba(30, 41, 59, 0.14);
+  overflow: hidden;
+  background: #f5eddc;
+}
+
+.af-bait-img--shop,
+.af-bait-svg--shop {
+  width: 184px;
+  height: 184px;
+  max-width: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #cbbca0;
+  box-shadow: 0 3px 10px rgba(30, 41, 59, 0.18);
+  overflow: hidden;
+  background: #f5eddc;
+}
+
+.af-bait-qty {
+  position: absolute;
+  bottom: 0;
+  right: -2px;
+  background: #2b180a;
+  color: #fde68a;
+  border: 1px solid #c69a52;
+  border-radius: 9px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.af-wood-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 112px;
+}
+
+.af-wood-btn {
+  background: linear-gradient(180deg, #8c5c30 0%, #613b1a 52%, #472810 100%);
+  border: 1px solid #b5874c;
+  border-radius: 4px;
+  color: #fef3c7;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  cursor: pointer;
+  text-shadow: 0 1px 2px #1a0d04;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 170, 0.35), 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.af-wood-btn:hover { filter: brightness(1.15); border-color: #fde68a; }
+.af-wood-btn.alert { color: #fca5a5; border-color: #f87171; }
+
+.af-compass-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid #94a3b8;
+  background: radial-gradient(circle at 35% 30%, #f8fafc, #334155);
+  box-shadow: 0 0 0 2px #261509, 0 4px 10px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.af-compass-btn:hover { transform: scale(1.07); }
+
+/* --- Floating Groundbait Spot-Selection & Alert Banner --- */
+.af-chum-overlay {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(560px, 92%);
+  pointer-events: none;
+}
+
+.af-chum-banner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 2px solid #3c2815;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fef9c3;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.af-chum-banner.targeting {
+  background: linear-gradient(180deg, rgba(84, 118, 36, 0.94), rgba(52, 76, 22, 0.96));
+  border-color: #fde047;
+}
+
+.af-chum-banner.warn {
+  background: linear-gradient(180deg, rgba(146, 64, 14, 0.95), rgba(108, 36, 12, 0.96));
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+
+.af-chum-banner.ok {
+  background: linear-gradient(180deg, rgba(22, 101, 52, 0.94), rgba(20, 83, 45, 0.96));
+  border-color: #86efac;
+  color: #dcfce7;
+}
+
+/* --- Compact First-Fish Onboarding Coach Banner (Bottom-Center Above Gauges) --- */
+.af-coach-banner {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  max-width: min(640px, 94%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 2px solid #3c2815;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #fef9c3;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.af-coach-banner.info {
+  background: linear-gradient(180deg, rgba(78, 102, 42, 0.92), rgba(50, 68, 26, 0.95));
+  border-color: #a3be72;
+}
+
+.af-coach-banner.strike {
+  background: linear-gradient(180deg, rgba(161, 98, 7, 0.95), rgba(120, 53, 15, 0.97));
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+.af-coach-banner.fight {
+  background: linear-gradient(180deg, rgba(22, 101, 52, 0.93), rgba(20, 83, 45, 0.96));
+  border-color: #86efac;
+  color: #ecfdf5;
+}
+
+.af-coach-banner.danger {
+  background: linear-gradient(180deg, rgba(153, 27, 27, 0.95), rgba(127, 29, 29, 0.97));
+  border-color: #fca5a5;
+  color: #fee2e2;
+}

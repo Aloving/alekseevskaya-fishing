@@ -119,6 +119,10 @@ export function setSlotDrag(state: GameState, slotIndex: 0 | 1 | 2, level: numbe
   state.rigSlots[slotIndex].dragLevel = clamp(Math.round(level), 1, 10);
 }
 
+export function setSlotRetrieveSpeed(state: GameState, slotIndex: 0 | 1 | 2, level: number): void {
+  state.rigSlots[slotIndex].retrieveSpeedLevel = clamp(Math.round(level), 1, 5);
+}
+
 export function createInitialGameState(
   catalogs: GameCatalogs,
   waterbodies: readonly WaterbodyConfig[],
@@ -146,6 +150,7 @@ export function createInitialGameState(
       name: 'Рыбак',
       money: 350,
       hunger: 96,
+      thirst: 96,
       energy: 98,
       currentNodeId: initialNodeId,
       simDay: 1,
@@ -160,10 +165,12 @@ export function createInitialGameState(
     },
     cabinUpgrades,
     inventory: [],
+    preparedGroundbaits: [],
+    selectedGroundbaitId: null,
     rigSlots: [
-      { slotIndex: 0, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: 'worm', floatDepthMeters: 1.5, dragLevel: 5 },
-      { slotIndex: 1, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: 'bread', floatDepthMeters: 1.8, dragLevel: 5 },
-      { slotIndex: 2, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: null, floatDepthMeters: 1.5, dragLevel: 5 },
+      { slotIndex: 0, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: 'maggot', floatDepthMeters: 1.2, dragLevel: 4 },
+      { slotIndex: 1, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: 'bread', floatDepthMeters: 1.5, dragLevel: 4 },
+      { slotIndex: 2, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: null, floatDepthMeters: 1.5, dragLevel: 4 },
     ],
     rodStates: [createIdleRodState(0), createIdleRodState(1), createIdleRodState(2)],
     activeSlotIndex: 0,
@@ -174,21 +181,22 @@ export function createInitialGameState(
     userPins: [],
     encounterLog: [],
     eventFeed: [
-      'Добро пожаловать в станицу Алексеевскую! Выберите точку на воде и кликните, чтобы забросить удочку.',
+      'Добро пожаловать в станицу Алексеевскую! Кликните по воде ближе к берегу, чтобы забросить поплавок. При поклёвке — [Space], тянуть — [G] или ЛКМ.',
     ],
   };
 
   const starterRod = addInventoryItem(state, 'rod', 'rod_bamboo_old', 1);
   const starterReel = addInventoryItem(state, 'reel', 'reel_nevskaya', 1);
   const starterLine = addInventoryItem(state, 'line', 'line_klinskaya_018', 1);
-  const starterHook = addInventoryItem(state, 'hook', 'hook_universal_6', 5);
-  addInventoryItem(state, 'hook', 'hook_simple_10', 5);
+  const starterHook = addInventoryItem(state, 'hook', 'hook_simple_10', 8);
+  addInventoryItem(state, 'hook', 'hook_universal_6', 5);
+  addInventoryItem(state, 'bait', 'maggot', 35);
   addInventoryItem(state, 'bait', 'worm', 30);
   addInventoryItem(state, 'bait', 'bread', 30);
-  addInventoryItem(state, 'bait', 'maggot', 25);
   addInventoryItem(state, 'bait', 'pearl_barley', 20);
   addInventoryItem(state, 'groundbait', 'gb_breadcrumbs', 2);
   addInventoryItem(state, 'food', 'food_bread_tea', 2);
+  addInventoryItem(state, 'food', 'drink_spring_water', 2);
 
   state.rigSlots[0] = {
     slotIndex: 0,
@@ -197,9 +205,9 @@ export function createInitialGameState(
     lineInstanceId: starterLine.instanceId,
     leaderInstanceId: null,
     hookInstanceId: starterHook.instanceId,
-    baitItemId: 'worm',
-    floatDepthMeters: 1.5,
-    dragLevel: 5,
+    baitItemId: 'maggot',
+    floatDepthMeters: 1.2,
+    dragLevel: 4,
   };
 
   return state;

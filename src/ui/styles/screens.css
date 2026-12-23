@@ -1,0 +1,267 @@
+/* --- Main Menu & Base/Club Screens (RR 1.6 Screenshots #2 & #3) --- */
+.af-full-screen {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 30;
+  overflow: hidden;
+}
+
+.af-menu-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 14px 20px 0;
+}
+
+.af-menu-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.af-menu-title {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 900;
+  color: #f8fafc;
+  text-shadow: 0 2px 0 #1e3a8a, 0 4px 12px rgba(0, 0, 0, 0.75);
+  letter-spacing: 0.02em;
+}
+
+.af-menu-title span { color: #4ade80; text-shadow: 0 2px 0 #14532d, 0 4px 10px rgba(0, 0, 0, 0.75); }
+.af-menu-ver { color: #ef4444; font-size: 32px; font-weight: 900; text-shadow: 0 2px 0 #450a0a, 0 4px 10px rgba(0, 0, 0, 0.75); }
+
+.af-menu-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.af-profile-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  border-radius: 10px;
+  padding: 6px 11px;
+  color: #f1f5f9;
+  font-weight: 700;
+  font-size: 13px;
+  text-shadow: 0 1px 2px #000;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.af-profile-pill:hover {
+  border-color: #fde047;
+  background: rgba(30, 41, 59, 0.78);
+}
+
+.af-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: 0 0 6px rgba(148, 163, 184, 0.7);
+}
+
+.af-sync-dot[data-status="synced"] {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.85);
+}
+
+.af-sync-dot[data-status="syncing"] {
+  background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.85);
+}
+
+.af-wallet-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(254, 240, 138, 0.55);
+  border-radius: 10px;
+  padding: 6px 12px;
+  color: #fef9c3;
+  font-weight: 800;
+  font-size: 16px;
+  text-shadow: 0 1px 3px #000;
+}
+
+.af-menu-arc {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.af-wood-tile {
+  position: absolute;
+  width: 96px;
+  height: 82px;
+  transform: translate(-50%, -50%);
+  background:
+    repeating-linear-gradient(3deg, rgba(255, 224, 175, 0.07) 0px, rgba(255, 224, 175, 0.07) 2px, transparent 2px, transparent 6px),
+    linear-gradient(180deg, #7c4d26 0%, #4e2d13 55%, #311a08 100%);
+  border: 2px solid #b58448;
+  border-radius: 5px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 230, 185, 0.35);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #fef3c7;
+  transition: transform 0.14s, filter 0.14s;
+}
+
+.af-wood-tile:hover { transform: translate(-50%, -50%) scale(1.08); filter: brightness(1.12); border-color: #fde047; }
+.af-wood-tile.locked { filter: grayscale(0.75) brightness(0.72); cursor: not-allowed; }
+.af-wood-tile-ico { font-size: 34px; line-height: 1; }
+.af-wood-tile-lbl { font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+
+.af-menu-banner {
+  background: linear-gradient(90deg, rgba(186, 214, 240, 0.86), rgba(241, 245, 249, 0.82));
+  border-top: 2px solid rgba(51, 65, 85, 0.55);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #1e293b;
+}
+
+/* --- Base / Club Screen (Screenshot #3) --- */
+.af-base-layout {
+  flex: 1;
+  display: flex;
+  position: relative;
+}
+
+.af-base-sidebar {
+  width: 205px;
+  background: linear-gradient(180deg, rgba(114, 148, 52, 0.86), rgba(84, 114, 38, 0.9));
+  border-right: 2px solid rgba(40, 56, 18, 0.8);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #f7fee7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.af-base-card {
+  background: rgba(34, 48, 16, 0.35);
+  border: 1px solid rgba(217, 249, 157, 0.32);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.af-base-stage {
+  flex: 1;
+  position: relative;
+  padding: 26px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.af-base-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.af-base-tier-label {
+  display: inline-block;
+  align-self: flex-start;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(254, 240, 138, 0.45);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fef3c7;
+}
+
+.af-medallion-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.af-medallion {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, rgba(235, 248, 255, 0.96), rgba(147, 197, 253, 0.86) 65%, rgba(59, 130, 246, 0.82));
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 2px 6px rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  position: relative;
+  transition: transform 0.14s;
+  color: #0f172a;
+}
+
+.af-medallion:hover { transform: scale(1.1); border-color: #fde047; }
+.af-medallion.locked { filter: grayscale(0.85) brightness(0.75); cursor: not-allowed; }
+.af-medallion-ico { font-size: 28px; line-height: 1; }
+.af-medallion-lbl { font-size: 9px; font-weight: 800; text-align: center; line-height: 1.05; max-width: 66px; }
+.af-lock-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: #1e293b;
+  color: #fde047;
+  border: 1px solid #94a3b8;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.af-club-sign {
+  align-self: flex-start;
+  margin-left: 36px;
+  margin-bottom: 10px;
+  background: linear-gradient(180deg, #8b4c24, #5c2e12);
+  border: 2px solid #d4a36a;
+  border-radius: 5px;
+  padding: 6px 16px;
+  text-align: center;
+  color: #fef3c7;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 2px 2px #1c0c04;
+}
+
+.af-base-footer {
+  background: linear-gradient(180deg, rgba(114, 148, 52, 0.92), rgba(74, 102, 32, 0.95));
+  border-top: 2px solid #2c4014;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #f7fee7;
+  font-weight: 700;
+}

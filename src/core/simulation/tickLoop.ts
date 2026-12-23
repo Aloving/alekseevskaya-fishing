@@ -6,6 +6,7 @@ import { evaluateSpotSpeciesRates } from '../ecology';
 import {
   computeRigStrengths,
   findBaitDef,
+  findHookOrToolDef,
   findReelDef,
   getInventoryItem,
 } from '../inventory';
@@ -39,7 +40,9 @@ export function stepFishingTick(
   }
 
   const fightingActive = state.rodStates[state.activeSlotIndex].phase === 'fighting';
+  const heatFactor = state.weather.condition === 'clear' && state.weather.airTempC >= 22 ? 1.25 : 1.0;
   state.player.hunger = clamp(state.player.hunger - dtGameHours * 2.1, 0, 100);
+  state.player.thirst = clamp(state.player.thirst - dtGameHours * 2.7 * heatFactor, 0, 100);
   state.player.energy = clamp(state.player.energy - dtGameHours * (fightingActive ? 7.5 : 1.4), 0, 100);
   if (!options?.externalWeather) {
     state.weather = advanceWeather(state.weather, dtGameHours, state.player.simHour, rng);
@@ -82,8 +85,24 @@ export function stepFishingTick(
       });
 
       const totalRate = rates.reduce((sum, r) => sum + r.ratePerMin, 0);
-      if (totalRate > 0.001 && rng() < 1 - Math.exp(-(totalRate * 0.42 * dtSec) / 10)) {
-        const pickedId = rngWeightedPick(rng, rates.map((r) => ({ item: r.speciesId, weight: r.ratePerMin })));
+      const onboardingPacing =
+        state.player.totalCaughtCount === 0 ? 1.45 : state.player.totalCaughtCount < 3 ? 1.2 : 1.0;
+      if (totalRate > 0.001 && rng() < 1 - Math.exp(-(totalRate * 0.42 * onboardingPacing * dtSec) / 10)) {
+        const hookItem = getInventoryItem(state, slot.hookInstanceId);
+        const hookDef = hookItem ? findHookOrToolDef(catalogs.shop, hookItem.itemId) : null;
+        const maxSafeWeightKg =
+          state.player.totalCaughtCount < 3
+            ? Math.max(0.45, strengths.effectiveLineBreakKg * 0.55)
+            : undefined;
+        const pickedId = rngWeightedPick(
+          rng,
+          rates.map((r) => {
+            const spDef = catalogs.speciesMap[r.speciesId];
+            const safeWeightMult =
+              maxSafeWeightKg !== undefined && spDef && spDef.minWeightKg > maxSafeWeightKg ? 0.12 : 1;
+            return { item: r.speciesId, weight: r.ratePerMin * safeWeightMult };
+          }),
+        );
         const sp = pickedId ? catalogs.speciesMap[pickedId] : null;
         if (!sp) continue;
         const cand = pickCandidateFishForSpecies(
@@ -95,6 +114,7 @@ export function stepFishingTick(
           sample.inShelter,
           sample.nearSnag?.trophyWeightBonus ?? 0,
           rng,
+          { hookSize: hookDef?.size, maxSafeWeightKg },
         );
         if (!cand) continue;
 
@@ -112,26 +132,48 @@ export function stepFishingTick(
           candidateNickname: cand.nickname,
           candidateAggression: cand.aggression,
         };
-        events.push({ kind: 'nibble', message: `[Слот ${idx + 1}] Осторожное прикосновение...`, slotIndex: idx });
+        events.push({
+          kind: 'nibble',
+          message: `[Слот ${idx + 1}] Осторожное прикосновение...`,
+          slotIndex: idx,
+          rigType: strengths.rigType,
+        });
       }
       continue;
     }
 
     if (rs.phase === 'nibble' || rs.phase === 'strike') {
+      const prevElapsed = rs.bite?.phaseElapsedSec ?? 0;
       updateBiteAnimation(rs, dtSec);
       const b = rs.bite;
-      if (b && b.phaseElapsedSec >= b.phaseDurationSec) {
-        if (rs.phase === 'nibble') {
-          rs.phase = 'strike';
-          b.phaseElapsedSec = 0;
-          b.phaseDurationSec = rngRange(rng, 3.2, 5.2);
-          const msg = `[Слот ${idx + 1}] ПОКЛЁВКА! Жмите [Space] или подсекайте!`;
-          events.push({ kind: 'bite_strike', message: msg, slotIndex: idx });
-          pushEventFeed(state, msg);
-        } else {
-          rs.phase = 'waiting';
-          rs.bite = null;
-          events.push({ kind: 'log', message: `[Слот ${idx + 1}] Рыба бросила наживку.`, slotIndex: idx });
+      if (b) {
+        const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
+        const rigType = strengths?.rigType;
+        if (
+          rs.phase === 'strike' &&
+          rigType === 'feeder' &&
+          prevElapsed < 1.8 &&
+          b.phaseElapsedSec >= 1.8
+        ) {
+          events.push({ kind: 'bell_ring', message: '', slotIndex: idx, rigType: 'feeder' });
+        }
+
+        if (b.phaseElapsedSec >= b.phaseDurationSec) {
+          if (rs.phase === 'nibble') {
+            rs.phase = 'strike';
+            b.phaseElapsedSec = 0;
+            b.phaseDurationSec = rngRange(rng, 3.2, 5.2);
+            const msg =
+              rigType === 'feeder'
+                ? `[Слот ${idx + 1}] 🔔 ЗВЕНИТ КОЛОКОЛЬЧИК! Подсекайте [Space]!`
+                : `[Слот ${idx + 1}] ПОКЛЁВКА! Жмите [Space] или подсекайте!`;
+            events.push({ kind: 'bite_strike', message: msg, slotIndex: idx, rigType });
+            pushEventFeed(state, msg);
+          } else {
+            rs.phase = 'waiting';
+            rs.bite = null;
+            events.push({ kind: 'log', message: `[Слот ${idx + 1}] Рыба бросила наживку.`, slotIndex: idx });
+          }
         }
       }
       continue;
@@ -146,6 +188,7 @@ export function stepFishingTick(
       }
       const reelItem = getInventoryItem(state, slot.reelInstanceId);
       const reelDef = reelItem ? findReelDef(catalogs.shop, reelItem.itemId) : null;
+      const speedMult = 0.55 + (slot.retrieveSpeedLevel ?? 3) * 0.15;
 
       const res = stepFightPhysics({
         hooked: rs.hooked,
@@ -153,7 +196,7 @@ export function stepFishingTick(
         reelDragMaxKg: strengths.reelDragMaxKg,
         effectiveLineBreakKg: strengths.effectiveLineBreakKg,
         dragLevel: slot.dragLevel,
-        retrieveSpeedMps: reelDef?.retrieveSpeedMps ?? 1.0,
+        retrieveSpeedMps: (reelDef?.retrieveSpeedMps ?? 1.0) * speedMult,
         hasAntiBiteOff: strengths.hasAntiBiteOff,
         reeling: isCtrlActive && controls.reeling,
         pulling: isCtrlActive && controls.pulling,
@@ -166,12 +209,12 @@ export function stepFishingTick(
       rs.lineOutMeters = rs.hooked.distanceMeters;
 
       const rodItem = getInventoryItem(state, slot.rodInstanceId);
-      if (rodItem && res.rodLoadRatio > 0.4) {
-        rodItem.durability = clamp(rodItem.durability - res.rodLoadRatio * 0.0025 * dtSec, 0.05, 1);
+      if (rodItem && res.rodLoadRatio > 0.55) {
+        rodItem.durability = clamp(rodItem.durability - res.rodLoadRatio * 0.0014 * dtSec, 0.05, 1);
       }
       const lineItem = getInventoryItem(state, slot.lineInstanceId);
-      if (lineItem && res.lineLoadRatio > 0.4) {
-        lineItem.durability = clamp(lineItem.durability - res.lineLoadRatio * 0.003 * dtSec, 0.05, 1);
+      if (lineItem && res.lineLoadRatio > 0.5) {
+        lineItem.durability = clamp(lineItem.durability - res.lineLoadRatio * 0.0022 * dtSec, 0.05, 1);
       }
 
       const sp = catalogs.speciesMap[rs.hooked.speciesId];

@@ -8,7 +8,7 @@ import {
   sampleBathymetry,
 } from '../src/core/bathymetry';
 import { buyShopItem, claimDailyStarterKit, createInitialGameState } from '../src/core/inventory';
-import { sleep } from '../src/core/camping';
+import { eatFood, getNeedsDebuffs, sleep } from '../src/core/camping';
 import {
   computePredatorFearMultiplier,
   computeSnagProbability,
@@ -16,7 +16,7 @@ import {
   getBaitMultiplier,
 } from '../src/core/ecology';
 import { createRng } from '../src/core/rng';
-import { stepFightPhysics } from '../src/core/simulation';
+import { computeEffectiveCastRange, evaluateCastTarget, stepFightPhysics } from '../src/core/simulation';
 import type { HookedFish, WaterbodyConfig, WeatherState } from '../src/core/types';
 import { loadGameData } from '../src/data/catalogs';
 
@@ -258,6 +258,76 @@ describe('Core Invariants (T-01..T-10)', () => {
       expect(bakedB.depthGrid[i]).toBe(bakedA.depthGrid[i]);
     }
     expect(bakedB.snags).toEqual(bakedA.snags);
+  });
+
+  it('T-11: Food & Water (Thirst) — low thirst triggers debuff and drink restores water', () => {
+    const state = createInitialGameState(catalogs, waterbodies, 55);
+    state.player.thirst = 12;
+    const deb = getNeedsDebuffs(state.player.hunger, state.player.energy, state.player.thirst);
+    expect(deb.active).toBe(true);
+    expect(deb.moodLine).toContain('воды');
+
+    const res = eatFood(state, 'drink_spring_water', catalogs.shop);
+    expect(res.ok).toBe(true);
+    expect(state.player.thirst).toBeGreaterThan(60);
+  });
+
+  it('T-12: Waterbody Span & Rig Reach — float reaches mid-Buzuluk, feeder reaches anywhere, wind affects float only', () => {
+    const buzuluk = waterbodies.find((w) => w.id === 'buzuluk_bridge')!;
+    const mokhovets = waterbodies.find((w) => w.id === 'mokhovets_deep')!;
+    const bamboo = catalogs.shop.rods.find((r) => r.id === 'rod_bamboo_old')!;
+    const feeder = catalogs.shop.rods.find((r) => r.id === 'rod_mikado_feeder_360')!;
+
+    // On Buzuluk (~30m), starter float reaches past visual center (~ny <= 0.48), but clamps far bank
+    const floatMid = evaluateCastTarget({
+      targetX: 0.5,
+      targetY: 0.5,
+      baseRangeMeters: bamboo.castRangeMeters,
+      rigType: 'float',
+      windSpeedMps: 2,
+      waterSpanMeters: buzuluk.waterSpanMeters!,
+    });
+    expect(floatMid.outOfRange).toBe(false);
+
+    const floatFar = evaluateCastTarget({
+      targetX: 0.5,
+      targetY: 0.1,
+      baseRangeMeters: bamboo.castRangeMeters,
+      rigType: 'float',
+      windSpeedMps: 2,
+      waterSpanMeters: buzuluk.waterSpanMeters!,
+    });
+    expect(floatFar.outOfRange).toBe(true);
+    expect(floatFar.landY).toBeLessThanOrEqual(0.46);
+
+    // Feeder reaches any spot on Buzuluk, including far bank corner
+    const feederFar = evaluateCastTarget({
+      targetX: 0.12,
+      targetY: 0.08,
+      baseRangeMeters: feeder.castRangeMeters,
+      rigType: 'feeder',
+      windSpeedMps: 10,
+      waterSpanMeters: buzuluk.waterSpanMeters!,
+    });
+    expect(feederFar.coversWholeWaterbody).toBe(true);
+    expect(feederFar.outOfRange).toBe(false);
+
+    // Same float covers smaller normalized radius on wide Mokhovets than narrow Buzuluk
+    const floatMokhovets = evaluateCastTarget({
+      targetX: 0.5,
+      targetY: 0.1,
+      baseRangeMeters: bamboo.castRangeMeters,
+      rigType: 'float',
+      windSpeedMps: 2,
+      waterSpanMeters: mokhovets.waterSpanMeters!,
+    });
+    expect(floatMokhovets.maxNormRadius).toBeLessThan(floatFar.maxNormRadius);
+
+    // Strong wind penalizes float range but not heavy feeder range
+    const floatWind = computeEffectiveCastRange(bamboo.castRangeMeters, 'float', 11);
+    const feederWind = computeEffectiveCastRange(feeder.castRangeMeters, 'feeder', 11);
+    expect(floatWind.effectiveRangeMeters).toBeLessThan(bamboo.castRangeMeters);
+    expect(feederWind.effectiveRangeMeters).toBe(feeder.castRangeMeters);
   });
 
   it('Determinism & Purity — src/core/** has zero Math.random/Date.now/DOM references', () => {

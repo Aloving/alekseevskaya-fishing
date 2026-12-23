@@ -13,6 +13,7 @@ export interface BakedBathymetry {
   readonly waterbodyId: string;
   readonly width: number;
   readonly height: number;
+  readonly waterSpanMeters: number;
   readonly depthGrid: Float32Array;
   readonly substrateGrid: Uint8Array;
   readonly dropOffGrid: Float32Array;

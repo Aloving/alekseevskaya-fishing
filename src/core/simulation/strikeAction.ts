@@ -73,7 +73,7 @@ export function strikeRig(
 
   const hookItem = getInventoryItem(state, slot.hookInstanceId);
   const hookDef = hookItem ? findHookOrToolDef(catalogs.shop, hookItem.itemId) : null;
-  const debuffs = getNeedsDebuffs(state.player.hunger, state.player.energy);
+  const debuffs = getNeedsDebuffs(state.player.hunger, state.player.energy, state.player.thirst);
   let hookChance = rs.phase === 'strike' ? 0.9 : 0.42;
   if (hookDef?.weedless) hookChance -= hookDef.hookupPenalty ?? 0.15;
   if (debuffs.active) hookChance -= 0.12;
@@ -102,7 +102,7 @@ export function strikeRig(
   const tracked = bite.candidateTrackedId
     ? eco.trackedFish.find((f) => f.id === bite.candidateTrackedId) ?? null
     : null;
-  const maxStamina = Math.max(4, bite.candidateWeightKg * 6.5 * sp.staminaFactor + 3);
+  const maxStamina = Math.max(3.5, bite.candidateWeightKg * 5.2 * sp.staminaFactor + 2.5);
   const dist = Math.max(6, rs.lineOutMeters);
 
   rs.phase = 'fighting';
@@ -116,12 +116,13 @@ export function strikeRig(
     nickname: bite.candidateNickname,
     baitCategory: baitDef.category,
     baitItemId: baitDef.id,
-    fightPower: Math.max(0.35, Math.pow(bite.candidateWeightKg, 0.72) * 1.15 * sp.fightPowerFactor),
+    fightPower: Math.max(0.18, Math.pow(bite.candidateWeightKg, 0.76) * 0.92 * sp.fightPowerFactor),
     stamina: maxStamina,
     maxStamina,
-    dashTimerSec: 0.6,
-    dashStrength: 0.9,
+    dashTimerSec: 0.85,
+    dashStrength: 0.65,
     aggression: bite.candidateAggression,
+    overloadSec: 0,
     distanceMeters: dist,
     initialDistanceMeters: dist,
     headingX: rs.castX,
@@ -129,7 +130,7 @@ export function strikeRig(
     embeddedGearFound: tracked ? [...tracked.embeddedGear] : [],
   };
 
-  const msg = `[Слот ${slotIndex + 1}] ЕСТЬ! Подсечка — тяните [G / ЛКМ]!`;
+  const msg = `[Слот ${slotIndex + 1}] ЕСТЬ! Удерживайте [G] или ЛКМ чтобы тянуть!`;
   events.push({ kind: 'hooked', message: msg, slotIndex });
   pushEventFeed(state, msg);
   return events;

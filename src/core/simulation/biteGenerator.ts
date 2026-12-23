@@ -47,6 +47,24 @@ export interface FishCandidate {
   readonly aggression: number;
 }
 
+export interface CandidatePickOptions {
+  readonly hookSize?: number;
+  readonly maxSafeWeightKg?: number;
+}
+
+function hookSizeWeightFactor(weightKg: number, hookSize: number | undefined): number {
+  if (hookSize === undefined) return 1;
+  // Larger hook numbers (e.g. №10) are physically smaller hooks -> continuously favor lighter fish.
+  if (hookSize >= 9) {
+    return 1.6 / (1 + Math.pow(Math.max(0.05, weightKg) / 0.6, 1.25));
+  }
+  // Smaller hook numbers (e.g. №2, №4) are large carp/predator hooks -> continuously favor heavier fish.
+  if (hookSize <= 4) {
+    return 0.25 + Math.min(2.4, Math.pow(Math.max(0.05, weightKg) / 0.6, 0.72));
+  }
+  return 1;
+}
+
 export function pickCandidateFishForSpecies(
   eco: WaterbodyEcosystem,
   species: SpeciesDef,
@@ -56,13 +74,21 @@ export function pickCandidateFishForSpecies(
   inSnagShelter: boolean,
   shelterTrophyBonus: number,
   rng: RngFn,
+  options?: CandidatePickOptions,
 ): FishCandidate | null {
   const candidates: { item: FishCandidate; weight: number }[] = [];
+  const hookSize = options?.hookSize;
+  const maxSafe = options?.maxSafeWeightKg;
 
   for (const tf of eco.trackedFish) {
     if (!tf.alive || tf.speciesId !== species.id) continue;
     if (Math.hypot(spotX - tf.homeX, spotY - tf.homeY) > tf.roamRadiusNorm * 1.9) continue;
-    const w = getTrackedBaitFearMultiplier(tf, baitCategory) * (1.2 - tf.caution * 0.45) * 2.2;
+    if (maxSafe !== undefined && tf.weightKg > maxSafe) continue;
+    const w =
+      getTrackedBaitFearMultiplier(tf, baitCategory) *
+      (1.2 - tf.caution * 0.45) *
+      2.2 *
+      hookSizeWeightFactor(tf.weightKg, hookSize);
     if (w > 0.02) {
       candidates.push({
         item: {
@@ -80,20 +106,26 @@ export function pickCandidateFishForSpecies(
   for (const c of eco.cohorts) {
     if (c.speciesId !== species.id || c.count <= 0) continue;
     const shelterBoost = inSnagShelter ? 1 + shelterTrophyBonus : 1;
-    const weightKg = clamp(
+    let weightKg = clamp(
       Math.round(c.avgWeightKg * rngRange(rng, 0.72, 1.38) * shelterBoost * 100) / 100,
       species.minWeightKg,
       species.maxWeightKg,
     );
+    if (maxSafe !== undefined && weightKg > maxSafe && species.minWeightKg <= maxSafe) {
+      weightKg = Math.round(rngRange(rng, species.minWeightKg, maxSafe) * 100) / 100;
+    }
+    const baseWeight = Math.min(8, 1 + Math.log10(c.count + 1) * 1.8);
+    const sizeMult = hookSizeWeightFactor(weightKg, hookSize);
+    const safeMult = maxSafe !== undefined && weightKg > maxSafe ? 0.15 : 1;
     candidates.push({
       item: {
         trackedId: null,
         weightKg,
         lengthCm: lengthFromWeightKg(species, weightKg),
         nickname: '',
-        aggression: rngRange(rng, 0.28, 0.75),
+        aggression: rngRange(rng, 0.25, 0.7),
       },
-      weight: Math.min(8, 1 + Math.log10(c.count + 1) * 1.8),
+      weight: Math.max(0.05, baseWeight * sizeMult * safeMult),
     });
   }
 
