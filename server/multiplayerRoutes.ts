@@ -4,6 +4,14 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { hashPassword, validatePassword, validateUsername } from './authCrypto';
+import {
+  cloneServerEconomy,
+  createInitialServerEconomy,
+  loadServerEconomyCatalogs,
+  MAX_MONEY,
+  reconcileClientSync,
+} from './economyLogic';
+import { InMemorySessionStore } from './inMemorySessionStore';
 import type { MultiplayerHub } from './multiplayerHub';
 import type {
   MultiplayerStore,
@@ -11,7 +19,7 @@ import type {
   ScreenKind,
   WaterbodyPoolRecord,
 } from './multiplayerTypes';
-import type { SessionProgressSummary } from './types';
+import type { SessionProgressSummary, SessionStore } from './types';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const VALID_EVENTS = new Set<NetworkEventKind>([
@@ -25,8 +33,10 @@ const VALID_EVENTS = new Set<NetworkEventKind>([
 ]);
 
 export interface MultiplayerRouteDeps {
+  readonly store: SessionStore;
   readonly mpStore: MultiplayerStore;
   readonly hub: MultiplayerHub;
+  readonly hasAdminToken: boolean;
   readonly sendJson: (res: ServerResponse, status: number, payload: unknown) => void;
   readonly readJsonBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
   readonly parseSummary: (raw: unknown) => SessionProgressSummary | null;
@@ -74,7 +84,7 @@ export async function handleMultiplayerRoute(
 ): Promise<boolean> {
   const method = req.method ?? 'GET';
   const pathname = url.pathname;
-  const { mpStore, hub, sendJson, readJsonBody, parseSummary, checkAdminAuth } = deps;
+  const { store, mpStore, hub, hasAdminToken, sendJson, readJsonBody, parseSummary, checkAdminAuth } = deps;
 
   // --- Auth (painless username + password, no external OAuth) ---
   if (method === 'POST' && pathname === '/api/auth/register') {
@@ -94,19 +104,35 @@ export async function handleMultiplayerRoute(
       sendJson(res, 400, { ok: false, error: p.error });
       return true;
     }
+    const existingEco = (await store.getEconomy(sessionId)) ?? createInitialServerEconomy();
+    const { economy: reconciledEco, sanitizedState } =
+      body['state'] !== undefined
+        ? reconcileClientSync(existingEco, body['state'])
+        : { economy: existingEco, sanitizedState: undefined };
+    const parsedSummary = parseSummary(body['summary']);
+    const safeSummary = parsedSummary
+      ? { ...parsedSummary, money: reconciledEco.money, keepnetCount: reconciledEco.keepnet.length }
+      : undefined;
+
     const result = await mpStore.registerAccount({
       sessionId,
       username: u.username,
       usernameLower: u.lower,
       passwordHash: hashPassword(p.password),
-      stateJson: body['state'],
-      summary: parseSummary(body['summary']) ?? undefined,
+      stateJson: sanitizedState,
+      summary: safeSummary,
     });
     if (!result.ok) {
       sendJson(res, result.error === 'USERNAME_TAKEN' ? 409 : 400, result);
       return true;
     }
-    sendJson(res, 201, result);
+    if (store instanceof InMemorySessionStore) {
+      store.bindRegisteredAccount(sessionId, result.account.accountId, result.account.username, result.authToken);
+    }
+    sendJson(res, 201, {
+      ...result,
+      economy: result.economy ?? cloneServerEconomy(reconciledEco),
+    });
     return true;
   }
 
@@ -127,7 +153,11 @@ export async function handleMultiplayerRoute(
       sendJson(res, 401, result);
       return true;
     }
-    sendJson(res, 200, result);
+    if (store instanceof InMemorySessionStore) {
+      store.bindRegisteredAccount(result.sessionId, result.account.accountId, result.account.username, result.authToken);
+    }
+    const eco = result.economy ?? (await store.getEconomy(result.sessionId)) ?? undefined;
+    sendJson(res, 200, { ...result, ...(eco ? { economy: eco } : {}) });
     return true;
   }
 
@@ -288,7 +318,21 @@ export async function handleMultiplayerRoute(
     const speciesId = typeof body['speciesId'] === 'string' && body['speciesId'].trim()
       ? body['speciesId'].trim().slice(0, 48)
       : null;
-    const weightKg = Number.isFinite(Number(body['weightKg'])) ? Number(body['weightKg']) : null;
+    const rawWeight = Number.isFinite(Number(body['weightKg'])) ? Number(body['weightKg']) : null;
+    let weightKg = rawWeight;
+    if ((eventKind === 'catch' || eventKind === 'trophy') && speciesId) {
+      const econCatalogs = loadServerEconomyCatalogs();
+      const spDef = econCatalogs.speciesMap[speciesId];
+      if (!spDef) {
+        sendJson(res, 400, { ok: false, error: 'UNKNOWN_SPECIES' });
+        return true;
+      }
+      if (rawWeight === null || rawWeight <= 0 || rawWeight > spDef.maxWeightKg * 1.05) {
+        sendJson(res, 400, { ok: false, error: 'WEIGHT_OUT_OF_RANGE' });
+        return true;
+      }
+      weightKg = Math.round(Math.max(spDef.minWeightKg, Math.min(spDef.maxWeightKg, rawWeight)) * 1000) / 1000;
+    }
     const message = sanitizeShortText(body['message'], eventKind, 240);
 
     const record = await mpStore.addNetworkEvent({
@@ -338,6 +382,60 @@ export async function handleMultiplayerRoute(
       event: record,
       pool: updatedPool ? serializePoolForClient(updatedPool) : null,
     });
+    return true;
+  }
+
+  // --- Global Leaderboard ---
+  if (method === 'GET' && pathname === '/api/leaderboard') {
+    const lb = await mpStore.getLeaderboard();
+    sendJson(res, 200, { ok: true, ...lb });
+    return true;
+  }
+
+  // --- Admin Grant Money (strictly requires configured ADMIN_TOKEN) ---
+  const grantMatch = /^\/api\/admin\/sessions\/([^/]+)\/grant$/.exec(pathname);
+  if (method === 'POST' && grantMatch) {
+    if (!hasAdminToken) {
+      sendJson(res, 403, { ok: false, error: 'ADMIN_TOKEN_NOT_CONFIGURED' });
+      return true;
+    }
+    if (!checkAdminAuth(req, url)) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    const sessionId = decodeURIComponent(grantMatch[1] ?? '');
+    if (!UUID_RE.test(sessionId)) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_SESSION_ID' });
+      return true;
+    }
+    const body = await readJsonBody(req);
+    const amount = Number(body['amount'] ?? 0);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_AMOUNT' });
+      return true;
+    }
+    const safeAmount = Math.round(amount);
+    const mutRes = await store.runEconomyMutation(sessionId, (eco) => {
+      eco.money = Math.min(MAX_MONEY, eco.money + safeAmount);
+      return {
+        result: { ok: true as const, money: eco.money, economy: cloneServerEconomy(eco) },
+        tx: {
+          txType: 'admin_grant',
+          moneyDelta: safeAmount,
+          moneyAfter: eco.money,
+          details: { grantedBy: 'admin' },
+        },
+      };
+    });
+    if (!mutRes) {
+      sendJson(res, 404, { ok: false, error: 'SESSION_NOT_FOUND' });
+      return true;
+    }
+    if (!mutRes.ok) {
+      sendJson(res, 400, mutRes);
+      return true;
+    }
+    sendJson(res, 200, { ok: true, sessionId, money: mutRes.money, economy: mutRes.economy });
     return true;
   }
 

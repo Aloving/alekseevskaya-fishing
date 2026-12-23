@@ -31,7 +31,7 @@ export const SHOP_TABS: readonly { id: ShopTab; icon: string; label: string }[] 
   { id: 'reels', icon: '⚙️', label: 'Катушки' },
   { id: 'lines', icon: '🧵', label: 'Лески' },
   { id: 'leaders', icon: '🔗', label: 'Поводки' },
-  { id: 'hooks', icon: '🪝', label: 'Крючки' },
+  { id: 'hooks', icon: '🪝', label: 'Крючки/Приб.' },
   { id: 'baits', icon: '🪱', label: 'Наживки' },
   { id: 'groundbaits', icon: '🥣', label: 'Прикорм' },
   { id: 'food', icon: '🍖', label: 'Еда и вода' },
@@ -50,24 +50,28 @@ export function getShopEntriesForTab(
         id: r.id, category: 'rod', name: r.name, price: r.price,
         spec: `${r.maxLoadKg} кг · ${r.lengthMeters} м`,
         desc: `Тип: ${r.type}. Дальность заброса до ${r.castRangeMeters} м.`,
+        image: r.image,
       }));
     case 'reels':
       return s.reels.map((r) => ({
         id: r.id, category: 'reel', name: r.name, price: r.price,
         spec: `Фрикцион ${r.dragPowerKg} кг`,
         desc: `Скорость вымотки: ${r.retrieveSpeedMps} м/с.`,
+        image: r.image,
       }));
     case 'lines':
       return s.lines.map((l) => ({
         id: l.id, category: 'line', name: l.name, price: l.price,
         spec: `${l.breakLoadKg} кг · ${l.diameterMm} мм`,
         desc: `Размотка ${l.lengthMeters} м. Чем тоньше диаметр — тем меньше боится осторожная рыба.`,
+        image: l.image,
       }));
     case 'leaders':
       return s.leaders.map((l) => ({
         id: l.id, category: 'leader', name: l.name, price: l.price,
         spec: `${l.breakLoadKg} кг · ${l.diameterMm} мм`,
         desc: l.antiBiteOff ? 'Защищает от перекуса щукой!' : 'Защищает основную леску и удилище при зацепе.',
+        image: l.image,
       }));
     case 'hooks':
       return s.hooksAndTools.map((h) => {
@@ -75,11 +79,12 @@ export function getShopEntriesForTab(
         return {
           id: h.id, category: isTool ? 'tool' : 'hook', name: h.name, price: h.price,
           spec: isTool ? 'Прибор' : `№${h.size ?? 6}`,
-          desc: isTool
-            ? h.snagEscapeBonus
-              ? `Повышает шанс спасти снасть из коряги на +${Math.round(h.snagEscapeBonus * 100)}%.`
-              : `Эхолот: радиус разведки ${Math.round((h.revealRadiusNorm ?? 0.06) * 100)}%${h.showsSnags ? ', видит 3D-коряги!' : ''}.`
-            : h.weedless ? 'Незацепляйка: на 65% меньше зацепов в коряжнике.' : 'Надёжный универсальный крючок.',
+          desc: h.snagEscapeBonus
+            ? `Повышает шанс спасти снасть из коряги на +${Math.round(h.snagEscapeBonus * 100)}%.`
+            : isTool
+              ? `Эхолот: радиус разведки ${Math.round((h.revealRadiusNorm ?? 0.06) * 100)}%${h.showsSnags ? ', видит 3D-коряги!' : ''}.`
+              : h.weedless ? 'Незацепляйка: на 65% меньше зацепов в коряжнике.' : 'Надёжный универсальный крючок.',
+          image: h.image,
         };
       });
     case 'baits':
@@ -94,6 +99,7 @@ export function getShopEntriesForTab(
         id: g.id, category: 'groundbait', name: g.name, price: g.price,
         spec: `~${g.durationGameHours} ч`,
         desc: `Целевые виды: ${g.targetSpecies.map((id) => catalogs.speciesMap[id]?.name ?? id).join(', ')}.`,
+        image: g.image,
       }));
     case 'food':
       return s.campingAndFood
@@ -107,6 +113,7 @@ export function getShopEntriesForTab(
             id: f.id, category: 'food', name: f.name, price: f.price,
             spec: parts.join(' · '),
             desc: `Восстанавливает: ${parts.join(', ')}. Можно съесть или выпить прямо с берега (клик по шкале еды/воды).`,
+            image: f.image,
           };
         });
     case 'camp':
@@ -118,6 +125,7 @@ export function getShopEntriesForTab(
           desc: f.maxSleepEnergy
             ? `Позволяет спать у воды до ${f.maxSleepEnergy}% бодрости (защита от дождя ${Math.round((f.rainProtection ?? 0.6) * 100)}%).`
             : 'Позволяет варить уху на костре из рыбы в садке.',
+          image: f.image,
           alreadyOwned: state.inventory.some((i) => i.itemId === f.id && i.quantity > 0),
         }));
   }

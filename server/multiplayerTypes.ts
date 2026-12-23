@@ -3,6 +3,8 @@
  * network activity log, and authoritative shared waterbody fish pools.
  */
 
+import type { ServerEconomyState } from './economyTypes';
+
 export type TimeSlot = 'morning' | 'day' | 'evening' | 'night';
 
 export type ScreenKind = 'menu' | 'base' | 'fishing';
@@ -67,8 +69,10 @@ export interface AuthResultOk {
   readonly ok: true;
   readonly sessionId: string;
   readonly authToken: string;
+  readonly sessionSecret?: string;
   readonly account: AccountProfile;
   readonly remoteState: unknown | null;
+  readonly economy?: ServerEconomyState;
 }
 
 export interface AuthResultErr {
@@ -193,6 +197,44 @@ export interface PoolOutcomeInput {
   readonly nickname?: string | null;
 }
 
+export interface LeaderboardCatchRow {
+  readonly id: number;
+  readonly waterbodyId: string;
+  readonly sessionId: string;
+  readonly playerName: string;
+  readonly speciesId: string;
+  readonly speciesName: string;
+  readonly weightKg: number;
+  readonly createdAt: string;
+}
+
+export interface SpeciesRecordRow {
+  readonly speciesId: string;
+  readonly speciesName: string;
+  readonly playerName: string;
+  readonly waterbodyId: string;
+  readonly weightKg: number;
+  readonly createdAt: string;
+}
+
+export interface TopAnglerRow {
+  readonly sessionId: string;
+  readonly playerName: string;
+  readonly isRegistered: boolean;
+  readonly totalCaughtCount: number;
+  readonly personalBestWeightKg: number;
+  readonly personalBestSpeciesId: string | null;
+  readonly personalBestSpeciesName: string | null;
+  readonly money: number;
+}
+
+export interface LeaderboardResponse {
+  readonly generatedAt: string;
+  readonly topCatches: readonly LeaderboardCatchRow[];
+  readonly speciesRecords: readonly SpeciesRecordRow[];
+  readonly topAnglers: readonly TopAnglerRow[];
+}
+
 export interface MultiplayerStore {
   registerAccount(input: {
     sessionId: string;
@@ -249,4 +291,6 @@ export interface MultiplayerStore {
   advanceAllPools(dtDays: number): Promise<WaterbodyPoolRecord[]>;
   resetWaterbodyPool(waterbodyId: string): Promise<WaterbodyPoolRecord | null>;
   getAdminEcosystemReport(): Promise<WaterbodyAdminReport>;
+  getLeaderboard(): Promise<LeaderboardResponse>;
+  grantSessionMoney?(sessionId: string, amount: number): Promise<{ sessionId: string; money: number } | null>;
 }

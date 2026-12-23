@@ -83,19 +83,20 @@
 
 /* Classic glossy green RR 1.6 button ("Выход ▸", "Назад ▸", "Купить") */
 .rr-green-btn {
-  background: linear-gradient(180deg, #9ad14b 0%, #6ea828 52%, #4f7e18 100%);
-  border: 2px solid #2b450c;
+  background: linear-gradient(180deg, #5d9626 0%, #3f7216 55%, #2d550e 100%);
+  border: 2px solid #1b3607;
   border-radius: 5px;
-  color: #142405;
+  color: #f7fee7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
   font-weight: 800;
   font-size: 12.5px;
   padding: 5px 14px;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 5px rgba(0, 0, 0, 0.45);
 }
 
-.rr-green-btn:hover:not(:disabled) { filter: brightness(1.08); }
-.rr-green-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+.rr-green-btn:hover:not(:disabled) { filter: brightness(1.1); }
+.rr-green-btn:disabled { background: #475569; border-color: #1e293b; color: #cbd5e1; opacity: 0.78; cursor: not-allowed; }
 
 /* Shop 3-column upper deck + grassy meadow wooden category strip */
 .rr-shop-deck {

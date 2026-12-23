@@ -2,72 +2,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InMemoryMultiplayerStore } from '../server/inMemoryMultiplayerStore';
+import { InMemorySessionStore } from '../server/inMemorySessionStore';
 import { MultiplayerHub } from '../server/multiplayerHub';
 import { createAppHandler } from '../server/router';
-import type {
-  AdminStatsQuery,
-  AdminStatsResponse,
-  InitSessionInput,
-  InitSessionResult,
-  SessionRecord,
-  SessionStore,
-  SessionWithState,
-  SyncSessionInput,
-  SyncSessionResult,
-} from '../server/types';
-
-class MinimalSessionStore implements SessionStore {
-  private readonly rows = new Map<string, SessionWithState>();
-  async ping(): Promise<boolean> { return true; }
-  async initSession(input: InitSessionInput): Promise<InitSessionResult> {
-    const now = new Date().toISOString();
-    const existing = this.rows.get(input.sessionId);
-    if (existing) {
-      const updated = { ...existing, visitsCount: existing.visitsCount + 1, lastSeenAt: now };
-      this.rows.set(input.sessionId, updated);
-      const { stateJson, ...rec } = updated;
-      return { isNew: false, session: rec, remoteState: input.includeState ? stateJson : null };
-    }
-    const created: SessionWithState = {
-      sessionId: input.sessionId, accountId: null, source: input.source, playerName: input.playerName,
-      createdAt: now, lastSeenAt: now, visitsCount: 1, playSeconds: 0, money: 350, simDay: 1, simHour: 6,
-      currentNodeId: 'spot_buzuluk_bridge', totalCaughtCount: 0, keepnetCount: 0,
-      personalBestWeightKg: 0, personalBestSpeciesId: null, saveVersion: 1, stateUpdatedAt: null,
-      hasRemoteState: false, userAgent: null, locale: null, referrer: null, stateJson: input.stateJson ?? null,
-    };
-    this.rows.set(input.sessionId, created);
-    const { stateJson: _o, ...rec } = created;
-    return { isNew: true, session: rec, remoteState: null };
-  }
-  async getSession(sessionId: string, includeState: boolean): Promise<SessionWithState | null> {
-    const r = this.rows.get(sessionId);
-    return r ? (includeState ? r : { ...r, stateJson: null }) : null;
-  }
-  async syncSession(input: SyncSessionInput): Promise<SyncSessionResult> {
-    const init = await this.initSession({ sessionId: input.sessionId, playerName: input.playerName ?? 'Рыбак', source: 'browser' });
-    return { savedAt: init.session.lastSeenAt, session: init.session };
-  }
-  async renameSession(sessionId: string, playerName: string): Promise<SessionRecord | null> {
-    const r = this.rows.get(sessionId);
-    if (!r) return null;
-    const upd = { ...r, playerName };
-    this.rows.set(sessionId, upd);
-    const { stateJson: _o, ...rec } = upd;
-    return rec;
-  }
-  async getAdminStats(_query: AdminStatsQuery): Promise<AdminStatsResponse> {
-    return {
-      generatedAt: new Date().toISOString(),
-      overview: {
-        totalSessions: this.rows.size, returningSessions: 0, activeLast15m: this.rows.size,
-        activeToday: this.rows.size, newToday: this.rows.size, activeLast7d: this.rows.size,
-        totalFishCaught: 0, totalPlaySeconds: 0, avgMoney: 350, topRecordWeightKg: 0,
-        topRecordSpeciesId: null, topRecordPlayerName: null,
-      },
-      dailyActivity: [], locationBreakdown: [], sessions: [],
-    };
-  }
-}
 
 describe('Multiplayer API: Presence, Painless Auth, Chat, Network Log & Shared Pools', () => {
   let server: Server;
@@ -79,7 +16,7 @@ describe('Multiplayer API: Presence, Painless Auth, Chat, Network Log & Shared P
   const sid3 = '33333333-3333-4333-8333-333333333333';
 
   beforeAll(async () => {
-    const handler = createAppHandler(new MinimalSessionStore(), { multiplayerStore: mpStore, hub });
+    const handler = createAppHandler(new InMemorySessionStore(), { multiplayerStore: mpStore, hub });
     server = createServer((req, res) => void handler(req, res));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -217,5 +154,45 @@ describe('Multiplayer API: Presence, Painless Auth, Chat, Network Log & Shared P
     const reset = (await resetRes.json()) as { pools: Array<{ waterbodyId: string; totalCaughtCount: number; simDay: number }> };
     expect(reset.pools.find((p) => p.waterbodyId === 'buzuluk_bridge')!.totalCaughtCount).toBe(0);
     expect(reset.pools.find((p) => p.waterbodyId === 'buzuluk_bridge')!.simDay).toBe(1);
+  });
+
+  it('aggregates global leaderboard across two accounts and multiple fish species', async () => {
+    const a1 = 'aaaaaaaa-1111-4111-8111-111111111111';
+    const a2 = 'bbbbbbbb-2222-4222-8222-222222222222';
+    await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: a1, username: 'Лидер1', password: 'pw11' }),
+    });
+    await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: a2, username: 'Лидер2', password: 'pw22' }),
+    });
+
+    const catches = [
+      { sessionId: a1, playerName: 'Лидер1', waterbodyId: 'tsaplino_lake', speciesId: 'carp', weightKg: 6.4 },
+      { sessionId: a1, playerName: 'Лидер1', waterbodyId: 'buzuluk_bridge', speciesId: 'roach', weightKg: 0.45 },
+      { sessionId: a2, playerName: 'Лидер2', waterbodyId: 'mokhovets_deep', speciesId: 'zander', weightKg: 5.2 },
+      { sessionId: a2, playerName: 'Лидер2', waterbodyId: 'buzuluk_bridge', speciesId: 'roach', weightKg: 0.85 },
+    ];
+    for (const c of catches) {
+      await fetch(`${baseUrl}/api/multiplayer/events`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...c, eventKind: 'catch', nodeId: `spot_${c.waterbodyId}`, message: `поймал ${c.speciesId}` }),
+      });
+    }
+
+    const lbRes = await fetch(`${baseUrl}/api/leaderboard`);
+    expect(lbRes.status).toBe(200);
+    const lb = (await lbRes.json()) as {
+      topCatches: Array<{ playerName: string; speciesId: string; weightKg: number }>;
+      speciesRecords: Array<{ speciesId: string; playerName: string; weightKg: number }>;
+      topAnglers: Array<{ playerName: string; totalCaughtCount: number }>;
+    };
+    expect(lb.topCatches[0]?.speciesId).toBe('carp');
+    expect(lb.topCatches[0]?.playerName).toBe('Лидер1');
+    expect(lb.speciesRecords.find((s) => s.speciesId === 'roach')?.playerName).toBe('Лидер2');
+    expect(lb.speciesRecords.find((s) => s.speciesId === 'zander')?.playerName).toBe('Лидер2');
+    expect(lb.topAnglers.some((a) => a.playerName === 'Лидер1')).toBe(true);
+    expect(lb.topAnglers.some((a) => a.playerName === 'Лидер2')).toBe(true);
   });
 });

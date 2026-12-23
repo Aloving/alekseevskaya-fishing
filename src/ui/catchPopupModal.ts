@@ -3,9 +3,10 @@
  * Displays species illustration, weight, length, ЗАЧЁТ / ТРОФЕЙ stamp, value,
  * recovered embeddedGear, and Keep / Release / Live Bait actions.
  */
-import { convertFishToLiveBait, getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
+import { getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
+import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
 import { renderFishVisual } from './fishArt';
 
 export function openCatchPopupModal(params: {
@@ -14,10 +15,11 @@ export function openCatchPopupModal(params: {
   recoveredGear?: readonly string[];
   state: GameState;
   catalogs: GameCatalogs;
+  economy: EconomyService;
   onChange: () => void;
   onClose: () => void;
 }): () => void {
-  const { root, fish, recoveredGear, state, catalogs, onChange, onClose } = params;
+  const { root, fish, recoveredGear, state, catalogs, economy, onChange, onClose } = params;
   const sp = catalogs.speciesMap[fish.speciesId];
   const price = getFishSellPrice(fish, catalogs);
   const isKeepable = fish.weightKg >= (sp?.minWeightKg ?? 0) * 1.35;
@@ -56,7 +58,7 @@ export function openCatchPopupModal(params: {
     <div style="margin-top:6px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
       <span class="af-pill">Вес: <b>${fish.weightKg.toFixed(2)} кг</b></span>
       <span class="af-pill">Длина: <b>${fish.lengthCm.toFixed(1)} см</b></span>
-      <span class="af-pill money">Цена: <b>~${price} м.</b></span>
+      <span class="af-pill money">Цена: <b>~${price} ₽</b></span>
     </div>
   `;
 
@@ -88,7 +90,9 @@ export function openCatchPopupModal(params: {
   const relBtn = document.createElement('button');
   relBtn.className = 'af-btn';
   relBtn.textContent = 'Отпустить в водоём';
-  relBtn.onclick = () => {
+  relBtn.onclick = async () => {
+    relBtn.disabled = true;
+    await economy.releaseFish(state, fish.id);
     releaseKeepnetFish(state, fish.id, catalogs, createRng(state.seed + fish.id));
     state.eventFeed.unshift(`Вы отпустили ${sp?.name ?? fish.speciesId} (${fish.weightKg.toFixed(2)} кг) — рыба запомнилась в водоёме!`);
     onChange();
@@ -102,9 +106,11 @@ export function openCatchPopupModal(params: {
     const lbBtn = document.createElement('button');
     lbBtn.className = 'af-btn amber';
     lbBtn.textContent = 'На живца';
-    lbBtn.onclick = () => {
-      const res = convertFishToLiveBait(state, fish.id, catalogs);
+    lbBtn.onclick = async () => {
+      lbBtn.disabled = true;
+      const res = await economy.convertToLiveBait(state, fish.id);
       if (res.ok) state.eventFeed.unshift(`Подготовлен живец: ${res.baitName}.`);
+      else state.eventFeed.unshift(formatEconomyErrorRu(res.reason));
       onChange();
       cleanup();
       onClose();

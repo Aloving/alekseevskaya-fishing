@@ -1,6 +1,7 @@
 /**
- * Shared server-side types for player sessions, progress summaries, and analytics.
+ * Shared server-side types for player sessions, progress summaries, authoritative economy, and analytics.
  */
+import type { EconomyOpResult, EconomyTxLogInput, ServerEconomyState } from './economyTypes';
 
 export type SessionSource = 'browser' | 'extension' | 'account';
 
@@ -66,6 +67,8 @@ export interface InitSessionResult {
   readonly isNew: boolean;
   readonly session: SessionRecord;
   readonly remoteState: unknown | null;
+  readonly economy: ServerEconomyState;
+  readonly sessionSecret?: string;
 }
 
 export interface SyncSessionInput {
@@ -81,6 +84,14 @@ export interface SyncSessionInput {
 export interface SyncSessionResult {
   readonly savedAt: string;
   readonly session: SessionRecord;
+  readonly economy: ServerEconomyState;
+}
+
+export interface SessionAuthInfo {
+  readonly sessionId: string;
+  readonly isRegistered: boolean;
+  readonly authToken: string | null;
+  readonly sessionSecret: string | null;
 }
 
 export type AdminSortField = 'last_seen' | 'created' | 'caught' | 'money' | 'record' | 'visits' | 'play_seconds';
@@ -132,4 +143,10 @@ export interface SessionStore {
   syncSession(input: SyncSessionInput): Promise<SyncSessionResult>;
   renameSession(sessionId: string, playerName: string): Promise<SessionRecord | null>;
   getAdminStats(query: AdminStatsQuery): Promise<AdminStatsResponse>;
+  getSessionAuth(sessionId: string): Promise<SessionAuthInfo | null>;
+  getEconomy(sessionId: string): Promise<ServerEconomyState | null>;
+  runEconomyMutation<T extends object>(
+    sessionId: string,
+    mutator: (eco: ServerEconomyState) => { readonly result: EconomyOpResult<T>; readonly tx?: EconomyTxLogInput },
+  ): Promise<EconomyOpResult<T> | null>;
 }

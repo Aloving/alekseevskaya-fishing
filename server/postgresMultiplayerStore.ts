@@ -4,14 +4,25 @@
  */
 import type { Pool } from 'pg';
 import { generateAuthToken, generateUuid, verifyPassword } from './authCrypto';
+import {
+  cloneServerEconomy,
+  createInitialServerEconomy,
+  hydrateServerEconomy,
+  reconcileClientSync,
+  stampEconomyOntoStateJson,
+} from './economyLogic';
 import type {
   AccountProfile,
   AuthResult,
   ChatMessageRecord,
+  LeaderboardCatchRow,
+  LeaderboardResponse,
   MultiplayerStore,
   NetworkEventKind,
   NetworkEventRecord,
   PoolOutcomeInput,
+  SpeciesRecordRow,
+  TopAnglerRow,
   WaterbodyAdminReport,
   WaterbodyCatchLogEntry,
   WaterbodyCohort,
@@ -22,6 +33,7 @@ import {
   advancePoolDays,
   applyCatchOutcomeToPool,
   computePoolTotals,
+  loadServerCatalogBundle,
   seedAllWaterbodyPools,
   seedSingleWaterbodyPool,
 } from './waterbodyPoolLogic';
@@ -99,19 +111,36 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         [accountId, input.username, input.usernameLower, input.passwordHash],
       );
 
+      const existingSess = await client.query<{
+        money: number;
+        economy_json: unknown;
+        session_secret: string | null;
+      }>(
+        `SELECT money, economy_json, session_secret FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
+        [input.sessionId],
+      );
+      const baseEco = existingSess.rows[0]
+        ? hydrateServerEconomy(existingSess.rows[0].economy_json, Number(existingSess.rows[0].money))
+        : createInitialServerEconomy();
+      const { economy: reconciledEco, sanitizedState } =
+        input.stateJson !== undefined
+          ? reconcileClientSync(baseEco, input.stateJson)
+          : { economy: baseEco, sanitizedState: undefined };
+      const sessionSecret = existingSess.rows[0]?.session_secret ?? generateAuthToken();
+
       const s = input.summary;
-      const stateSerialized = input.stateJson !== undefined ? JSON.stringify(input.stateJson) : null;
+      const stateSerialized = sanitizedState !== undefined ? JSON.stringify(sanitizedState) : null;
       await client.query(
         `INSERT INTO player_sessions (
-           session_id, account_id, source, player_name, is_registered, auth_token,
+           session_id, account_id, source, player_name, is_registered, auth_token, session_secret,
            money, sim_day, sim_hour, current_node_id,
            total_caught_count, keepnet_count, personal_best_weight_kg, personal_best_species_id, save_version,
-           state_json, state_updated_at
+           state_json, state_updated_at, economy_json
          ) VALUES (
-           $1, $2, 'account', $3, TRUE, $4,
-           $5, $6, $7, $8,
-           $9, $10, $11, $12, $13,
-           $14::jsonb, CASE WHEN $14 IS NOT NULL THEN NOW() ELSE NULL END
+           $1, $2, 'account', $3, TRUE, $4, $5,
+           $6, $7, $8, $9,
+           $10, $11, $12, $13, $14,
+           $15::jsonb, CASE WHEN $15 IS NOT NULL THEN NOW() ELSE NULL END, $16::jsonb
          )
          ON CONFLICT (session_id) DO UPDATE SET
            account_id = $2,
@@ -119,24 +148,30 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
            player_name = $3,
            is_registered = TRUE,
            auth_token = $4,
+           session_secret = COALESCE(player_sessions.session_secret, $5),
+           money = $6,
+           keepnet_count = $11,
            last_seen_at = NOW(),
-           state_json = COALESCE($14::jsonb, player_sessions.state_json),
-           state_updated_at = CASE WHEN $14 IS NOT NULL THEN NOW() ELSE player_sessions.state_updated_at END`,
+           state_json = COALESCE($15::jsonb, player_sessions.state_json),
+           state_updated_at = CASE WHEN $15 IS NOT NULL THEN NOW() ELSE player_sessions.state_updated_at END,
+           economy_json = $16::jsonb`,
         [
           input.sessionId,
           accountId,
           input.username,
           authToken,
-          s?.money ?? 350,
+          sessionSecret,
+          reconciledEco.money,
           s?.simDay ?? 1,
           s?.simHour ?? 5.5,
           s?.currentNodeId ?? 'spot_buzuluk_bridge',
           s?.totalCaughtCount ?? 0,
-          s?.keepnetCount ?? 0,
+          reconciledEco.keepnet.length,
           s?.personalBestWeightKg ?? 0,
           s?.personalBestSpeciesId ?? null,
           s?.saveVersion ?? 1,
           stateSerialized,
+          JSON.stringify(reconciledEco),
         ],
       );
 
@@ -150,13 +185,15 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         ok: true,
         sessionId: input.sessionId,
         authToken,
+        sessionSecret,
         account: {
           accountId: row.account_id,
           username: row.username,
           createdAt: toIso(row.created_at),
           lastLoginAt: toIso(row.last_login_at),
         },
-        remoteState: input.stateJson ?? null,
+        remoteState: sanitizedState ?? null,
+        economy: cloneServerEconomy(reconciledEco),
       };
     } catch (err) {
       await client.query('ROLLBACK');
@@ -189,27 +226,46 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
 
       const authToken = generateAuthToken();
       await client.query(`UPDATE player_accounts SET last_login_at = NOW() WHERE account_id = $1`, [acc.account_id]);
-      const sessRes = await client.query<{ session_id: string; state_json: unknown | null }>(
-        `SELECT session_id, state_json FROM player_sessions
+      const sessRes = await client.query<{
+        session_id: string;
+        state_json: unknown | null;
+        money: number;
+        economy_json: unknown;
+        session_secret: string | null;
+      }>(
+        `SELECT session_id, state_json, money, economy_json, session_secret FROM player_sessions
          WHERE account_id = $1 ORDER BY last_seen_at DESC LIMIT 1`,
         [acc.account_id],
       );
       let sessionId = sessRes.rows[0]?.session_id;
-      const remoteState = sessRes.rows[0]?.state_json ?? null;
+      let eco = sessRes.rows[0]
+        ? hydrateServerEconomy(sessRes.rows[0].economy_json, Number(sessRes.rows[0].money))
+        : createInitialServerEconomy();
+      const sessionSecret = sessRes.rows[0]?.session_secret ?? generateAuthToken();
+      const remoteState = sessRes.rows[0]?.state_json
+        ? stampEconomyOntoStateJson(sessRes.rows[0].state_json, eco)
+        : null;
 
       if (sessionId) {
         await client.query(
           `UPDATE player_sessions
-           SET auth_token = $2, is_registered = TRUE, player_name = $3, last_seen_at = NOW(), visits_count = visits_count + 1
+           SET auth_token = $2,
+               session_secret = COALESCE(session_secret, $3),
+               economy_json = COALESCE(economy_json, $4::jsonb),
+               is_registered = TRUE,
+               player_name = $5,
+               last_seen_at = NOW(),
+               visits_count = visits_count + 1
            WHERE session_id = $1`,
-          [sessionId, authToken, acc.username],
+          [sessionId, authToken, sessionSecret, JSON.stringify(eco), acc.username],
         );
       } else {
         sessionId = generateUuid();
+        eco = createInitialServerEconomy();
         await client.query(
-          `INSERT INTO player_sessions (session_id, account_id, source, player_name, is_registered, auth_token)
-           VALUES ($1, $2, 'account', $3, TRUE, $4)`,
-          [sessionId, acc.account_id, acc.username, authToken],
+          `INSERT INTO player_sessions (session_id, account_id, source, player_name, is_registered, auth_token, session_secret, money, economy_json)
+           VALUES ($1, $2, 'account', $3, TRUE, $4, $5, $6, $7::jsonb)`,
+          [sessionId, acc.account_id, acc.username, authToken, sessionSecret, eco.money, JSON.stringify(eco)],
         );
       }
       await client.query('COMMIT');
@@ -217,6 +273,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         ok: true,
         sessionId,
         authToken,
+        sessionSecret,
         account: {
           accountId: acc.account_id,
           username: acc.username,
@@ -224,6 +281,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
           lastLoginAt: new Date().toISOString(),
         },
         remoteState,
+        economy: cloneServerEconomy(eco),
       };
     } catch (err) {
       await client.query('ROLLBACK');
@@ -486,6 +544,19 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
           biomassAfterKg,
         ],
       );
+      if (input.outcome === 'caught') {
+        await client.query(
+          `UPDATE player_sessions
+           SET total_caught_count = GREATEST(total_caught_count + 1, (
+                 SELECT COUNT(*)::int FROM waterbody_catch_log WHERE session_id = $1 AND outcome = 'caught'
+               )),
+               personal_best_weight_kg = CASE WHEN $2 > personal_best_weight_kg THEN $2 ELSE personal_best_weight_kg END,
+               personal_best_species_id = CASE WHEN $2 > personal_best_weight_kg THEN $3 ELSE personal_best_species_id END,
+               last_seen_at = NOW()
+           WHERE session_id = $1`,
+          [input.sessionId, input.weightKg, input.speciesId],
+        );
+      }
       await client.query('COMMIT');
       return { pool: record, biomassBeforeKg, biomassAfterKg };
     } catch (err) {
@@ -575,5 +646,103 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
       pools: pools.map((p) => computePoolTotals(p)),
       recentCatchLog,
     };
+  }
+
+  async getLeaderboard(): Promise<LeaderboardResponse> {
+    const bundle = loadServerCatalogBundle();
+    const spName = (id: string | null): string => (id ? bundle.speciesMap[id]?.name ?? id : '');
+    const [topRes, recRes, angRes] = await Promise.all([
+      this.pool.query<{
+        id: string;
+        waterbody_id: string;
+        session_id: string;
+        player_name: string;
+        species_id: string;
+        weight_kg: number;
+        created_at: Date;
+      }>(`
+        SELECT id, waterbody_id, session_id, player_name, species_id, weight_kg, created_at
+        FROM waterbody_catch_log
+        WHERE outcome = 'caught'
+        ORDER BY weight_kg DESC, created_at ASC
+        LIMIT 25
+      `),
+      this.pool.query<{
+        species_id: string;
+        player_name: string;
+        waterbody_id: string;
+        weight_kg: number;
+        created_at: Date;
+      }>(`
+        SELECT DISTINCT ON (species_id) species_id, player_name, waterbody_id, weight_kg, created_at
+        FROM waterbody_catch_log
+        WHERE outcome = 'caught'
+        ORDER BY species_id, weight_kg DESC, created_at ASC
+      `),
+      this.pool.query<{
+        session_id: string;
+        player_name: string;
+        is_registered: boolean;
+        total_caught_count: number;
+        personal_best_weight_kg: number;
+        personal_best_species_id: string | null;
+        money: number;
+      }>(`
+        SELECT session_id, player_name, is_registered, total_caught_count,
+               personal_best_weight_kg, personal_best_species_id, money
+        FROM player_sessions
+        WHERE total_caught_count > 0 OR personal_best_weight_kg > 0 OR is_registered = TRUE
+        ORDER BY total_caught_count DESC, personal_best_weight_kg DESC
+        LIMIT 25
+      `),
+    ]);
+
+    const topCatches: LeaderboardCatchRow[] = topRes.rows.map((r) => ({
+      id: Number(r.id),
+      waterbodyId: r.waterbody_id,
+      sessionId: r.session_id,
+      playerName: r.player_name,
+      speciesId: r.species_id,
+      speciesName: spName(r.species_id),
+      weightKg: Number(r.weight_kg),
+      createdAt: toIso(r.created_at),
+    }));
+    const speciesRecords: SpeciesRecordRow[] = recRes.rows
+      .map((r) => ({
+        speciesId: r.species_id,
+        speciesName: spName(r.species_id),
+        playerName: r.player_name,
+        waterbodyId: r.waterbody_id,
+        weightKg: Number(r.weight_kg),
+        createdAt: toIso(r.created_at),
+      }))
+      .sort((a, b) => b.weightKg - a.weightKg);
+    const topAnglers: TopAnglerRow[] = angRes.rows.map((r) => ({
+      sessionId: r.session_id,
+      playerName: r.player_name,
+      isRegistered: Boolean(r.is_registered),
+      totalCaughtCount: Number(r.total_caught_count) || 0,
+      personalBestWeightKg: Number(r.personal_best_weight_kg) || 0,
+      personalBestSpeciesId: r.personal_best_species_id,
+      personalBestSpeciesName: r.personal_best_species_id ? spName(r.personal_best_species_id) : null,
+      money: Number(r.money) || 0,
+    }));
+
+    return {
+      generatedAt: new Date().toISOString(),
+      topCatches,
+      speciesRecords,
+      topAnglers,
+    };
+  }
+
+  async grantSessionMoney(sessionId: string, amount: number): Promise<{ sessionId: string; money: number } | null> {
+    const safeAmount = Math.max(0, Math.min(10_000_000, Math.round(amount)));
+    const res = await this.pool.query<{ session_id: string; money: number }>(
+      `UPDATE player_sessions SET money = money + $2, last_seen_at = NOW() WHERE session_id = $1 RETURNING session_id, money`,
+      [sessionId, safeAmount],
+    );
+    const row = res.rows[0];
+    return row ? { sessionId: row.session_id, money: Number(row.money) } : null;
   }
 }

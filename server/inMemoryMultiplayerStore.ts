@@ -6,9 +6,13 @@ import type {
   AccountProfile,
   AuthResult,
   ChatMessageRecord,
+  LeaderboardCatchRow,
+  LeaderboardResponse,
   MultiplayerStore,
   NetworkEventRecord,
   PoolOutcomeInput,
+  SpeciesRecordRow,
+  TopAnglerRow,
   WaterbodyAdminReport,
   WaterbodyCatchLogEntry,
   WaterbodyPoolRecord,
@@ -17,6 +21,7 @@ import {
   advancePoolDays,
   applyCatchOutcomeToPool,
   computePoolTotals,
+  loadServerCatalogBundle,
   seedAllWaterbodyPools,
   seedSingleWaterbodyPool,
 } from './waterbodyPoolLogic';
@@ -227,6 +232,91 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
       generatedAt: new Date().toISOString(),
       pools: pools.map((p) => computePoolTotals(p)),
       recentCatchLog: this.catchLog.slice(0, 40),
+    };
+  }
+
+  async getLeaderboard(): Promise<LeaderboardResponse> {
+    const bundle = loadServerCatalogBundle();
+    const spName = (id: string): string => bundle.speciesMap[id]?.name ?? id;
+    const caught = this.catchLog.filter((c) => c.outcome === 'caught');
+
+    const topCatches: LeaderboardCatchRow[] = [...caught]
+      .sort((a, b) => b.weightKg - a.weightKg)
+      .slice(0, 25)
+      .map((c) => ({
+        id: c.id,
+        waterbodyId: c.waterbodyId,
+        sessionId: c.sessionId,
+        playerName: c.playerName,
+        speciesId: c.speciesId,
+        speciesName: spName(c.speciesId),
+        weightKg: c.weightKg,
+        createdAt: c.createdAt,
+      }));
+
+    const bestBySp = new Map<string, SpeciesRecordRow>();
+    for (const c of caught) {
+      const prev = bestBySp.get(c.speciesId);
+      if (!prev || c.weightKg > prev.weightKg) {
+        bestBySp.set(c.speciesId, {
+          speciesId: c.speciesId,
+          speciesName: spName(c.speciesId),
+          playerName: c.playerName,
+          waterbodyId: c.waterbodyId,
+          weightKg: c.weightKg,
+          createdAt: c.createdAt,
+        });
+      }
+    }
+    const speciesRecords = Array.from(bestBySp.values()).sort((a, b) => b.weightKg - a.weightKg);
+
+    const anglerMap = new Map<string, { sessionId: string; playerName: string; isRegistered: boolean; total: number; bestKg: number; bestSp: string | null }>();
+    for (const acc of this.accountsByLower.values()) {
+      anglerMap.set(acc.sessionId, {
+        sessionId: acc.sessionId,
+        playerName: acc.username,
+        isRegistered: true,
+        total: 0,
+        bestKg: 0,
+        bestSp: null,
+      });
+    }
+    for (const c of caught) {
+      const cur = anglerMap.get(c.sessionId) ?? {
+        sessionId: c.sessionId,
+        playerName: c.playerName,
+        isRegistered: false,
+        total: 0,
+        bestKg: 0,
+        bestSp: null,
+      };
+      cur.playerName = c.playerName;
+      cur.total += 1;
+      if (c.weightKg > cur.bestKg) {
+        cur.bestKg = c.weightKg;
+        cur.bestSp = c.speciesId;
+      }
+      anglerMap.set(c.sessionId, cur);
+    }
+    const topAnglers: TopAnglerRow[] = Array.from(anglerMap.values())
+      .sort((a, b) => b.total - a.total || b.bestKg - a.bestKg)
+      .slice(0, 25)
+      .map((a) => ({
+        sessionId: a.sessionId,
+        playerName: a.playerName,
+        isRegistered: a.isRegistered,
+        totalCaughtCount: a.total,
+        personalBestWeightKg: a.bestKg,
+        personalBestSpeciesId: a.bestSp,
+        personalBestSpeciesName: a.bestSp ? spName(a.bestSp) : null,
+        money: 0,
+      }));
+
+    return {
+      generatedAt: new Date().toISOString(),
+      topCatches,
+      speciesRecords,
+      topAnglers,
     };
   }
 }

@@ -102,7 +102,8 @@
         "maturityAgeYears": 3.5,
         "maxAgeYears": 15,
         "promoteWeightKg": 3.0
-      }
+      },
+      "image": "./assets/fish/zander.jpg"
     },
     {
       "id": "pike",
@@ -512,7 +513,8 @@
         "maturityAgeYears": 3.5,
         "maxAgeYears": 15,
         "promoteWeightKg": 1.5
-      }
+      },
+      "image": "./assets/fish/ide.jpg"
     },
     {
       "id": "gudgeon",
@@ -1013,7 +1015,8 @@
         "maturityAgeYears": 4.0,
         "maxAgeYears": 16,
         "promoteWeightKg": 2.0
-      }
+      },
+      "image": "./assets/fish/bream.jpg"
     },
     {
       "id": "silver_bream",

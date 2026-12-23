@@ -12,6 +12,7 @@ export interface LocalSessionMeta {
   readonly defaultName: string;
   readonly source: SessionSource;
   readonly authToken?: string | null;
+  readonly sessionSecret?: string | null;
   readonly accountId?: string | null;
   readonly username?: string | null;
   readonly isRegistered?: boolean;
@@ -116,6 +117,7 @@ export function getOrCreateLocalSession(
                   : generateRandomAnglerName(parsed.sessionId),
               source: parsed.source === 'extension' || parsed.source === 'account' ? parsed.source : source,
               authToken: typeof parsed.authToken === 'string' ? parsed.authToken : null,
+              sessionSecret: typeof parsed.sessionSecret === 'string' ? parsed.sessionSecret : null,
               accountId: typeof parsed.accountId === 'string' ? parsed.accountId : null,
               username: typeof parsed.username === 'string' ? parsed.username : null,
               isRegistered: Boolean(parsed.isRegistered && parsed.authToken),
@@ -137,6 +139,7 @@ export function getOrCreateLocalSession(
     defaultName: generateRandomAnglerName(sessionId),
     source,
     authToken: null,
+    sessionSecret: null,
     accountId: null,
     username: null,
     isRegistered: false,

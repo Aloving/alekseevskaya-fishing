@@ -5,7 +5,6 @@
  * Cabin upgrades, and 12-hour Barometer Forecast.
  */
 import {
-  buyCabinUpgrade,
   computeHoursUntil,
   cookFish,
   eatFood,
@@ -17,19 +16,22 @@ import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState } from '../core/types';
 import { forecastWeather, getWeatherEmoji, getWeatherLabelRu } from '../core/weather';
 import { formatSimClock } from '../core/worldMap';
+import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
 
 export function openCampingCabinModal(params: {
   root: HTMLElement;
   state: GameState;
   catalogs: GameCatalogs;
+  economy: EconomyService;
   onOpenShopFood?: () => void;
   onChange: () => void;
   onClose: () => void;
 }): () => void {
-  const { root, state, catalogs, onOpenShopFood, onChange, onClose } = params;
+  const { root, state, catalogs, economy, onOpenShopFood, onChange, onClose } = params;
   const isAtCabin = state.player.currentNodeId === 'home_cabin';
   let statusMsg = '';
   let rngTick = 1;
+  let busy = false;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'af-modal-backdrop';
@@ -206,11 +208,15 @@ export function openCampingCabinModal(params: {
         c.innerHTML = `<h4 style="color:#fef3c7">${u.name}</h4><div style="font-size:11px;color:#e7e5e4;flex:1">${u.effect}</div>`;
         const b = document.createElement('button');
         b.className = owned ? 'af-wood-btn' : 'rr-green-btn';
-        b.disabled = owned || state.player.money < u.price;
+        b.disabled = busy || owned || state.player.money < u.price;
         b.textContent = owned ? '✓ Построено' : `Построить · ${u.price} ₽`;
-        b.onclick = () => {
-          const res = buyCabinUpgrade(state, u.id, catalogs.shop);
-          statusMsg = res.ok ? `Построено: ${res.name}!` : 'Недостаточно монет.';
+        b.onclick = async () => {
+          if (busy) return;
+          busy = true;
+          render();
+          const res = await economy.buyCabinUpgrade(state, u.id);
+          busy = false;
+          statusMsg = res.ok ? `Построено: ${res.name} (−${res.spent} ₽)!` : formatEconomyErrorRu(res.reason);
           onChange();
           render();
         };

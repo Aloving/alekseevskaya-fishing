@@ -92,6 +92,7 @@ export interface SpeciesDef {
 export interface RodDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly type: RigType;
   readonly maxLoadKg: number;
   readonly lengthMeters: number;
@@ -103,6 +104,7 @@ export interface RodDef {
 export interface ReelDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly dragPowerKg: number;
   readonly retrieveSpeedMps: number;
   readonly price: number;
@@ -111,6 +113,7 @@ export interface ReelDef {
 export interface LineDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly breakLoadKg: number;
   readonly diameterMm: number;
   readonly lengthMeters: number;
@@ -120,6 +123,7 @@ export interface LineDef {
 export interface LeaderDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly breakLoadKg: number;
   readonly diameterMm: number;
   readonly antiBiteOff: boolean;
@@ -129,6 +133,7 @@ export interface LeaderDef {
 export interface HookOrToolDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly size?: number;
   readonly weedless?: boolean;
   readonly snagFactor?: number;
@@ -152,6 +157,7 @@ export interface BaitDef {
 export interface GroundbaitDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly radiusNorm: number;
   readonly durationGameHours: number;
   readonly baseBonus: number;
@@ -171,6 +177,7 @@ export interface GroundbaitFlavorDef {
 export interface FoodOrCampDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly hungerRestore?: number;
   readonly thirstRestore?: number;
   readonly energyRestore?: number;

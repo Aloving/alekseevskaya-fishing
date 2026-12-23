@@ -4,29 +4,26 @@
  * with blue selection highlight, total catch weight, Release / Live Bait / Smoke / Sell,
  * and iconic green "Выход ▸" button.
  */
-import { smokeKeepnetFish } from '../core/camping';
-import {
-  convertFishToLiveBait,
-  getFishSellPrice,
-  releaseKeepnetFish,
-  sellAllKeepnetFish,
-  sellKeepnetFish,
-} from '../core/inventory';
+import { getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
+import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
 import { renderFishVisual } from './fishArt';
 
 export function openKeepnetModal(params: {
   root: HTMLElement;
   state: GameState;
   catalogs: GameCatalogs;
+  economy: EconomyService;
   onChange: () => void;
   onReleaseFish?: (fish: KeepnetFish) => void;
+  onOpenLeaderboard?: () => void;
   onClose: () => void;
 }): () => void {
-  const { root, state, catalogs, onChange, onClose } = params;
+  const { root, state, catalogs, economy, onChange, onClose } = params;
   let statusMsg = '';
   let rngTick = 1;
+  let busy = false;
   let selectedFishId: number | null = state.keepnet.length > 0 ? state.keepnet[state.keepnet.length - 1]!.id : null;
 
   const backdrop = document.createElement('div');
@@ -43,7 +40,17 @@ export function openKeepnetModal(params: {
   const headExit = document.createElement('button');
   headExit.className = 'rr-green-btn';
   headExit.textContent = 'Выход ▸';
-  header.append(title, headExit);
+  const headActions = document.createElement('div');
+  headActions.className = 'af-row';
+  if (params.onOpenLeaderboard) {
+    const lbBtn = document.createElement('button');
+    lbBtn.className = 'af-wood-btn';
+    lbBtn.textContent = '🏆 Рекорды';
+    lbBtn.onclick = () => { backdrop.remove(); params.onOpenLeaderboard?.(); };
+    headActions.appendChild(lbBtn);
+  }
+  headActions.appendChild(headExit);
+  header.append(title, headActions);
 
   const body = document.createElement('div');
   body.className = 'af-modal-body';
@@ -156,11 +163,21 @@ export function openKeepnetModal(params: {
     if (selFish) {
       const relBtn = document.createElement('button');
       relBtn.className = 'af-wood-btn';
+      relBtn.disabled = busy;
       relBtn.textContent = 'Выпустить';
-      relBtn.onclick = () => {
-        const res = releaseKeepnetFish(state, selFish.id, catalogs, createRng(state.seed + selFish.id + rngTick++));
-        if (res.ok) params.onReleaseFish?.(selFish);
-        statusMsg = res.ok ? 'Рыба выпущена в водоём и запомнилась в экосистеме!' : 'Ошибка.';
+      relBtn.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        render();
+        const srv = await economy.releaseFish(state, selFish.id);
+        busy = false;
+        if (srv.ok) {
+          releaseKeepnetFish(state, selFish.id, catalogs, createRng(state.seed + selFish.id + rngTick++));
+          params.onReleaseFish?.(selFish);
+          statusMsg = 'Рыба выпущена в водоём и запомнилась в экосистеме!';
+        } else {
+          statusMsg = formatEconomyErrorRu(srv.reason);
+        }
         onChange();
         render();
       };
@@ -169,10 +186,15 @@ export function openKeepnetModal(params: {
       if (selSp?.canBeLiveBait && !selFish.smoked) {
         const lbBtn = document.createElement('button');
         lbBtn.className = 'af-wood-btn';
+        lbBtn.disabled = busy;
         lbBtn.textContent = 'На живца';
-        lbBtn.onclick = () => {
-          const res = convertFishToLiveBait(state, selFish.id, catalogs);
-          statusMsg = res.ok ? `Подготовлен живец: ${res.baitName}` : 'Нельзя сделать живца.';
+        lbBtn.onclick = async () => {
+          if (busy) return;
+          busy = true;
+          render();
+          const res = await economy.convertToLiveBait(state, selFish.id);
+          busy = false;
+          statusMsg = res.ok ? `Подготовлен живец: ${res.baitName}` : formatEconomyErrorRu(res.reason);
           onChange();
           render();
         };
@@ -182,10 +204,15 @@ export function openKeepnetModal(params: {
       if (canSmoke && !selFish.smoked) {
         const smBtn = document.createElement('button');
         smBtn.className = 'af-wood-btn';
+        smBtn.disabled = busy;
         smBtn.textContent = 'Закоптить (+35%)';
-        smBtn.onclick = () => {
-          const res = smokeKeepnetFish(state, selFish.id);
-          statusMsg = res.ok ? 'Рыба закопчена во дворе (+35% к цене)!' : 'Ошибка.';
+        smBtn.onclick = async () => {
+          if (busy) return;
+          busy = true;
+          render();
+          const res = await economy.smokeFish(state, selFish.id);
+          busy = false;
+          statusMsg = res.ok ? 'Рыба закопчена во дворе (+35% к цене)!' : formatEconomyErrorRu(res.reason);
           onChange();
           render();
         };
@@ -194,10 +221,15 @@ export function openKeepnetModal(params: {
 
       const sellBtn = document.createElement('button');
       sellBtn.className = 'rr-green-btn';
+      sellBtn.disabled = busy;
       sellBtn.textContent = `Продать (${getFishSellPrice(selFish, catalogs)} ₽)`;
-      sellBtn.onclick = () => {
-        const res = sellKeepnetFish(state, selFish.id, catalogs);
-        statusMsg = res.ok ? `Продано за +${res.earned} ₽.` : 'Ошибка.';
+      sellBtn.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        render();
+        const res = await economy.sellFish(state, selFish.id);
+        busy = false;
+        statusMsg = res.ok ? `Продано за +${res.earned} ₽.` : formatEconomyErrorRu(res.reason);
         onChange();
         render();
       };
@@ -208,11 +240,15 @@ export function openKeepnetModal(params: {
     footerRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
     const sellAllBtn = document.createElement('button');
     sellAllBtn.className = 'af-wood-btn';
-    sellAllBtn.disabled = state.keepnet.length === 0;
+    sellAllBtn.disabled = busy || state.keepnet.length === 0;
     sellAllBtn.textContent = `Продать всё (${totalVal} ₽)`;
-    sellAllBtn.onclick = () => {
-      const res = sellAllKeepnetFish(state, catalogs);
-      statusMsg = `Продано ${res.count} шт на сумму +${res.earned} ₽!`;
+    sellAllBtn.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      render();
+      const res = await economy.sellAllFish(state);
+      busy = false;
+      statusMsg = res.ok ? `Продано ${res.count} шт на сумму +${res.earned} ₽!` : formatEconomyErrorRu(res.reason);
       onChange();
       render();
     };

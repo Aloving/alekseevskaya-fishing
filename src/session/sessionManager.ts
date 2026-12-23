@@ -4,6 +4,8 @@
 import type { GameState } from '../core/types';
 import { deserializeGameState, serializeGameState } from '../storage';
 import { AuthApiClient, type AuthApiResult } from './authClient';
+import { applyAuthoritativeEconomy, isAuthoritativeEconomySnapshot, type EconomyAuthCredentials } from './economyApiClient';
+import { EconomyService } from './economyService';
 import { extractProgressSummary, SessionApiClient, type FetchLike, type SessionSyncStatus } from './sessionApiClient';
 import {
   getBrowserLocalStorage, getOrCreateLocalSession, saveLocalSessionMeta, SessionScopedStorageAdapter,
@@ -38,6 +40,7 @@ export class SessionManager {
   meta: LocalSessionMeta;
   readonly isNewLocal: boolean;
   readonly storage: SessionScopedStorageAdapter;
+  readonly economy: EconomyService;
   private readonly kv: KeyValueStorage | null;
   private readonly api: SessionApiClient;
   private readonly auth: AuthApiClient;
@@ -65,9 +68,26 @@ export class SessionManager {
     this.minSyncIntervalMs = opts.minSyncIntervalMs ?? 12_000;
     this.nowMs = opts.nowMs ?? (() => Date.now());
     this.lastPlayTickMs = this.nowMs();
+    this.economy = new EconomyService(
+      {
+        getSessionId: () => this.meta.sessionId,
+        getCredentials: () => this.getCredentials(),
+        saveLocalState: (st) => {
+          this.latestState = st;
+          this.storage.save(serializeGameState(st));
+          this.lastSyncedFingerprint = this.buildFingerprint(st);
+        },
+        onReconciled: () => this.onStatusChange?.(),
+      },
+      { apiBaseUrl: opts.apiBaseUrl, fetchFn: opts.fetchFn },
+    );
   }
 
   getAuthToken(): string | null { return this.meta.authToken ?? null; }
+
+  getCredentials(): EconomyAuthCredentials {
+    return { authToken: this.meta.authToken ?? null, sessionSecret: this.meta.sessionSecret ?? null };
+  }
 
   getSnapshot(state?: GameState): SessionStatusSnapshot {
     const curState = state ?? this.latestState;
@@ -112,12 +132,17 @@ export class SessionManager {
     this.lastSyncAttemptMs = this.nowMs();
     this.lastPlayTickMs = this.nowMs();
     this.syncStatus = 'synced';
+    if (res.sessionSecret) this.updateMeta({ sessionSecret: res.sessionSecret });
     if (includeState && res.remoteState && typeof res.remoteState === 'object') {
       const restored = deserializeGameState(JSON.stringify(res.remoteState));
-      if (restored) { this.storage.save(serializeGameState(restored)); hooks?.onRemoteHydrate?.(restored); }
-    } else if (res.session.playerName && this.storage.hadLocalSave() && state.player.name === 'Рыбак') {
-      state.player.name = res.session.playerName;
-      this.storage.save(serializeGameState(state));
+      if (restored) {
+        if (isAuthoritativeEconomySnapshot(res.economy)) applyAuthoritativeEconomy(restored, res.economy);
+        this.storage.save(serializeGameState(restored));
+        hooks?.onRemoteHydrate?.(restored);
+      }
+    } else {
+      if (res.session.playerName && this.storage.hadLocalSave() && state.player.name === 'Рыбак') state.player.name = res.session.playerName;
+      if (isAuthoritativeEconomySnapshot(res.economy)) { applyAuthoritativeEconomy(state, res.economy); this.storage.save(serializeGameState(state)); }
     }
     this.lastSyncedFingerprint = this.buildFingerprint(state);
     this.onStatusChange?.();
@@ -128,12 +153,15 @@ export class SessionManager {
     const res = await this.auth.register(this.meta.sessionId, username.trim(), password, state);
     if (res.ok) {
       state.player.name = res.account.username;
+      if (isAuthoritativeEconomySnapshot(res.economy)) applyAuthoritativeEconomy(state, res.economy);
       this.storage.save(serializeGameState(state));
-      this.updateMeta({ authToken: res.authToken, accountId: res.account.accountId, username: res.account.username, isRegistered: true, source: 'account', savePromptDeclined: false });
-      this.syncStatus = 'synced';
-      this.lastSyncedAt = new Date(this.nowMs()).toISOString();
-      this.lastSyncedFingerprint = this.buildFingerprint(state);
-      this.onStatusChange?.();
+      this.updateMeta({
+        authToken: res.authToken, sessionSecret: res.sessionSecret ?? this.meta.sessionSecret ?? null,
+        accountId: res.account.accountId, username: res.account.username,
+        isRegistered: true, source: 'account', savePromptDeclined: false,
+      });
+      this.syncStatus = 'synced'; this.lastSyncedAt = new Date(this.nowMs()).toISOString();
+      this.lastSyncedFingerprint = this.buildFingerprint(state); this.onStatusChange?.();
     }
     return res;
   }
@@ -141,16 +169,25 @@ export class SessionManager {
   async login(username: string, password: string, onHydrate?: (restored: GameState) => void): Promise<AuthApiResult> {
     const res = await this.auth.login(username.trim(), password);
     if (res.ok) {
-      this.updateMeta({ authToken: res.authToken, accountId: res.account.accountId, username: res.account.username, isRegistered: true, source: 'account', savePromptDeclined: false });
+      this.updateMeta({
+        sessionId: res.sessionId || this.meta.sessionId, authToken: res.authToken,
+        sessionSecret: res.sessionSecret ?? this.meta.sessionSecret ?? null,
+        accountId: res.account.accountId, username: res.account.username,
+        isRegistered: true, source: 'account', savePromptDeclined: false,
+      });
       if (res.remoteState && typeof res.remoteState === 'object') {
         const restored = deserializeGameState(JSON.stringify(res.remoteState));
-        if (restored) { restored.player.name = res.account.username; this.storage.save(serializeGameState(restored)); this.latestState = restored; onHydrate?.(restored); }
+        if (restored) {
+          restored.player.name = res.account.username;
+          if (isAuthoritativeEconomySnapshot(res.economy)) applyAuthoritativeEconomy(restored, res.economy);
+          this.storage.save(serializeGameState(restored)); this.latestState = restored; onHydrate?.(restored);
+        }
       } else if (this.latestState) {
         this.latestState.player.name = res.account.username;
+        if (isAuthoritativeEconomySnapshot(res.economy)) applyAuthoritativeEconomy(this.latestState, res.economy);
         this.storage.save(serializeGameState(this.latestState));
       }
-      this.syncStatus = 'synced';
-      this.onStatusChange?.();
+      this.syncStatus = 'synced'; this.onStatusChange?.();
     }
     return res;
   }
@@ -196,9 +233,13 @@ export class SessionManager {
     const delta = this.consumePlaySeconds();
     this.syncStatus = 'syncing';
     this.onStatusChange?.();
-    const res = await this.api.syncSession(this.meta.sessionId, state, delta, this.meta.source);
+    const res = await this.api.syncSession(this.meta.sessionId, state, delta, this.meta.source, this.getCredentials());
     this.inFlight = false;
     if (!res || !res.ok) { this.syncStatus = 'offline'; this.onStatusChange?.(); return false; }
+    if (isAuthoritativeEconomySnapshot(res.economy)) {
+      applyAuthoritativeEconomy(state, res.economy);
+      this.storage.save(serializeGameState(state));
+    }
     this.visitsCount = Math.max(this.visitsCount, res.session.visitsCount);
     this.lastSyncedAt = res.savedAt;
     this.lastSyncedFingerprint = this.buildFingerprint(state);
@@ -213,7 +254,7 @@ export class SessionManager {
     state.player.name = cleaned;
     this.latestState = state;
     this.storage.save(serializeGameState(state));
-    let synced = await this.api.renameSession(this.meta.sessionId, cleaned);
+    let synced = await this.api.renameSession(this.meta.sessionId, cleaned, this.getCredentials());
     if (!synced) synced = await this.syncNow(state);
     else { this.lastSyncedAt = new Date(this.nowMs()).toISOString(); this.lastSyncedFingerprint = this.buildFingerprint(state); this.syncStatus = 'synced'; this.onStatusChange?.(); }
     return { ok: true, name: cleaned, synced };
@@ -221,7 +262,7 @@ export class SessionManager {
 
   flushBeacon(state?: GameState): void {
     const st = state ?? this.latestState;
-    if (st) this.api.syncSessionBeacon(this.meta.sessionId, st, this.consumePlaySeconds(), this.meta.source);
+    if (st) this.api.syncSessionBeacon(this.meta.sessionId, st, this.consumePlaySeconds(), this.meta.source, this.getCredentials());
   }
 
   private bindBrowserLifecycle(): void {

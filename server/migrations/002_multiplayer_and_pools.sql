@@ -91,3 +91,6 @@ CREATE INDEX IF NOT EXISTS idx_waterbody_catch_log_created
 
 CREATE INDEX IF NOT EXISTS idx_waterbody_catch_log_wb
   ON waterbody_catch_log (waterbody_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_waterbody_catch_log_outcome_weight
+  ON waterbody_catch_log (outcome, weight_kg DESC);

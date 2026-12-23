@@ -6,6 +6,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { renderAdminDashboardHtml } from './adminPage';
+import { authorizeSessionAccess, handleEconomyRoute } from './economyRoutes';
 import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
 import { MultiplayerHub } from './multiplayerHub';
 import { handleMultiplayerRoute } from './multiplayerRoutes';
@@ -56,7 +57,7 @@ export interface RouterOptions {
 function setCors(res: ServerResponse, origin: string): void {
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token, X-Session-Secret');
 }
 
 function sendJson(res: ServerResponse, status: number, payload: unknown): void {
@@ -195,9 +196,19 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         return;
       }
 
+      const handledEconomy = await handleEconomyRoute(req, res, url, {
+        store,
+        mpStore,
+        sendJson,
+        readJsonBody,
+      });
+      if (handledEconomy) return;
+
       const handledMp = await handleMultiplayerRoute(req, res, url, {
+        store,
         mpStore,
         hub,
+        hasAdminToken: Boolean(adminToken),
         sendJson,
         readJsonBody,
         parseSummary,
@@ -260,6 +271,17 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         }
 
         if (!action && method === 'GET') {
+          const auth = await authorizeSessionAccess({
+            req,
+            sessionId,
+            store,
+            mpStore,
+            requireGuestSecret: false,
+          });
+          if (!auth.ok && auth.status !== 404) {
+            sendJson(res, auth.status, { ok: false, error: auth.error });
+            return;
+          }
           const includeState = url.searchParams.get('includeState') !== 'false';
           const session = await store.getSession(sessionId, includeState);
           if (!session) {
@@ -272,6 +294,18 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
 
         if (action === 'sync' && (method === 'PUT' || method === 'POST')) {
           const body = await readJsonBody(req);
+          const auth = await authorizeSessionAccess({
+            req,
+            sessionId,
+            store,
+            mpStore,
+            body,
+            requireGuestSecret: false,
+          });
+          if (!auth.ok && auth.status !== 404) {
+            sendJson(res, auth.status, { ok: false, error: auth.error });
+            return;
+          }
           const summary = parseSummary(body['summary']);
           if (!summary) {
             sendJson(res, 400, { ok: false, error: 'INVALID_SUMMARY' });
@@ -292,6 +326,18 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
 
         if (action === 'profile' && method === 'PATCH') {
           const body = await readJsonBody(req);
+          const auth = await authorizeSessionAccess({
+            req,
+            sessionId,
+            store,
+            mpStore,
+            body,
+            requireGuestSecret: false,
+          });
+          if (!auth.ok) {
+            sendJson(res, auth.status, { ok: false, error: auth.error });
+            return;
+          }
           if (typeof body['playerName'] !== 'string' || !body['playerName'].trim()) {
             sendJson(res, 400, { ok: false, error: 'INVALID_PLAYER_NAME' });
             return;

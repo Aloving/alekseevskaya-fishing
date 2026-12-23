@@ -4,6 +4,7 @@
  *   Main Menu (Screenshot #2) <-> Base/Club (Screenshot #3) <-> Fishing Scene (Screenshot #1)
  */
 import { type ExternalWeatherSync, GameController } from './app/gameController';
+import { createGameUiFacade, type GameUiFacade } from './app/gameUiFacade';
 import { createMultiplayerWiring } from './app/mountMultiplayerWiring';
 import { getBestEchoSounder } from './core/inventory';
 import type { GameState, StorageAdapter } from './core/types';
@@ -35,6 +36,7 @@ export interface FishingHandle {
   readonly destroy: () => void;
   readonly getState: () => GameState;
   readonly openMap: () => void;
+  readonly ui: GameUiFacade;
 }
 
 export function mountAlekseevskayaFishing(
@@ -59,7 +61,7 @@ export function mountAlekseevskayaFishing(
     ...options,
     storage: options.storage ?? session.storage,
     onPersist: (st, immediate) => session.notifySaved(st, { immediate }),
-    onCatch: (fish, gear) => { holds.resetAll(); modals.openCatchPopup(fish, gear); },
+    onCatch: (fish, gear) => { holds.resetAll(); void session.economy.registerCatch(ctrl.state, fish).then(() => syncUi()); modals.openCatchPopup(fish, gear); },
     onEvents: (evs, wbId) => mp.reportGameEvents(evs, wbId),
   });
 
@@ -99,6 +101,7 @@ export function mountAlekseevskayaFishing(
   };
 
   const modals = new ModalRouter(frame, ctrl, {
+    economy: session.economy,
     onSync: syncUi,
     onNavigateScreen: setScreen,
     getSettings: () => ({ fullscreen, muted: ctrl.sound.isMuted(), showDepthOverlay }),
@@ -112,6 +115,7 @@ export function mountAlekseevskayaFishing(
     onDeclineSavePrompt: () => session.declineSavePrompt(),
     onReleaseFish: (fish) => mp.reportRelease(fish),
     onForceSync: async () => { ctrl.persist(true); const ok = await session.syncNow(ctrl.state); syncUi(); return ok; },
+    apiBaseUrl: options.apiBaseUrl,
   });
   const mp = createMultiplayerWiring({
     apiBaseUrl: options.apiBaseUrl, ctrl, session, getScreen: () => screen,
@@ -168,8 +172,10 @@ export function mountAlekseevskayaFishing(
   });
 
   const baseScreen = new BaseClubScreen(() => ctrl.state, catalogs, {
+    economy: session.economy,
     onOpenShop: () => modals.openShop(),
     onOpenKeepnet: () => modals.openKeepnet(),
+    onOpenLeaderboard: () => modals.openLeaderboard(),
     onOpenCabin: () => { ctrl.state.player.currentNodeId = 'home_cabin'; modals.openCamp(); },
     onOpenMap: () => modals.openMap(),
     onGoFish: goToFishing,
@@ -255,6 +261,11 @@ export function mountAlekseevskayaFishing(
 
   window.addEventListener('resize', resizeCanvas);
 
+  const ui = createGameUiFacade({
+    ctrl, session, modals, mp, setScreen, syncUi,
+    getDepthOverlay: () => showDepthOverlay,
+    setDepthOverlay: (on) => { showDepthOverlay = on; hudOverlay.setDepthActive(on); },
+  });
   setScreen(screen);
   mp.start();
   void session.bootstrap(ctrl.state, {
@@ -263,16 +274,11 @@ export function mountAlekseevskayaFishing(
   });
   rafId = requestAnimationFrame(loop);
 
-  return {
-    getState: () => ctrl.state,
-    openMap: () => modals.openMap(),
+  return { getState: () => ctrl.state, openMap: () => modals.openMap(), ui,
     destroy: () => {
-      destroyed = true;
-      cancelAnimationFrame(rafId);
+      destroyed = true; cancelAnimationFrame(rafId);
       modals.close(); chumOverlay.destroy(); coachBanner.destroy(); mp.destroy(); unbindKeys(); unbindCanvas();
-      ctrl.persist(true); session.destroy(ctrl.state);
-      window.removeEventListener('resize', resizeCanvas);
-      shell.remove();
+      ctrl.persist(true); session.destroy(ctrl.state); window.removeEventListener('resize', resizeCanvas); shell.remove();
     },
   };
 }

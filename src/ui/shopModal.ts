@@ -5,12 +5,8 @@
  * - Bottom grassy meadow strip with wooden category tiles (including dedicated Food & Water tab!),
  *   wallet balance, and classic green "Назад ▸" button.
  */
-import {
-  buyShopItem,
-  claimDailyStarterKit,
-  sellAllKeepnetFish,
-} from '../core/inventory';
 import type { GameCatalogs, GameState } from '../core/types';
+import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
 import { renderShopItemArt } from './shopArt';
 import { getShopEntriesForTab, SHOP_TABS, type ShopEntry, type ShopTab } from './shopEntries';
 
@@ -20,14 +16,16 @@ export function openShopModal(params: {
   root: HTMLElement;
   state: GameState;
   catalogs: GameCatalogs;
+  economy: EconomyService;
   initialTab?: ShopTab;
   onChange: () => void;
   onClose: () => void;
 }): () => void {
-  const { root, state, catalogs, onChange, onClose } = params;
+  const { root, state, catalogs, economy, onChange, onClose } = params;
   let activeTab: ShopTab = params.initialTab ?? 'baits';
   let selectedId = '';
   let statusMsg = '';
+  let busy = false;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'af-modal-backdrop';
@@ -55,15 +53,13 @@ export function openShopModal(params: {
   backdrop.appendChild(modal);
   root.appendChild(backdrop);
 
-  function buyEntry(e: ShopEntry): void {
-    const res = buyShopItem(state, catalogs.shop, e.category, e.id);
-    statusMsg = res.ok
-      ? `Куплено: ${res.name} (−${res.spent} ₽).`
-      : res.reason === 'NOT_ENOUGH_MONEY'
-        ? 'Недостаточно монет!'
-        : res.reason === 'ALREADY_OWNED'
-          ? 'Этот предмет уже есть в рюкзаке.'
-          : 'Не удалось купить.';
+  async function buyEntry(e: ShopEntry): Promise<void> {
+    if (busy) return;
+    busy = true;
+    render();
+    const res = await economy.buyShopItem(state, e.category, e.id);
+    busy = false;
+    statusMsg = res.ok ? `Куплено: ${res.name} (−${res.spent} ₽).` : formatEconomyErrorRu(res.reason);
     onChange();
     render();
   }
@@ -113,31 +109,39 @@ export function openShopModal(params: {
     if (sel) {
       const buyBtn = document.createElement('button');
       buyBtn.className = 'rr-green-btn';
-      buyBtn.disabled = Boolean(sel.alreadyOwned) || state.player.money < sel.price;
+      buyBtn.disabled = busy || Boolean(sel.alreadyOwned) || state.player.money < sel.price;
       buyBtn.textContent = sel.alreadyOwned ? 'Уже куплено ✓' : `Купить · ${sel.price} ₽`;
-      buyBtn.onclick = () => buyEntry(sel);
+      buyBtn.onclick = () => void buyEntry(sel);
       leftBtns.appendChild(buyBtn);
     }
 
     const kitReady = state.player.lastDailyKitDay < state.player.simDay;
     const kitBtn = document.createElement('button');
     kitBtn.className = 'af-wood-btn';
-    kitBtn.disabled = !kitReady;
+    kitBtn.disabled = busy || !kitReady;
     kitBtn.textContent = kitReady ? '🎁 Бесплатный набор (1×/день)' : 'Набор получен сегодня';
-    kitBtn.onclick = () => {
-      const res = claimDailyStarterKit(state, catalogs.shop);
-      statusMsg = res.ok ? res.summary : 'Бесплатный набор сегодня уже получен.';
+    kitBtn.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      render();
+      const res = await economy.claimDailyKit(state);
+      busy = false;
+      statusMsg = res.ok ? res.summary : formatEconomyErrorRu(res.reason);
       onChange();
       render();
     };
 
     const sellAllBtn = document.createElement('button');
     sellAllBtn.className = 'af-wood-btn';
-    sellAllBtn.disabled = state.keepnet.length === 0;
+    sellAllBtn.disabled = busy || state.keepnet.length === 0;
     sellAllBtn.textContent = `🐟 Продать улов (${state.keepnet.length} шт)`;
-    sellAllBtn.onclick = () => {
-      const res = sellAllKeepnetFish(state, catalogs);
-      statusMsg = `Продано ${res.count} шт на сумму +${res.earned} ₽!`;
+    sellAllBtn.onclick = async () => {
+      if (busy) return;
+      busy = true;
+      render();
+      const res = await economy.sellAllFish(state);
+      busy = false;
+      statusMsg = res.ok ? `Продано ${res.count} шт на сумму +${res.earned} ₽!` : formatEconomyErrorRu(res.reason);
       onChange();
       render();
     };
@@ -164,7 +168,7 @@ export function openShopModal(params: {
       row.className = e.id === selectedId ? 'rr-list-item selected' : 'rr-list-item';
       row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e.name}</span><span style="flex-shrink:0;">${e.price}₽</span>`;
       row.onclick = () => { selectedId = e.id; render(); };
-      row.ondblclick = () => buyEntry(e);
+      row.ondblclick = () => void buyEntry(e);
       listbox.appendChild(row);
     }
 

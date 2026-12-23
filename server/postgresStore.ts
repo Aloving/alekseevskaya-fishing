@@ -1,8 +1,17 @@
 /**
- * PostgreSQL implementation of SessionStore.
- * Uses strictly parameterized queries and keeps extracted progress columns in sync with JSONB state.
+ * PostgreSQL implementation of SessionStore with transactional authoritative economy
+ * (FOR UPDATE row locking, monotonic sync reconciliation, per-session secrets, and tx audit ledger).
  */
 import type { Pool } from 'pg';
+import { generateAuthToken } from './authCrypto';
+import {
+  cloneServerEconomy,
+  createInitialServerEconomy,
+  hydrateServerEconomy,
+  reconcileClientSync,
+  stampEconomyOntoStateJson,
+} from './economyLogic';
+import type { EconomyOpResult, EconomyTxLogInput, ServerEconomyState } from './economyTypes';
 import type {
   AdminOverview,
   AdminSortField,
@@ -12,6 +21,7 @@ import type {
   InitSessionInput,
   InitSessionResult,
   LocationBreakdownItem,
+  SessionAuthInfo,
   SessionRecord,
   SessionSource,
   SessionStore,
@@ -45,6 +55,9 @@ interface SessionDbRow {
   locale: string | null;
   referrer: string | null;
   state_json?: unknown;
+  economy_json?: unknown;
+  session_secret?: string | null;
+  auth_token?: string | null;
 }
 
 const SESSION_COLUMNS = `
@@ -122,21 +135,46 @@ export class PostgresSessionStore implements SessionStore {
     try {
       await client.query('BEGIN');
       const existingRes = await client.query<SessionDbRow>(
-        `SELECT ${SESSION_COLUMNS}${input.includeState ? ', state_json' : ''} FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
+        `SELECT ${SESSION_COLUMNS}, state_json, economy_json, session_secret FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
         [input.sessionId],
       );
 
       if (existingRes.rows[0]) {
+        const row = existingRes.rows[0];
+        const eco = hydrateServerEconomy(row.economy_json, Number(row.money));
+        let issuedSecret: string | undefined;
+        let nextSecret = row.session_secret ?? null;
+        if (!nextSecret) {
+          nextSecret = generateAuthToken();
+          issuedSecret = nextSecret;
+        }
+        const needEcoBackfill = !row.economy_json;
+        const stampedState = row.state_json ? stampEconomyOntoStateJson(row.state_json, eco) : null;
+
         const updatedRes = await client.query<SessionDbRow>(
           `UPDATE player_sessions
            SET visits_count = visits_count + 1,
                last_seen_at = NOW(),
-               user_agent = COALESCE($2, user_agent),
-               locale = COALESCE($3, locale),
-               referrer = COALESCE($4, referrer)
+               money = $2,
+               keepnet_count = $3,
+               economy_json = CASE WHEN $4 THEN $5::jsonb ELSE economy_json END,
+               session_secret = COALESCE(session_secret, $6),
+               user_agent = COALESCE($7, user_agent),
+               locale = COALESCE($8, locale),
+               referrer = COALESCE($9, referrer)
            WHERE session_id = $1
            RETURNING ${SESSION_COLUMNS}`,
-          [input.sessionId, input.meta?.userAgent ?? null, input.meta?.locale ?? null, input.meta?.referrer ?? null],
+          [
+            input.sessionId,
+            eco.money,
+            eco.keepnet.length,
+            needEcoBackfill,
+            JSON.stringify(eco),
+            nextSecret,
+            input.meta?.userAgent ?? null,
+            input.meta?.locale ?? null,
+            input.meta?.referrer ?? null,
+          ],
         );
         await client.query(
           `INSERT INTO session_events (session_id, event_type, payload) VALUES ($1, 'session_resume', $2::jsonb)`,
@@ -147,43 +185,55 @@ export class PostgresSessionStore implements SessionStore {
         return {
           isNew: false,
           session: mapRow(updated),
-          remoteState: input.includeState ? (existingRes.rows[0].state_json ?? null) : null,
+          remoteState: input.includeState ? stampedState : null,
+          economy: cloneServerEconomy(eco),
+          ...(issuedSecret ? { sessionSecret: issuedSecret } : {}),
         };
       }
 
+      // Brand-new session: ALWAYS start with server-authoritative starter economy (350 ₽, starter gear)
+      const baseEco = createInitialServerEconomy();
+      const { economy: initialEco, sanitizedState } =
+        input.stateJson !== undefined
+          ? reconcileClientSync(baseEco, input.stateJson)
+          : { economy: baseEco, sanitizedState: undefined };
+      const sessionSecret = generateAuthToken();
       const s = input.summary;
-      const stateSerialized = input.stateJson !== undefined ? JSON.stringify(input.stateJson) : null;
+      const stateSerialized = sanitizedState !== undefined ? JSON.stringify(sanitizedState) : null;
+
       const insertedRes = await client.query<SessionDbRow>(
         `INSERT INTO player_sessions (
            session_id, source, player_name,
            money, sim_day, sim_hour, current_node_id,
            total_caught_count, keepnet_count,
            personal_best_weight_kg, personal_best_species_id, save_version,
-           state_json, state_updated_at,
+           state_json, state_updated_at, economy_json, session_secret,
            user_agent, locale, referrer
          ) VALUES (
            $1, $2, $3,
            $4, $5, $6, $7,
            $8, $9,
            $10, $11, $12,
-           $13::jsonb, CASE WHEN $13 IS NOT NULL THEN NOW() ELSE NULL END,
-           $14, $15, $16
+           $13::jsonb, CASE WHEN $13 IS NOT NULL THEN NOW() ELSE NULL END, $14::jsonb, $15,
+           $16, $17, $18
          )
          RETURNING ${SESSION_COLUMNS}`,
         [
           input.sessionId,
           input.source,
           input.playerName,
-          s?.money ?? 350,
+          initialEco.money,
           s?.simDay ?? 1,
           s?.simHour ?? 5.5,
           s?.currentNodeId ?? 'spot_buzuluk_bridge',
           s?.totalCaughtCount ?? 0,
-          s?.keepnetCount ?? 0,
+          initialEco.keepnet.length,
           s?.personalBestWeightKg ?? 0,
           s?.personalBestSpeciesId ?? null,
           s?.saveVersion ?? 1,
           stateSerialized,
+          JSON.stringify(initialEco),
+          sessionSecret,
           input.meta?.userAgent ?? null,
           input.meta?.locale ?? null,
           input.meta?.referrer ?? null,
@@ -194,7 +244,13 @@ export class PostgresSessionStore implements SessionStore {
         [input.sessionId, JSON.stringify({ source: input.source, playerName: input.playerName })],
       );
       await client.query('COMMIT');
-      return { isNew: true, session: mapRow(insertedRes.rows[0]!), remoteState: null };
+      return {
+        isNew: true,
+        session: mapRow(insertedRes.rows[0]!),
+        remoteState: null,
+        economy: cloneServerEconomy(initialEco),
+        sessionSecret,
+      };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -205,74 +261,217 @@ export class PostgresSessionStore implements SessionStore {
 
   async getSession(sessionId: string, includeState: boolean): Promise<SessionWithState | null> {
     const res = await this.pool.query<SessionDbRow>(
-      `SELECT ${SESSION_COLUMNS}${includeState ? ', state_json' : ''} FROM player_sessions WHERE session_id = $1`,
+      `SELECT ${SESSION_COLUMNS}${includeState ? ', state_json, economy_json' : ''} FROM player_sessions WHERE session_id = $1`,
       [sessionId],
     );
     const row = res.rows[0];
     if (!row) return null;
-    return { ...mapRow(row), stateJson: includeState ? (row.state_json ?? null) : null };
+    const stateOut = includeState && row.state_json
+      ? stampEconomyOntoStateJson(row.state_json, hydrateServerEconomy(row.economy_json, Number(row.money)))
+      : null;
+    return { ...mapRow(row), stateJson: includeState ? stateOut : null };
+  }
+
+  async getSessionAuth(sessionId: string): Promise<SessionAuthInfo | null> {
+    const res = await this.pool.query<{
+      session_id: string;
+      is_registered: boolean;
+      auth_token: string | null;
+      session_secret: string | null;
+    }>(
+      `SELECT session_id, is_registered, auth_token, session_secret FROM player_sessions WHERE session_id = $1`,
+      [sessionId],
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      sessionId: r.session_id,
+      isRegistered: Boolean(r.is_registered),
+      authToken: r.auth_token ?? null,
+      sessionSecret: r.session_secret ?? null,
+    };
+  }
+
+  async getEconomy(sessionId: string): Promise<ServerEconomyState | null> {
+    const res = await this.pool.query<{ money: number; economy_json: unknown }>(
+      `SELECT money, economy_json FROM player_sessions WHERE session_id = $1`,
+      [sessionId],
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return hydrateServerEconomy(r.economy_json, Number(r.money));
+  }
+
+  async runEconomyMutation<T extends object>(
+    sessionId: string,
+    mutator: (eco: ServerEconomyState) => { readonly result: EconomyOpResult<T>; readonly tx?: EconomyTxLogInput },
+  ): Promise<EconomyOpResult<T> | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const res = await client.query<{ money: number; economy_json: unknown; state_json: unknown }>(
+        `SELECT money, economy_json, state_json FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
+        [sessionId],
+      );
+      const row = res.rows[0];
+      if (!row) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const eco = hydrateServerEconomy(row.economy_json, Number(row.money));
+      const { result, tx } = mutator(eco);
+      if (!result.ok) {
+        // Still backfill economy_json if legacy row lacked it, then commit/return authoritative snapshot
+        await client.query('ROLLBACK');
+        return result;
+      }
+
+      const stampedState = row.state_json ? stampEconomyOntoStateJson(row.state_json, eco) : null;
+      await client.query(
+        `UPDATE player_sessions
+         SET money = $2,
+             keepnet_count = $3,
+             economy_json = $4::jsonb,
+             state_json = COALESCE($5::jsonb, state_json),
+             state_updated_at = NOW(),
+             last_seen_at = NOW()
+         WHERE session_id = $1`,
+        [
+          sessionId,
+          eco.money,
+          eco.keepnet.length,
+          JSON.stringify(eco),
+          stampedState !== null ? JSON.stringify(stampedState) : null,
+        ],
+      );
+
+      if (tx) {
+        await client.query(
+          `INSERT INTO economy_transactions (session_id, tx_type, money_delta, money_after, item_id, category, details)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+          [
+            sessionId,
+            tx.txType,
+            tx.moneyDelta,
+            tx.moneyAfter,
+            tx.itemId ?? null,
+            tx.category ?? null,
+            tx.details ? JSON.stringify(tx.details) : null,
+          ],
+        );
+      }
+
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async syncSession(input: SyncSessionInput): Promise<SyncSessionResult> {
-    const delta = Math.max(0, Math.min(300, Math.round(input.playSecondsDelta ?? 0)));
-    const s = input.summary;
-    const stateSerialized = input.stateJson !== undefined ? JSON.stringify(input.stateJson) : null;
-    const res = await this.pool.query<SessionDbRow>(
-      `INSERT INTO player_sessions (
-         session_id, source, player_name, play_seconds,
-         money, sim_day, sim_hour, current_node_id,
-         total_caught_count, keepnet_count,
-         personal_best_weight_kg, personal_best_species_id, save_version,
-         state_json, state_updated_at, user_agent, locale, referrer
-       ) VALUES (
-         $1, $2, $3, $4,
-         $5, $6, $7, $8,
-         $9, $10,
-         $11, $12, $13,
-         $14::jsonb, CASE WHEN $14 IS NOT NULL THEN NOW() ELSE NULL END,
-         $15, $16, $17
-       )
-       ON CONFLICT (session_id) DO UPDATE SET
-         last_seen_at = NOW(),
-         player_name = COALESCE($18, player_sessions.player_name),
-         play_seconds = player_sessions.play_seconds + $4,
-         money = $5,
-         sim_day = $6,
-         sim_hour = $7,
-         current_node_id = $8,
-         total_caught_count = $9,
-         keepnet_count = $10,
-         personal_best_weight_kg = $11,
-         personal_best_species_id = $12,
-         save_version = $13,
-         state_json = COALESCE($14::jsonb, player_sessions.state_json),
-         state_updated_at = CASE WHEN $14 IS NOT NULL THEN NOW() ELSE player_sessions.state_updated_at END,
-         user_agent = COALESCE($15, player_sessions.user_agent),
-         locale = COALESCE($16, player_sessions.locale)
-       RETURNING ${SESSION_COLUMNS}`,
-      [
-        input.sessionId,
-        input.source ?? 'browser',
-        input.playerName ?? 'Рыбак',
-        delta,
-        s.money,
-        s.simDay,
-        s.simHour,
-        s.currentNodeId,
-        s.totalCaughtCount,
-        s.keepnetCount,
-        s.personalBestWeightKg,
-        s.personalBestSpeciesId,
-        s.saveVersion,
-        stateSerialized,
-        input.meta?.userAgent ?? null,
-        input.meta?.locale ?? null,
-        input.meta?.referrer ?? null,
-        input.playerName ?? null,
-      ],
-    );
-    const session = mapRow(res.rows[0]!);
-    return { savedAt: session.stateUpdatedAt ?? session.lastSeenAt, session };
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const delta = Math.max(0, Math.min(300, Math.round(input.playSecondsDelta ?? 0)));
+      const s = input.summary;
+
+      const existingRes = await client.query<{
+        money: number;
+        economy_json: unknown;
+        session_secret: string | null;
+      }>(
+        `SELECT money, economy_json, session_secret FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
+        [input.sessionId],
+      );
+
+      const baseEco = existingRes.rows[0]
+        ? hydrateServerEconomy(existingRes.rows[0].economy_json, Number(existingRes.rows[0].money))
+        : createInitialServerEconomy();
+
+      const { economy: reconciledEco, sanitizedState } =
+        input.stateJson !== undefined
+          ? reconcileClientSync(baseEco, input.stateJson)
+          : { economy: baseEco, sanitizedState: undefined };
+
+      const stateSerialized = sanitizedState !== undefined ? JSON.stringify(sanitizedState) : null;
+      const newSecret = existingRes.rows[0]?.session_secret ?? generateAuthToken();
+
+      const res = await client.query<SessionDbRow>(
+        `INSERT INTO player_sessions (
+           session_id, source, player_name, play_seconds,
+           money, sim_day, sim_hour, current_node_id,
+           total_caught_count, keepnet_count,
+           personal_best_weight_kg, personal_best_species_id, save_version,
+           state_json, state_updated_at, economy_json, session_secret,
+           user_agent, locale, referrer
+         ) VALUES (
+           $1, $2, $3, $4,
+           $5, $6, $7, $8,
+           $9, $10,
+           $11, $12, $13,
+           $14::jsonb, CASE WHEN $14 IS NOT NULL THEN NOW() ELSE NULL END, $15::jsonb, $16,
+           $17, $18, $19
+         )
+         ON CONFLICT (session_id) DO UPDATE SET
+           last_seen_at = NOW(),
+           player_name = COALESCE($20, player_sessions.player_name),
+           play_seconds = player_sessions.play_seconds + $4,
+           money = $5,
+           sim_day = $6,
+           sim_hour = $7,
+           current_node_id = $8,
+           total_caught_count = $9,
+           keepnet_count = $10,
+           personal_best_weight_kg = $11,
+           personal_best_species_id = $12,
+           save_version = $13,
+           state_json = COALESCE($14::jsonb, player_sessions.state_json),
+           state_updated_at = CASE WHEN $14 IS NOT NULL THEN NOW() ELSE player_sessions.state_updated_at END,
+           economy_json = $15::jsonb,
+           session_secret = COALESCE(player_sessions.session_secret, $16),
+           user_agent = COALESCE($17, player_sessions.user_agent),
+           locale = COALESCE($18, player_sessions.locale)
+         RETURNING ${SESSION_COLUMNS}`,
+        [
+          input.sessionId,
+          input.source ?? 'browser',
+          input.playerName ?? 'Рыбак',
+          delta,
+          reconciledEco.money,
+          s.simDay,
+          s.simHour,
+          s.currentNodeId,
+          s.totalCaughtCount,
+          reconciledEco.keepnet.length,
+          s.personalBestWeightKg,
+          s.personalBestSpeciesId,
+          s.saveVersion,
+          stateSerialized,
+          JSON.stringify(reconciledEco),
+          newSecret,
+          input.meta?.userAgent ?? null,
+          input.meta?.locale ?? null,
+          input.meta?.referrer ?? null,
+          input.playerName ?? null,
+        ],
+      );
+      await client.query('COMMIT');
+      const session = mapRow(res.rows[0]!);
+      return {
+        savedAt: session.stateUpdatedAt ?? session.lastSeenAt,
+        session,
+        economy: cloneServerEconomy(reconciledEco),
+      };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async renameSession(sessionId: string, playerName: string): Promise<SessionRecord | null> {

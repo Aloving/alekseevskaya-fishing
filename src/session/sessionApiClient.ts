@@ -3,6 +3,7 @@
  */
 import type { GameState } from '../core/types';
 import { serializeGameState } from '../storage';
+import type { AuthoritativeEconomySnapshot, EconomyAuthCredentials } from './economyApiClient';
 import type { LocalSessionMeta, SessionSource } from './sessionIdentity';
 
 export type SessionSyncStatus = 'idle' | 'syncing' | 'synced' | 'offline';
@@ -32,12 +33,15 @@ export interface InitSessionApiResponse {
   readonly isNew: boolean;
   readonly session: RemoteSessionInfo;
   readonly remoteState: unknown | null;
+  readonly economy?: AuthoritativeEconomySnapshot;
+  readonly sessionSecret?: string;
 }
 
 export interface SyncSessionApiResponse {
   readonly ok: boolean;
   readonly savedAt: string;
   readonly session: RemoteSessionInfo;
+  readonly economy?: AuthoritativeEconomySnapshot;
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -115,11 +119,19 @@ export class SessionApiClient {
     }
   }
 
+  private buildAuthHeaders(creds?: EconomyAuthCredentials): Record<string, string> {
+    const h: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (creds?.authToken) h['Authorization'] = `Bearer ${creds.authToken}`;
+    if (creds?.sessionSecret) h['X-Session-Secret'] = creds.sessionSecret;
+    return h;
+  }
+
   async syncSession(
     sessionId: string,
     state: GameState,
     playSecondsDelta: number,
     source: SessionSource,
+    creds?: EconomyAuthCredentials,
   ): Promise<SyncSessionApiResponse | null> {
     if (!this.fetchFn) return null;
     try {
@@ -133,7 +145,7 @@ export class SessionApiClient {
       };
       const res = await this.fetchFn(this.url(`/api/sessions/${encodeURIComponent(sessionId)}/sync`), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.buildAuthHeaders(creds),
         body: JSON.stringify(payload),
       });
       if (!res.ok) return null;
@@ -148,6 +160,7 @@ export class SessionApiClient {
     state: GameState,
     playSecondsDelta: number,
     source: SessionSource,
+    creds?: EconomyAuthCredentials,
   ): boolean {
     if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') return false;
     try {
@@ -158,6 +171,8 @@ export class SessionApiClient {
         summary: extractProgressSummary(state),
         state: JSON.parse(serializeGameState(state)) as unknown,
         meta: collectBrowserMeta(),
+        ...(creds?.authToken ? { authToken: creds.authToken } : {}),
+        ...(creds?.sessionSecret ? { sessionSecret: creds.sessionSecret } : {}),
       });
       const blob = new Blob([payload], { type: 'application/json' });
       return navigator.sendBeacon(this.url(`/api/sessions/${encodeURIComponent(sessionId)}/sync`), blob);
@@ -166,12 +181,12 @@ export class SessionApiClient {
     }
   }
 
-  async renameSession(sessionId: string, playerName: string): Promise<boolean> {
+  async renameSession(sessionId: string, playerName: string, creds?: EconomyAuthCredentials): Promise<boolean> {
     if (!this.fetchFn) return false;
     try {
       const res = await this.fetchFn(this.url(`/api/sessions/${encodeURIComponent(sessionId)}/profile`), {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.buildAuthHeaders(creds),
         body: JSON.stringify({ playerName }),
       });
       return res.ok;

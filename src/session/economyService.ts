@@ -1,0 +1,151 @@
+/**
+ * High-level server-authoritative economy service used by Shop, Cabin, Keepnet, Base, and Catch UIs.
+ * Every purchase, upgrade, fish sale, smoking, live-bait conversion, daily kit claim, and catch registration
+ * executes on the backend and reconciles local GameState to the server's authoritative snapshot.
+ * Never falls back to unverified client-side money/item minting when the server rejects or is unreachable.
+ */
+import type { GameState, ItemCategory, KeepnetFish } from '../core/types';
+import {
+  applyAuthoritativeEconomy,
+  EconomyApiClient,
+  type EconomyAuthCredentials,
+} from './economyApiClient';
+import type { FetchLike } from './sessionApiClient';
+
+export interface EconomyContextProvider {
+  readonly getSessionId: () => string;
+  readonly getCredentials: () => EconomyAuthCredentials;
+  readonly saveLocalState: (state: GameState) => void;
+  readonly onReconciled?: () => void;
+}
+
+export class EconomyService {
+  private readonly api: EconomyApiClient;
+
+  constructor(
+    private readonly ctx: EconomyContextProvider,
+    opts?: { readonly apiBaseUrl?: string; readonly fetchFn?: FetchLike },
+  ) {
+    this.api = new EconomyApiClient(opts?.apiBaseUrl, opts?.fetchFn);
+  }
+
+  private reconcile(state: GameState, economy: Parameters<typeof applyAuthoritativeEconomy>[1] | undefined): void {
+    if (!economy) return;
+    applyAuthoritativeEconomy(state, economy);
+    this.ctx.saveLocalState(state);
+    this.ctx.onReconciled?.();
+  }
+
+  async buyShopItem(
+    state: GameState,
+    category: ItemCategory,
+    itemId: string,
+  ): Promise<{ readonly ok: true; readonly spent: number; readonly name: string } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.buyShopItem(this.ctx.getSessionId(), category, itemId, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true, spent: res.spent, name: res.name };
+  }
+
+  async buyCabinUpgrade(
+    state: GameState,
+    upgradeId: string,
+  ): Promise<{ readonly ok: true; readonly spent: number; readonly name: string } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.buyCabinUpgrade(this.ctx.getSessionId(), upgradeId, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true, spent: res.spent, name: res.name };
+  }
+
+  async sellFish(
+    state: GameState,
+    fishId: number,
+  ): Promise<{ readonly ok: true; readonly earned: number } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.sellFish(this.ctx.getSessionId(), fishId, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true, earned: res.earned };
+  }
+
+  async sellAllFish(
+    state: GameState,
+  ): Promise<{ readonly ok: true; readonly count: number; readonly earned: number } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.sellAllFish(this.ctx.getSessionId(), this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true, count: res.count, earned: res.earned };
+  }
+
+  async smokeFish(
+    state: GameState,
+    fishId: number,
+  ): Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.smokeFish(this.ctx.getSessionId(), fishId, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true };
+  }
+
+  async convertToLiveBait(
+    state: GameState,
+    fishId: number,
+  ): Promise<{ readonly ok: true; readonly baitId: string; readonly baitName: string } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.convertToLiveBait(this.ctx.getSessionId(), fishId, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true, baitId: res.baitId, baitName: res.baitName };
+  }
+
+  async releaseFish(
+    state: GameState,
+    fishId: number,
+  ): Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.releaseFish(this.ctx.getSessionId(), fishId, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true };
+  }
+
+  async claimDailyKit(
+    state: GameState,
+  ): Promise<{ readonly ok: true; readonly grantedRod: boolean; readonly summary: string } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.claimDailyKit(this.ctx.getSessionId(), state.player.simDay, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    // Auto-equip granted free rod into slot 0 if slot 0 has no rod
+    if (res.grantedRod && !state.rigSlots[0].rodInstanceId) {
+      const freeRod = state.inventory.find((i) => i.category === 'rod' && i.itemId === 'rod_bamboo_free');
+      if (freeRod) {
+        state.rigSlots[0].rodInstanceId = freeRod.instanceId;
+        this.ctx.saveLocalState(state);
+      }
+    }
+    return { ok: true, grantedRod: res.grantedRod, summary: res.summary };
+  }
+
+  async registerCatch(
+    state: GameState,
+    fish: KeepnetFish,
+  ): Promise<{ readonly ok: true; readonly fish: KeepnetFish } | { readonly ok: false; readonly reason: string }> {
+    const res = await this.api.registerCatch(this.ctx.getSessionId(), fish, this.ctx.getCredentials());
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true, fish: res.fish };
+  }
+}
+
+export function formatEconomyErrorRu(reason: string): string {
+  switch (reason) {
+    case 'NOT_ENOUGH_MONEY': return 'Недостаточно монет на серверном счёте!';
+    case 'ALREADY_OWNED': return 'Этот предмет или улучшение уже куплено.';
+    case 'COOLDOWN_ACTIVE': return 'Бесплатный набор сегодня уже получен.';
+    case 'FISH_NOT_FOUND': return 'Рыба не найдена в серверном садке.';
+    case 'SMOKER_REQUIRED': return 'Сначала постройте коптильню в домике.';
+    case 'ALREADY_SMOKED': return 'Эта рыба уже закопчена.';
+    case 'NOT_LIVE_BAIT_SPECIES': return 'Из этой рыбы нельзя сделать живца.';
+    case 'SERVER_UNAVAILABLE': return 'Нет связи с сервером — операции с магазином и деньгами недоступны оффлайн.';
+    case 'AUTH_TOKEN_REQUIRED':
+    case 'SESSION_SECRET_REQUIRED': return 'Ошибка авторизации сессии — обновите страницу или войдите в аккаунт.';
+    default: return 'Сервер отклонил операцию.';
+  }
+}

@@ -3,6 +3,7 @@
  */
 import type { GameState } from '../core/types';
 import { serializeGameState } from '../storage';
+import type { AuthoritativeEconomySnapshot } from './economyApiClient';
 import { extractProgressSummary, type FetchLike } from './sessionApiClient';
 
 export interface AuthAccountInfo {
@@ -16,8 +17,10 @@ export interface AuthResponseOk {
   readonly ok: true;
   readonly sessionId: string;
   readonly authToken: string;
+  readonly sessionSecret?: string;
   readonly account: AuthAccountInfo;
   readonly remoteState: unknown | null;
+  readonly economy?: AuthoritativeEconomySnapshot;
 }
 
 export interface AuthResponseErr {
@@ -43,8 +46,10 @@ interface RawAuthJson {
   readonly ok?: boolean;
   readonly sessionId?: string;
   readonly authToken?: string;
+  readonly sessionSecret?: string;
   readonly account?: AuthAccountInfo;
   readonly remoteState?: unknown | null;
+  readonly economy?: AuthoritativeEconomySnapshot;
   readonly error?: string;
 }
 
@@ -88,8 +93,10 @@ export class AuthApiClient {
         ok: true,
         sessionId: json.sessionId ?? '',
         authToken: json.authToken,
+        sessionSecret: json.sessionSecret,
         account: json.account,
         remoteState: json.remoteState ?? null,
+        economy: json.economy,
       };
     } catch {
       return { ok: false, error: 'OFFLINE' };
@@ -112,8 +119,10 @@ export class AuthApiClient {
         ok: true,
         sessionId: json.sessionId ?? '',
         authToken: json.authToken,
+        sessionSecret: json.sessionSecret,
         account: json.account,
         remoteState: json.remoteState ?? null,
+        economy: json.economy,
       };
     } catch {
       return { ok: false, error: 'OFFLINE' };

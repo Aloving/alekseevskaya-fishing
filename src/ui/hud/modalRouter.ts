@@ -6,12 +6,14 @@ import type { GameController } from '../../app/gameController';
 import type { KeepnetFish } from '../../core/types';
 import { findWorldNode } from '../../core/worldMap';
 import type { AuthApiResult } from '../../session/authClient';
+import type { EconomyService } from '../../session/economyService';
 import type { SessionStatusSnapshot } from '../../session/sessionManager';
 import { openSandboxModal } from '../../tools/sandbox/sandboxView';
 import { openCampingCabinModal } from '../campingCabinModal';
 import { openCatchPopupModal } from '../catchPopupModal';
 import { openInventoryModal } from '../inventoryView';
 import { openKeepnetModal } from '../keepnetModal';
+import { openLeaderboardModal } from '../leaderboardModal';
 import { openPlayerMenuModal } from '../playerMenuModal';
 import { openProvisionsModal } from '../provisionsModal';
 import { openSavePromptModal } from '../savePromptModal';
@@ -21,6 +23,7 @@ import { openTackleTuneModal } from '../tackleTuneModal';
 import { openWorldMapModal } from '../worldMapView';
 
 export interface ModalRouterHooks {
+  readonly economy: EconomyService;
   readonly onSync: () => void;
   readonly onNavigateScreen: (mode: 'menu' | 'base' | 'fishing') => void;
   readonly getSettings: () => SettingsState;
@@ -34,6 +37,7 @@ export interface ModalRouterHooks {
   readonly onDeclineSavePrompt?: () => void;
   readonly onReleaseFish?: (fish: KeepnetFish) => void;
   readonly onForceSync?: () => Promise<boolean>;
+  readonly apiBaseUrl?: string;
 }
 
 export class ModalRouter {
@@ -132,7 +136,9 @@ export class ModalRouter {
       root: this.root,
       state: this.controller.state,
       catalogs: this.controller.catalogs,
+      economy: this.hooks.economy,
       onReleaseFish: this.hooks.onReleaseFish,
+      onOpenLeaderboard: () => this.openLeaderboard(),
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
       onClose: () => { this.activeCleanup = null; },
     });
@@ -144,6 +150,7 @@ export class ModalRouter {
       root: this.root,
       state: this.controller.state,
       catalogs: this.controller.catalogs,
+      economy: this.hooks.economy,
       onOpenShopFood: () => this.openShop('food'),
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
       onClose: () => { this.activeCleanup = null; },
@@ -156,6 +163,7 @@ export class ModalRouter {
       root: this.root,
       state: this.controller.state,
       catalogs: this.controller.catalogs,
+      economy: this.hooks.economy,
       initialTab,
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
       onClose: () => { this.activeCleanup = null; },
@@ -233,6 +241,16 @@ export class ModalRouter {
     });
   }
 
+  openLeaderboard(): void {
+    this.close();
+    this.activeCleanup = openLeaderboardModal({
+      root: this.root,
+      catalogs: this.controller.catalogs,
+      apiBaseUrl: this.hooks.apiBaseUrl,
+      onClose: () => { this.activeCleanup = null; },
+    });
+  }
+
   openCatchPopup(fish: KeepnetFish, recoveredGear: readonly string[]): void {
     this.close();
     this.isCatchModal = true;
@@ -242,6 +260,7 @@ export class ModalRouter {
       recoveredGear,
       state: this.controller.state,
       catalogs: this.controller.catalogs,
+      economy: this.hooks.economy,
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
       onClose: () => { this.activeCleanup = null; this.isCatchModal = false; this.hooks.onSync(); },
     });

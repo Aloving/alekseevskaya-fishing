@@ -58,7 +58,7 @@ export class RrHudOverlay {
 
     const toolStrip = document.createElement('div');
     toolStrip.className = 'af-row';
-    toolStrip.style.marginTop = '5px';
+    toolStrip.style.cssText = 'margin-top:5px;flex-wrap:nowrap;gap:4px;';
     this.btnDepth = this.mkMiniBtn('Слой дна [O]', () => {
       const on = cb.onToggleDepthMap();
       this.setDepthActive(on);
@@ -207,7 +207,7 @@ export class RrHudOverlay {
     this.waterFill.style.width = `${Math.round(state.player.thirst)}%`;
 
     const selGb = getSelectedGroundbait(state);
-    this.btnChum.textContent = selGb ? `🥣 Прикорм (${selGb.portions}) [B]` : '🥣 Прикорм [B]';
+    this.btnChum.textContent = selGb ? `🥣 Прикорм (${selGb.portions})` : '🥣 Прикорм [B]';
     this.btnChum.title = selGb
       ? `Выбрана: ${selGb.name} (${selGb.portions} ш.) — нажмите, чтобы выбрать место на воде`
       : 'Прикормка не выбрана — соберите и выберите в рюкзаке [I]';

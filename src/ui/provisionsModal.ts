@@ -109,8 +109,8 @@ export function openProvisionsModal(params: {
           'background:rgba(35,23,12,0.82);border:1px solid #9c7244;border-radius:6px;padding:8px;display:flex;align-items:center;gap:8px;';
         const thumb = document.createElement('div');
         thumb.className = 'rr-showcase';
-        thumb.style.cssText = 'width:54px;height:44px;flex-shrink:0;padding:2px;';
-        thumb.innerHTML = renderShopItemArt('food', item.itemId);
+        thumb.style.cssText = 'width:54px;height:54px;flex-shrink:0;padding:2px;overflow:hidden;';
+        thumb.innerHTML = renderShopItemArt('food', item.itemId, def?.image, def?.name);
 
         const info = document.createElement('div');
         info.style.cssText = 'flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;';
@@ -121,7 +121,8 @@ export function openProvisionsModal(params: {
         const useBtn = document.createElement('button');
         useBtn.className = 'rr-green-btn';
         useBtn.style.padding = '3px 9px';
-        useBtn.textContent = def?.thirstRestore && !def?.hungerRestore ? 'Выпить' : 'Съесть';
+        const isDrink = item.itemId.startsWith('drink_') || (def?.thirstRestore ?? 0) > (def?.hungerRestore ?? 0);
+        useBtn.textContent = isDrink ? 'Выпить' : 'Съесть';
         useBtn.onclick = () => {
           const res = eatFood(state, item.itemId, catalogs.shop);
           statusMsg = res.ok ? res.message : 'Не удалось употребить.';

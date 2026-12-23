@@ -143,6 +143,6 @@ export function renderInventoryPreviewSvg(
   if (category === 'bait') {
     return renderBaitVisualByMeta({ id: itemId, name, category: baitCategory, image }, 'preview');
   }
-  if (category === 'rod') return renderVerticalRodSvg(itemId);
+  if (category === 'rod') return image ? renderShopItemArt(category, itemId, image, name) : renderVerticalRodSvg(itemId);
   return renderShopItemArt(category, itemId, image, name);
 }

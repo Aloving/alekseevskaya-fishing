@@ -16,6 +16,10 @@ export function renderShopItemArt(
     return renderBaitVisualByMeta({ id: itemId, name, image }, 'shop');
   }
 
+  if (image) {
+    return `<img class="af-shop-art-img" src="${image}" alt="${name ?? itemId}" style="display:block;width:100%;height:100%;max-width:196px;max-height:146px;object-fit:contain;border-radius:6px;background:#f7f1e3;" />`;
+  }
+
   if (category === 'rod') {
     const color = itemId.includes('bamboo') ? '#b45309' : itemId.includes('spin') ? '#0369a1' : '#1e293b';
     return `<svg viewBox="0 0 220 130" width="210" height="124">

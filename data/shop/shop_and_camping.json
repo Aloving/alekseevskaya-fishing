@@ -530,7 +530,8 @@
       "hungerRestore": 30,
       "thirstRestore": 30,
       "energyRestore": 10,
-      "price": 35
+      "price": 35,
+      "image": "./assets/shop/food_bread_tea.jpg"
     },
     {
       "id": "food_boiled_eggs",
@@ -560,14 +561,16 @@
       "hungerRestore": 12,
       "thirstRestore": 78,
       "energyRestore": 18,
-      "price": 55
+      "price": 55,
+      "image": "./assets/shop/drink_kvas.jpg"
     },
     {
       "id": "food_tushonka",
       "name": "Тушёнка с кашей",
       "hungerRestore": 65,
       "energyRestore": 15,
-      "price": 95
+      "price": 95,
+      "image": "./assets/shop/food_tushonka.jpg"
     },
     {
       "id": "food_campfire_ukha",

@@ -3,11 +3,11 @@
  * Wooden cabins by the pond, left olive status panel (wallet, watch, weekday),
  * Tier 1 active glass medallions, Tier 2 locked online medallions, and bottom status bar.
  */
-import { sellAllKeepnetFish } from '../../core/inventory';
 import type { GameCatalogs, GameState } from '../../core/types';
 import { getWeatherEmoji, getWeatherLabelRu } from '../../core/weather';
 import { formatSimClock } from '../../core/worldMap';
 import type { OnlinePlayerPresence } from '../../multiplayer/multiplayerTypes';
+import { formatEconomyErrorRu, type EconomyService } from '../../session/economyService';
 
 const WEEKDAYS_RU = [
   'Воскресенье',
@@ -20,8 +20,10 @@ const WEEKDAYS_RU = [
 ] as const;
 
 export interface BaseClubCallbacks {
+  readonly economy: EconomyService;
   readonly onOpenShop: () => void;
   readonly onOpenKeepnet: () => void;
+  readonly onOpenLeaderboard?: () => void;
   readonly onOpenCabin: () => void;
   readonly onOpenMap: () => void;
   readonly onGoFish: () => void;
@@ -106,12 +108,16 @@ export class BaseClubScreen {
             this.footerHint.textContent = 'Садок пуст — сначала наловите рыбы на водоёме!';
             return;
           }
-          const res = sellAllKeepnetFish(st, this.catalogs);
-          this.footerHint.textContent = `Продано ${res.count} шт на сумму +${res.earned} ₽!`;
-          cb.onStateMutated();
+          void cb.economy.sellAllFish(st).then((res) => {
+            this.footerHint.textContent = res.ok
+              ? `Продано ${res.count} шт на сумму +${res.earned} ₽!`
+              : formatEconomyErrorRu(res.reason);
+            cb.onStateMutated();
+          });
         },
       },
       { icon: '🏆', label: 'Трофеи и копчение', hint: 'Открыть садок, зачётные трофеи и коптильню (+35% к цене)', onClick: cb.onOpenKeepnet },
+      { icon: '📊', label: 'Рекорды', hint: 'Лидерборд сервера: крупнейшие уловы, рекорды по видам и лучшие рыбаки', onClick: cb.onOpenLeaderboard },
       { icon: '🏡', label: 'Мой домик', hint: 'Сон до 100%, печь, сундук на 100 слотов, коптильня и барометр на 12 ч', onClick: cb.onOpenCabin },
     ];
 

@@ -19,7 +19,7 @@ import { renderDepthOverlay } from './depthVisualizer';
 import { WATER_BOTTOM_RATIO, WATER_TOP_RATIO, waterNormToScreen } from './sceneMath';
 import { paintSkyAndFarBank } from './skyAndBankPainter';
 import { paintShorelineAndRods, paintUserPins } from './tacklePainter';
-import { paintWaterSurface } from './waterPainter';
+import { isOpenWaterVisual, paintWaterSurface } from './waterPainter';
 
 export {
   WATER_BOTTOM_RATIO,
@@ -57,18 +57,43 @@ function drawSubtlePhotoRipplesAndChum(
   waterTopRatio: number,
   nowMs: number,
   state: GameState,
+  waterbody: WaterbodyConfig,
+  baked: BakedBathymetry,
   eco: WaterbodyEcosystem,
 ): void {
   const top = h * waterTopRatio;
   const waterH = h * (WATER_BOTTOM_RATIO - waterTopRatio);
   const wind = state.weather.windSpeedMps;
+  const isRainy = state.weather.condition === 'rain' || state.weather.condition === 'storm';
+  const isStorm = state.weather.condition === 'storm';
 
   ctx.fillStyle = 'rgba(255,255,255,0.11)';
   for (let i = 0; i < 18; i++) {
-    const t = i / 18;
-    const ry = top + 12 + t * (waterH - 18);
+    const ny = i / 18;
+    const ry = top + 12 + ny * (waterH - 18);
     const rx = ((i * 211 + nowMs * (0.012 + wind * 0.003)) % (w + 100)) - 50;
-    ctx.fillRect(rx, ry, 18 + t * 34, 1.2);
+    const rw = 18 + ny * 34;
+    const midNx = clamp((rx + rw * 0.5) / Math.max(1, w), 0, 1);
+    if (!isOpenWaterVisual(baked, waterbody, midNx, ny)) continue;
+    ctx.fillRect(rx, ry, rw, 1.2);
+  }
+
+  // Open-water raindrop splash rings (never drawn over foreground reeds)
+  if (isRainy) {
+    const drops = isStorm ? 14 : 9;
+    for (let i = 0; i < drops; i++) {
+      const slot = Math.floor(nowMs / 1100 + i * 0.43);
+      const nx = 0.24 + ((i * 0.31 + slot * 0.17) % 0.5);
+      const ny = 0.14 + ((i * 0.41 + slot * 0.23) % 0.72);
+      if (!isOpenWaterVisual(baked, waterbody, nx, ny)) continue;
+      const phase = (nowMs * 0.0014 + i * 0.37) % 1;
+      const { sx, sy } = waterNormToScreen(nx, ny, w, h, waterTopRatio);
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, phase * 13, phase * 5, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(224,242,254,${(1 - phase) * 0.36})`;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
   }
 
   const curHours = getCurrentSimHours(state);
@@ -108,10 +133,10 @@ export function renderFishingScene(params: FishingSceneRenderParams): void {
       condition: state.weather.condition,
       nowMs,
     });
-    drawSubtlePhotoRipplesAndChum(ctx, width, height, waterTopRatio, nowMs, state, eco);
+    drawSubtlePhotoRipplesAndChum(ctx, width, height, waterTopRatio, nowMs, state, waterbody, baked, eco);
   } else {
     paintSkyAndFarBank(ctx, width, height, state.player.simHour, waterbody, isRainy, isStorm, nowMs);
-    paintWaterSurface(ctx, width, height, nowMs, state, waterbody, eco);
+    paintWaterSurface(ctx, width, height, nowMs, state, waterbody, eco, baked);
   }
 
   if (params.showDepthOverlay) {
@@ -169,15 +194,16 @@ export function renderFishingScene(params: FishingSceneRenderParams): void {
   }
 
   if (isRainy) {
-    ctx.strokeStyle = isStorm ? 'rgba(203, 235, 255, 0.52)' : 'rgba(186, 230, 253, 0.34)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = isStorm ? 'rgba(203, 235, 255, 0.48)' : 'rgba(186, 230, 253, 0.32)';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    const count = isStorm ? 120 : 75;
+    const windSlant = clamp(state.weather.windSpeedMps * 1.15, 3, 14);
+    const count = isStorm ? 115 : 70;
     for (let i = 0; i < count; i++) {
-      const rx = ((i * 97 + nowMs * 0.25) % (width + 60)) - 30;
-      const ry = ((i * 59 + nowMs * 0.92) % (height + 40)) - 20;
+      const rx = ((i * 97 + nowMs * (0.18 + windSlant * 0.012)) % (width + 60)) - 30;
+      const ry = ((i * 59 + nowMs * 0.88) % (height + 40)) - 20;
       ctx.moveTo(rx, ry);
-      ctx.lineTo(rx - (isStorm ? 10 : 5), ry + (isStorm ? 22 : 14));
+      ctx.lineTo(rx - windSlant, ry + (isStorm ? 22 : 14));
     }
     ctx.stroke();
   }
