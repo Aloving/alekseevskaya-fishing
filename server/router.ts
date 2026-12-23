@@ -7,6 +7,10 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { ActivityMonitor } from './activityMonitor';
+import { renderActivityDashboardHtml } from './activityPage';
+import { buildActivityResponse, parseActivityWindow } from './activityReport';
+import type { ActivityRepository } from './activityRepository';
 import { renderAdminDashboardHtml } from './adminPage';
 import { authorizeSessionAccess, handleEconomyRoute } from './economyRoutes';
 import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
@@ -56,6 +60,8 @@ export interface RouterOptions {
   readonly staticDir?: string;
   readonly multiplayerStore?: MultiplayerStore;
   readonly hub?: MultiplayerHub;
+  readonly activityMonitor?: ActivityMonitor;
+  readonly activityRepository?: ActivityRepository;
 }
 
 function normalizeAdminPath(raw?: string): string | null {
@@ -254,6 +260,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const failClosedAdmin = opts.failClosedAdmin ?? process.env['NODE_ENV'] === 'production';
   const mpStore = opts.multiplayerStore ?? new InMemoryMultiplayerStore();
   const hub = opts.hub ?? new MultiplayerHub();
+  const activity = opts.activityMonitor ?? new ActivityMonitor();
   hub.startTimers();
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -270,6 +277,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
     const pathname = url.pathname;
 
     try {
+      activity.observe(req, res, method, pathname);
       if (method === 'GET' && pathname === '/api/health') {
         const ok = await store.ping();
         sendJson(res, ok ? 200 : 503, {
@@ -306,7 +314,30 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           'X-Robots-Tag': 'noindex, nofollow',
         });
-        res.end(renderAdminDashboardHtml(Boolean(adminToken) || failClosedAdmin));
+        res.end(
+          renderAdminDashboardHtml(Boolean(adminToken) || failClosedAdmin, {
+            activityHref: `${adminPath}/activity`,
+          }),
+        );
+        return;
+      }
+
+      if (
+        adminPath &&
+        method === 'GET' &&
+        (pathname === `${adminPath}/activity` || pathname === `${adminPath}/activity/`)
+      ) {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'X-Robots-Tag': 'noindex, nofollow',
+        });
+        res.end(
+          renderActivityDashboardHtml({
+            requiresToken: Boolean(adminToken) || failClosedAdmin,
+            adminHref: adminPath,
+          }),
+        );
         return;
       }
 
@@ -330,6 +361,23 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
           search,
         });
         sendJson(res, 200, stats);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/admin/activity') {
+        if (!checkAdminAuth(req, url, adminToken, failClosedAdmin)) {
+          sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+          return;
+        }
+        const window = parseActivityWindow(url.searchParams.get('minutes'));
+        const payload = await buildActivityResponse({
+          monitor: activity,
+          repository: opts.activityRepository ?? null,
+          hub,
+          windowMinutes: window.windowMinutes,
+          stepMinutes: window.stepMinutes,
+        });
+        sendJson(res, 200, payload);
         return;
       }
 

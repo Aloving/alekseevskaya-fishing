@@ -4,6 +4,8 @@
  */
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { ActivityMonitor } from './activityMonitor';
+import { ActivityRepository } from './activityRepository';
 import { hashPassword, validatePassword, validateUsername } from './authCrypto';
 import { createPgPool, ensureSchema, loadDotEnv } from './db';
 import { MultiplayerHub } from './multiplayerHub';
@@ -18,6 +20,13 @@ async function main(): Promise<void> {
   const pool = createPgPool();
 
   await ensureSchema(pool);
+  const activity = new ActivityMonitor();
+  const activityRepository = new ActivityRepository(pool);
+  try {
+    await activityRepository.prune();
+  } catch (err) {
+    console.warn('[alekseevskaya-server] activity retention cleanup skipped:', err);
+  }
   const store = new PostgresSessionStore(pool);
   const mpStore = new PostgresMultiplayerStore(pool);
   await mpStore.ensureWaterbodyPools();
@@ -49,6 +58,8 @@ async function main(): Promise<void> {
     staticDir: join(process.cwd(), 'dist'),
     multiplayerStore: mpStore,
     hub,
+    activityMonitor: activity,
+    activityRepository,
   });
 
   // Gentle periodic ecosystem regeneration across shared waterbodies
@@ -73,6 +84,16 @@ async function main(): Promise<void> {
   }, 10 * 60 * 1000);
   ecoTimer.unref?.();
 
+  // Connection activity: sample live gauges and persist the current minute every 10 seconds.
+  activity.setGauges(hub.getOnlinePlayers().length, hub.getSseClientCount());
+  const activityTimer = setInterval(() => {
+    activity.setGauges(hub.getOnlinePlayers().length, hub.getSseClientCount());
+    void activityRepository.persist(activity.getSampleRows(5)).catch((err) => {
+      console.error('[alekseevskaya-server] activity persist error:', err);
+    });
+  }, 10_000);
+  activityTimer.unref?.();
+
   const server = createServer((req, res) => {
     void handler(req, res);
   });
@@ -91,8 +112,15 @@ async function main(): Promise<void> {
 
   const shutdown = async () => {
     clearInterval(ecoTimer);
+    clearInterval(activityTimer);
     hub.stopTimers();
     server.close();
+    try {
+      activity.setGauges(hub.getOnlinePlayers().length, hub.getSseClientCount());
+      await activityRepository.persist(activity.getSampleRows(5));
+    } catch (err) {
+      console.warn('[alekseevskaya-server] activity flush on shutdown failed:', err);
+    }
     await pool.end();
     process.exit(0);
   };

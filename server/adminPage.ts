@@ -3,7 +3,16 @@
  * Shows active users, returning sessions, 14-day visit chart, location breakdown, and player progress table.
  */
 
-export function renderAdminDashboardHtml(requiresToken: boolean): string {
+export interface AdminDashboardOptions {
+  /** Optional path to the connection activity dashboard, rendered as a nav link. */
+  readonly activityHref?: string;
+}
+
+export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminDashboardOptions = {}): string {
+  const activityHref = (options.activityHref ?? '').replace(/[&"<>]/g, (ch) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[ch] ?? ch));
+  const activityLink = activityHref
+    ? `<a href="${activityHref}" style="color:#7dd3fc;text-decoration:none;font-size:13px;margin-right:6px;">📡 Активность</a>`
+    : '';
   return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -73,6 +82,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean): string {
         <div class="sub" id="statusLine">Загрузка данных из PostgreSQL...</div>
       </div>
       <div class="controls">
+        ${activityLink}
         <a href="/" style="color:#7dd3fc;text-decoration:none;font-size:13px;margin-right:6px;">← В игру</a>
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
           <input type="checkbox" id="autoRefresh" checked /> Авто (15с)

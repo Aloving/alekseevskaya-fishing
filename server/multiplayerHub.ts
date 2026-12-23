@@ -138,6 +138,28 @@ export class MultiplayerHub {
     });
   }
 
+  /** Number of currently open SSE streams (a browser normally holds exactly one). */
+  getSseClientCount(): number {
+    let count = 0;
+    for (const client of this.sseClients.keys()) {
+      if (!client.writableEnded && !client.destroyed) count += 1;
+    }
+    return count;
+  }
+
+  /** Open SSE streams grouped by the requested node/location id (used by the activity dashboard). */
+  getSseStats(): { total: number; byNode: Record<string, number> } {
+    const byNode: Record<string, number> = {};
+    let total = 0;
+    for (const [client, meta] of this.sseClients) {
+      if (client.writableEnded || client.destroyed) continue;
+      total += 1;
+      const key = meta.nodeId ?? 'unknown';
+      byNode[key] = (byNode[key] ?? 0) + 1;
+    }
+    return { total, byNode };
+  }
+
   sendSseEvent(res: ServerResponse, event: string, data: unknown): void {
     if (res.writableEnded || res.destroyed) {
       this.sseClients.delete(res);

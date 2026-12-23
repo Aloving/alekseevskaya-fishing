@@ -55,6 +55,7 @@ export async function ensureSchema(pool: Pool): Promise<void> {
     '004_account_admin.sql',
     '005_location_chat_event_indexes.sql',
     '006_remove_legacy_spots.sql',
+    '007_activity_monitor.sql',
   ];
   for (const filename of migrations) {
     const localPath = join(__dirname, 'migrations', filename);
