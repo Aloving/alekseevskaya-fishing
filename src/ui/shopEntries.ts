@@ -3,6 +3,7 @@
  * Maps GameCatalogs.shop into typed ShopEntry rows per wooden category tile.
  */
 import type { GameCatalogs, GameState, ItemCategory } from '../core/types';
+import { SHOP_ICON_BAIT, SHOP_ICON_HOOK } from './shopTabIcons';
 
 export type ShopTab =
   | 'rods'
@@ -31,8 +32,8 @@ export const SHOP_TABS: readonly { id: ShopTab; icon: string; label: string }[] 
   { id: 'reels', icon: '⚙️', label: 'Катушки' },
   { id: 'lines', icon: '🧵', label: 'Лески' },
   { id: 'leaders', icon: '🔗', label: 'Поводки' },
-  { id: 'hooks', icon: '🪝', label: 'Крючки/Приб.' },
-  { id: 'baits', icon: '🪱', label: 'Наживки' },
+  { id: 'hooks', icon: SHOP_ICON_HOOK, label: 'Крючки/Приб.' },
+  { id: 'baits', icon: SHOP_ICON_BAIT, label: 'Наживки' },
   { id: 'groundbaits', icon: '🥣', label: 'Прикорм' },
   { id: 'food', icon: '🍖', label: 'Еда и вода' },
   { id: 'camp', icon: '⛺', label: 'Кемпинг' },
