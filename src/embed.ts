@@ -15,6 +15,7 @@ import { bindFishingCanvasInput } from './ui/hud/canvasInput';
 import { ChumOverlayController } from './ui/hud/chumBanner';
 import { ControlDeckView } from './ui/hud/controlDeckView';
 import { bindKeyboardShortcuts, HoldInputState } from './ui/hud/keyboardController';
+import { LocationLoaderOverlay } from './ui/hud/locationLoaderOverlay';
 import { ModalRouter } from './ui/hud/modalRouter';
 import { OnboardingCoachBanner } from './ui/hud/onboardingCoach';
 import { RrHudOverlay } from './ui/hud/rrHudOverlay';
@@ -99,9 +100,8 @@ export function mountAlekseevskayaFishing(
   };
 
   const modals = new ModalRouter(frame, ctrl, {
-    economy: session.economy,
-    onSync: syncUi,
-    onNavigateScreen: setScreen,
+    economy: session.economy, onSync: syncUi, onNavigateScreen: setScreen,
+    onTravelToSpot: (nodeId) => enterFishing(nodeId),
     getSettings: () => ({ fullscreen, muted: ctrl.sound.isMuted(), showDepthOverlay }),
     onToggleFullscreen: () => { fullscreen = !fullscreen; shell.classList.toggle('fullscreen', fullscreen); resizeCanvas(); return fullscreen; },
     onToggleDepthOverlay: () => { showDepthOverlay = !showDepthOverlay; hudOverlay.setDepthActive(showDepthOverlay); return showDepthOverlay; },
@@ -141,25 +141,25 @@ export function mountAlekseevskayaFishing(
   stage.append(hudOverlay.leftColumn, hudOverlay.rightBox, mp.panel.element, mp.panel.mobileToggleBtn, chumOverlay.element, coachBanner.element);
 
   const deck = new ControlDeckView({
-    onStrike: () => { ctrl.strike(); syncUi(); },
-    onReelHold: (h) => { holds.setReel('btn', h); syncUi(); },
-    onPullHold: (h) => { holds.setPull('btn', h); syncUi(); },
-    onDragStep: () => { ctrl.dragStep(); syncUi(); },
-    onRetrieve: () => { ctrl.retrieveActive(); syncUi(); },
-    onSnagRetriever: () => { ctrl.snagAction('retriever'); syncUi(); },
-    onSnagBreak: () => { ctrl.snagAction('break'); syncUi(); },
-    onCycleBait: () => { ctrl.cycleActiveBait(); syncUi(); },
-    onOpenBackpack: () => modals.openInventory(),
-    onOpenTackleTune: () => modals.openTackleTune(),
-    onOpenSettings: () => modals.openSettings(),
-    onOpenTrophies: () => modals.openKeepnet(),
+    onStrike: () => { ctrl.strike(); syncUi(); }, onRetrieve: () => { ctrl.retrieveActive(); syncUi(); },
+    onReelHold: (h) => { holds.setReel('btn', h); syncUi(); }, onPullHold: (h) => { holds.setPull('btn', h); syncUi(); },
+    onDragStep: () => { ctrl.dragStep(); syncUi(); }, onCycleBait: () => { ctrl.cycleActiveBait(); syncUi(); },
+    onSnagRetriever: () => { ctrl.snagAction('retriever'); syncUi(); }, onSnagBreak: () => { ctrl.snagAction('break'); syncUi(); },
+    onOpenBackpack: () => modals.openInventory(), onOpenTackleTune: () => modals.openTackleTune(),
+    onOpenSettings: () => modals.openSettings(), onOpenTrophies: () => modals.openKeepnet(),
     onOpenMap: () => modals.openMap(), onBackToMenu: () => setScreen('menu'),
     onThrowChum: toggleChumMode, onOpenNetwork: () => mp.panel.mobileToggleBtn.click(),
   });
 
-  const goToFishing = (): void => {
-    if (!ctrl.getActiveWaterbodyId()) ctrl.travel('spot_chiganak');
-    setScreen('fishing');
+  const locLoader = new LocationLoaderOverlay();
+  const enterFishing = (nodeId?: string): void => {
+    const targetId = nodeId ?? (ctrl.getActiveWaterbodyId() ? ctrl.state.player.currentNodeId : 'spot_chiganak');
+    const node = catalogs.region.nodes.find((n) => n.id === targetId);
+    const wb = node?.waterbodyId ? ctrl.state.waterbodyConfigs[node.waterbodyId] : undefined;
+    void locLoader.transitionTo({
+      label: node?.name ?? 'Переход на водоём', backdropSrc: wb?.backgroundImage,
+      onCommit: () => { if (targetId !== ctrl.state.player.currentNodeId) ctrl.travel(targetId); setScreen('fishing'); drawSceneFrame(performance.now()); },
+    });
   };
 
   const menuScreen = new MainMenuScreen({
@@ -167,22 +167,18 @@ export function mountAlekseevskayaFishing(
     onOpenBackpack: () => modals.openInventory(), onOpenSandbox: () => modals.openSandbox(), onOpenSettings: () => modals.openSettings(),
     onOpenPlayerMenu: () => modals.openPlayerMenu(),
     onSaveGame: () => { ctrl.persist(true); void session.syncNow(ctrl.state); if (!session.getSnapshot(ctrl.state).isRegistered) modals.openSavePrompt(); },
-    onContinueFishing: goToFishing, onExit: options.onExit,
+    onContinueFishing: () => enterFishing(), onExit: options.onExit,
   });
 
   const baseScreen = new BaseClubScreen(() => ctrl.state, catalogs, {
-    economy: session.economy,
-    onOpenShop: () => modals.openShop(),
-    onOpenKeepnet: () => modals.openKeepnet(),
-    onOpenLeaderboard: () => modals.openLeaderboard(),
+    economy: session.economy, onOpenShop: () => modals.openShop(), onOpenKeepnet: () => modals.openKeepnet(),
+    onOpenLeaderboard: () => modals.openLeaderboard(), onOpenMap: () => modals.openMap(),
     onOpenCabin: () => { ctrl.state.player.currentNodeId = 'home_cabin'; modals.openCamp(); },
-    onOpenMap: () => modals.openMap(),
-    onGoFish: goToFishing,
-    onBackToMenu: () => setScreen('menu'),
+    onGoFish: () => enterFishing(), onBackToMenu: () => setScreen('menu'),
     onStateMutated: () => { ctrl.persist(); syncUi(); },
   });
 
-  frame.append(stage, deck.element, menuScreen.element, baseScreen.element);
+  frame.append(stage, deck.element, menuScreen.element, baseScreen.element, locLoader.element);
 
   const drawSceneFrame = (nowMs: number): void => {
     const wbId = ctrl.getActiveWaterbodyId();
@@ -247,7 +243,7 @@ export function mountAlekseevskayaFishing(
     const dtSec = Math.min(0.1, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
-    if (screen === 'fishing' && !modals.isOpen()) {
+    if (screen === 'fishing' && !modals.isOpen() && !locLoader.isBusy()) {
       ctrl.stepFrame({ reeling: holds.reeling, pulling: holds.pulling }, dtSec, nowMs);
     }
 
@@ -268,7 +264,8 @@ export function mountAlekseevskayaFishing(
     getDepthOverlay: () => showDepthOverlay,
     setDepthOverlay: (on) => { showDepthOverlay = on; hudOverlay.setDepthActive(on); },
   });
-  setScreen(screen); mp.start();
+  if (screen === 'fishing') enterFishing(); else setScreen(screen);
+  mp.start();
   void session.bootstrap(ctrl.state, { onRemoteHydrate: (r) => { ctrl.hydrateState(r); syncUi(); }, onStatusChange: () => syncUi() });
   rafId = requestAnimationFrame(loop);
 
@@ -276,7 +273,7 @@ export function mountAlekseevskayaFishing(
     getState: () => ctrl.state, openMap: () => modals.openMap(), ui,
     destroy: () => {
       destroyed = true; cancelAnimationFrame(rafId);
-      modals.close(); chumOverlay.destroy(); coachBanner.destroy(); mp.destroy(); unbindKeys(); unbindCanvas();
+      modals.close(); locLoader.destroy(); chumOverlay.destroy(); coachBanner.destroy(); mp.destroy(); unbindKeys(); unbindCanvas();
       ctrl.persist(true); session.destroy(ctrl.state); stageResizeObs?.disconnect(); window.removeEventListener('resize', resizeCanvas); shell.remove();
     },
   };

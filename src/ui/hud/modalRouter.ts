@@ -26,6 +26,7 @@ export interface ModalRouterHooks {
   readonly economy: EconomyService;
   readonly onSync: () => void;
   readonly onNavigateScreen: (mode: 'menu' | 'base' | 'fishing') => void;
+  readonly onTravelToSpot?: (nodeId: string) => void;
   readonly getSettings: () => SettingsState;
   readonly onToggleFullscreen: () => boolean;
   readonly onToggleDepthOverlay: () => boolean;
@@ -82,16 +83,18 @@ export class ModalRouter {
         const node = findWorldNode(this.controller.catalogs.region, nodeId);
         if (!node || node.locked) return;
         this.activeCleanup = null;
-        this.controller.travel(nodeId);
-        if (node.type === 'cabin') {
+        if (node.type === 'cabin' || node.type === 'shop') {
+          this.controller.travel(nodeId);
           this.hooks.onNavigateScreen('base');
-        } else if (node?.type === 'shop') {
-          this.hooks.onNavigateScreen('base');
-          this.openShop();
+          if (node.type === 'shop') this.openShop();
+          this.hooks.onSync();
+        } else if (this.hooks.onTravelToSpot) {
+          this.hooks.onTravelToSpot(nodeId);
         } else {
+          this.controller.travel(nodeId);
           this.hooks.onNavigateScreen('fishing');
+          this.hooks.onSync();
         }
-        this.hooks.onSync();
       },
     });
   }

@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  getLoadedBackdrop,
+  isBackdropLoaded,
+  preloadBackdrop,
+  resetBackdropCacheForTests,
+} from '../src/renderer/backdropLoader';
+import { LocationLoaderOverlay } from '../src/ui/hud/locationLoaderOverlay';
+
+interface FakeImgInstance {
+  src: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  onload: (() => void) | null;
+  onerror: (() => void) | null;
+  decode: () => Promise<void>;
+}
+
+function createMockElement(tag: string) {
+  const classes = new Set<string>();
+  const attrs = new Map<string, string>();
+  const children: unknown[] = [];
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: '',
+    textContent: '',
+    children,
+    classList: {
+      toggle: (cls: string, force?: boolean) => {
+        if (force === undefined) {
+          if (classes.has(cls)) classes.delete(cls);
+          else classes.add(cls);
+        } else if (force) {
+          classes.add(cls);
+        } else {
+          classes.delete(cls);
+        }
+        return classes.has(cls);
+      },
+      contains: (cls: string) => classes.has(cls),
+    },
+    setAttribute: (k: string, v: string) => attrs.set(k, v),
+    append: (...nodes: unknown[]) => children.push(...nodes),
+    appendChild: (node: unknown) => {
+      children.push(node);
+      return node;
+    },
+    remove: () => undefined,
+  };
+  return el;
+}
+
+describe('Waterbody Backdrop Preloader & Transition Spinner', () => {
+  const createdImages: FakeImgInstance[] = [];
+  const origImage = globalThis.Image;
+  const origDocument = globalThis.document;
+  const origRaf = globalThis.requestAnimationFrame;
+
+  beforeEach(() => {
+    createdImages.length = 0;
+    resetBackdropCacheForTests();
+
+    class MockImage implements FakeImgInstance {
+      src = '';
+      naturalWidth = 1280;
+      naturalHeight = 720;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      decode = () => Promise.resolve();
+      constructor() {
+        createdImages.push(this);
+      }
+    }
+
+    (globalThis as unknown as { Image: unknown }).Image = MockImage;
+    (globalThis as unknown as { document: unknown }).document = {
+      createElement: (tag: string) => createMockElement(tag),
+    };
+    (globalThis as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = (cb: () => void) => {
+      cb();
+      return 1;
+    };
+  });
+
+  afterEach(() => {
+    resetBackdropCacheForTests();
+    (globalThis as unknown as { Image: unknown }).Image = origImage;
+    (globalThis as unknown as { document: unknown }).document = origDocument;
+    (globalThis as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = origRaf;
+  });
+
+  it('deduplicates concurrent preloads and retries cleanly after an error', async () => {
+    const p1 = preloadBackdrop('./assets/spots/chiganak.jpg');
+    const p2 = preloadBackdrop('./assets/spots/chiganak.jpg');
+    expect(createdImages.length).toBe(1);
+    expect(isBackdropLoaded('./assets/spots/chiganak.jpg')).toBe(false);
+
+    createdImages[0]!.onerror?.();
+    expect(await p1).toBe(false);
+    expect(await p2).toBe(false);
+    expect(getLoadedBackdrop('./assets/spots/chiganak.jpg')).toBeNull();
+
+    // Retry should start a fresh Image load and resolve true once loaded
+    const p3 = preloadBackdrop('./assets/spots/chiganak.jpg');
+    expect(createdImages.length).toBe(2);
+    createdImages[1]!.onload?.();
+    expect(await p3).toBe(true);
+    expect(isBackdropLoaded('./assets/spots/chiganak.jpg')).toBe(true);
+    expect(getLoadedBackdrop('./assets/spots/chiganak.jpg')).not.toBeNull();
+  });
+
+  it('shows spinner BEFORE committing uncached location and commits immediately when cached', async () => {
+    const loader = new LocationLoaderOverlay();
+    let committed = false;
+
+    const pending = loader.transitionTo({
+      label: 'Остролучка 1',
+      backdropSrc: './assets/spots/ostroluchka_1.jpg',
+      onCommit: () => {
+        committed = true;
+      },
+    });
+
+    // While image is still downloading: spinner is visible & old location hasn't been swapped yet
+    expect(loader.isBusy()).toBe(true);
+    expect(loader.element.classList.contains('visible')).toBe(true);
+    expect(committed).toBe(false);
+
+    // Finish download
+    createdImages[0]!.onload?.();
+    await pending;
+
+    expect(committed).toBe(true);
+    expect(loader.isBusy()).toBe(false);
+    expect(loader.element.classList.contains('visible')).toBe(false);
+
+    // Second transition to the same already-cached spot commits synchronously with no spinner
+    let committedAgain = false;
+    const instant = loader.transitionTo({
+      label: 'Остролучка 1',
+      backdropSrc: './assets/spots/ostroluchka_1.jpg',
+      onCommit: () => {
+        committedAgain = true;
+      },
+    });
+    expect(committedAgain).toBe(true);
+    expect(loader.isBusy()).toBe(false);
+    expect(loader.element.classList.contains('visible')).toBe(false);
+    await instant;
+  });
+
+  it('cancels stale transition if user switches destination mid-load', async () => {
+    const loader = new LocationLoaderOverlay();
+    const committedSpots: string[] = [];
+
+    const first = loader.transitionTo({
+      label: 'Чиганак',
+      backdropSrc: './assets/spots/chiganak.jpg',
+      onCommit: () => committedSpots.push('chiganak'),
+    });
+    const second = loader.transitionTo({
+      label: 'Остролучка 2',
+      backdropSrc: './assets/spots/ostroluchka_2.jpg',
+      onCommit: () => committedSpots.push('ostroluchka_2'),
+    });
+
+    // Resolve the second image, then the stale first image
+    createdImages[1]!.onload?.();
+    await second;
+    createdImages[0]!.onload?.();
+    await first;
+
+    expect(committedSpots).toEqual(['ostroluchka_2']);
+    expect(loader.isBusy()).toBe(false);
+  });
+});

@@ -6,6 +6,7 @@ import type { GameCatalogs, GameState } from '../core/types';
 import { computeMapProjector, projectLonLat, type MapProjector } from '../map/mapProjection';
 import { IDENTITY_VIEW, type MapView, easeView, focusView, zoomAt } from '../map/mapView';
 import { hitTestNodes } from '../map/mapHitTest';
+import { preloadBackdrop } from '../renderer/backdropLoader';
 import { attachMapGestures } from './mapGestures';
 import { createMapZoomControls } from './mapZoomControls';
 import { renderMapNodeCard } from './worldMapCard';
@@ -126,6 +127,7 @@ export function openWorldMapModal(params: {
     renderNodeCard();
     list.setSelected(nodeId);
     const node = catalogs.region.nodes.find((n) => n.id === nodeId);
+    if (node?.waterbodyId) void preloadBackdrop(state.waterbodyConfigs[node.waterbodyId]?.backgroundImage);
     if (!node || !focus) return;
     const rect = mapWrap.getBoundingClientRect();
     const base = projectLonLat(baseProjector(rect.width, rect.height), node.lon, node.lat);
