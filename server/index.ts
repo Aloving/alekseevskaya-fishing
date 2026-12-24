@@ -13,13 +13,42 @@ import { PostgresMultiplayerStore } from './postgresMultiplayerStore';
 import { PostgresSessionStore } from './postgresStore';
 import { createAppHandler } from './router';
 
+function isRetryableDbStartupError(err: unknown): boolean {
+  if (!err || typeof err !== 'object' || !('code' in err)) return false;
+  const code = String((err as { code?: unknown }).code ?? '');
+  // 57P03 = "the database system is starting up"; the rest are socket-level "not ready yet" errors.
+  return ['57P03', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND'].includes(code);
+}
+
+/**
+ * After a host reboot PostgreSQL can still be starting when this container starts.
+ * Wait for it instead of crash-looping (the compose healthcheck dependency only helps on `docker compose up`).
+ */
+async function ensureSchemaWithRetry(pool: ReturnType<typeof createPgPool>, timeoutMs = 60_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      await ensureSchema(pool);
+      return;
+    } catch (err) {
+      if (!isRetryableDbStartupError(err) || Date.now() >= deadline) throw err;
+      console.warn('[alekseevskaya-server] PostgreSQL is not ready yet, retrying in 2s...');
+      await new Promise<void>((resolve) => setTimeout(resolve, 2_000));
+    }
+  }
+}
+
 async function main(): Promise<void> {
   loadDotEnv();
   const port = Number(process.env['PORT'] ?? 3001);
   const host = process.env['HOST'] ?? '0.0.0.0';
   const pool = createPgPool();
+  // pg pools emit 'error' for idle clients (e.g. PostgreSQL restarted). Without a listener Node crashes.
+  pool.on('error', (err) => {
+    console.error('[alekseevskaya-server] PostgreSQL client error (will reconnect):', err.message);
+  });
 
-  await ensureSchema(pool);
+  await ensureSchemaWithRetry(pool);
   const activity = new ActivityMonitor();
   const activityRepository = new ActivityRepository(pool);
   try {
