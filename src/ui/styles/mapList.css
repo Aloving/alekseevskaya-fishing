@@ -41,7 +41,8 @@
 .af-map-list-item.locked { color: #94a3b8; cursor: default; }
 .af-map-list-item.locked:hover { background: transparent; }
 .af-map-list-item.locked.selected { background: rgba(100, 116, 139, 0.2); border-color: #64748b; }
-.af-map-list-icon { flex: 0 0 auto; width: 20px; text-align: center; }
+.af-map-list-icon { flex: 0 0 auto; width: 20px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+.af-map-list-icon svg { width: 16px; height: 16px; display: block; }
 .af-map-list-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .af-map-list-badge { flex: 0 0 auto; font-size: 10px; opacity: 0.8; }
 .af-map-list-badge.here { color: #f59e0b; opacity: 1; }

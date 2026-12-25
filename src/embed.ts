@@ -12,6 +12,7 @@ import { loadGameData } from './data/catalogs';
 import { preloadMenuWarmup, preloadWaterbodyContext } from './renderer/assetPreloader';
 import { renderFishingScene, type SceneHoverState } from './renderer/fishingSceneRenderer';
 import { SessionManager } from './session/sessionManager';
+import { UpdatesClient } from './session/updatesClient';
 import { bindFishingCanvasInput } from './ui/hud/canvasInput';
 import { ChumOverlayController } from './ui/hud/chumBanner';
 import { ControlDeckView } from './ui/hud/controlDeckView';
@@ -59,6 +60,7 @@ export function mountAlekseevskayaFishing(
   let destroyed = false;
 
   const session = new SessionManager({ apiBaseUrl: options.apiBaseUrl });
+  const updates = new UpdatesClient({ apiBaseUrl: options.apiBaseUrl });
   const ctrl = new GameController(catalogs, waterbodies, {
     ...options,
     storage: options.storage ?? session.storage,
@@ -101,7 +103,7 @@ export function mountAlekseevskayaFishing(
   };
 
   const modals = new ModalRouter(frame, ctrl, {
-    economy: session.economy, onSync: syncUi, onNavigateScreen: setScreen,
+    economy: session.economy, updates, getAuthToken: () => session.getAuthToken(), onSync: syncUi, onNavigateScreen: setScreen,
     onTravelToSpot: (nodeId) => enterFishing(nodeId),
     getSettings: () => ({ fullscreen, muted: ctrl.sound.isMuted(), showDepthOverlay }),
     onToggleFullscreen: () => { fullscreen = !fullscreen; shell.classList.toggle('fullscreen', fullscreen); resizeCanvas(); return fullscreen; },
@@ -169,11 +171,12 @@ export function mountAlekseevskayaFishing(
 
   const menuScreen = new MainMenuScreen({
     onOpenMap: () => modals.openMap(), onOpenBase: () => setScreen('base'), onOpenTrophies: () => modals.openKeepnet(),
-    onOpenBackpack: () => modals.openInventory(), onOpenSandbox: () => modals.openSandbox(), onOpenSettings: () => modals.openSettings(),
-    onOpenPlayerMenu: () => modals.openPlayerMenu(),
+    onOpenBackpack: () => modals.openInventory(), onOpenSandbox: () => modals.openSandbox(), onOpenUpdates: () => modals.openUpdates(),
+    onOpenSettings: () => modals.openSettings(), onOpenPlayerMenu: () => modals.openPlayerMenu(),
     onSaveGame: () => { ctrl.persist(true); void session.syncNow(ctrl.state); if (!session.getSnapshot(ctrl.state).isRegistered) modals.openSavePrompt(); },
     onContinueFishing: () => enterFishing(), onExit: options.onExit,
   });
+  const unsubUpdates = updates.subscribe((snap) => menuScreen.syncUpdates(snap));
 
   const baseScreen = new BaseClubScreen(() => ctrl.state, catalogs, {
     economy: session.economy, onOpenShop: () => modals.openShop(), onOpenKeepnet: () => modals.openKeepnet(),
@@ -240,15 +243,16 @@ export function mountAlekseevskayaFishing(
     const dtSec = Math.min(0.1, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
-    if (screen === 'fishing' && !modals.isOpen() && !locLoader.isBusy()) {
+    const modalOpen = modals.isOpen();
+    if (screen === 'fishing' && !modalOpen && !locLoader.isBusy()) {
       ctrl.stepFrame({ reeling: holds.reeling, pulling: holds.pulling }, dtSec, nowMs);
     }
 
-    if (screen === 'fishing') {
+    if (screen === 'fishing' && !modalOpen) {
       drawSceneFrame(nowMs);
     }
 
-    if (nowMs - lastHudSyncMs > 120) { syncUi(); lastHudSyncMs = nowMs; }
+    if (!modalOpen && nowMs - lastHudSyncMs > 120) { syncUi(); lastHudSyncMs = nowMs; }
     if (nowMs - lastSaveMs > 5000) { ctrl.persist(); lastSaveMs = nowMs; }
     rafId = requestAnimationFrame(loop);
   }
@@ -263,13 +267,14 @@ export function mountAlekseevskayaFishing(
   });
   if (screen === 'fishing') enterFishing(); else { setScreen(screen); preloadMenuWarmup({ state: ctrl.state, catalogs }); }
   mp.start();
+  void updates.refresh();
   void session.bootstrap(ctrl.state, { onRemoteHydrate: (r) => { ctrl.hydrateState(r); syncUi(); }, onStatusChange: () => syncUi() });
   rafId = requestAnimationFrame(loop);
 
   return {
     getState: () => ctrl.state, openMap: () => modals.openMap(), ui,
     destroy: () => {
-      destroyed = true; cancelAnimationFrame(rafId);
+      destroyed = true; cancelAnimationFrame(rafId); unsubUpdates();
       modals.close(); locLoader.destroy(); chumOverlay.destroy(); coachBanner.destroy(); mp.destroy(); unbindKeys(); unbindCanvas();
       ctrl.persist(true); session.destroy(ctrl.state); stageResizeObs?.disconnect(); window.removeEventListener('resize', resizeCanvas); shell.remove();
     },

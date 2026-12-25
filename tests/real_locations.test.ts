@@ -6,6 +6,7 @@ import { evaluateSpotSpeciesRates } from '../src/core/ecology';
 import { syncWaterbodyCatalogConfigs } from '../src/core/ecosystemSync';
 import { createInitialGameState } from '../src/core/inventory';
 import { createRng } from '../src/core/rng';
+import { pickCandidateFishForSpecies } from '../src/core/simulation/biteGenerator';
 import { computeBackdropCrop, getWaterScreenBoundsAtX, isScreenPointInWater } from '../src/core/shoreline';
 import type { WeatherState } from '../src/core/types';
 import { travelToNode } from '../src/core/worldMap';
@@ -25,18 +26,22 @@ const calmDay: WeatherState = {
   hoursUntilShift: 4,
 };
 
-describe('Real Alexeyevskaya Locations (Chiganak, Zaton, Ostroluchka 1 & 2)', () => {
-  it('registers all four real spots with exact GPS coordinates and existing backdrop assets', () => {
+describe('Real Alexeyevskaya Locations (All 7 active spots)', () => {
+  it('registers all seven active spots with exact GPS coordinates and existing backdrop assets', () => {
     const expected = [
       { nodeId: 'spot_chiganak', wbId: 'chiganak', lat: 50.29778, lon: 42.172657, img: 'chiganak.jpg' },
       { nodeId: 'spot_chiganak_oxbow', wbId: 'chiganak_oxbow', lat: 50.297856, lon: 42.169352, img: 'chiganak_zaton.jpg' },
       { nodeId: 'spot_ostroluchka_1', wbId: 'ostroluchka_1', lat: 50.296086, lon: 42.169878, img: 'ostroluchka_1.jpg' },
       { nodeId: 'spot_ostroluchka_2', wbId: 'ostroluchka_2', lat: 50.295794, lon: 42.165458, img: 'ostroluchka_2.jpg' },
+      { nodeId: 'spot_mokhovets_deep', wbId: 'mokhovets_deep', lat: 50.270444, lon: 42.220167, img: 'mokhovets.jpg' },
+      { nodeId: 'spot_tsaplino_lake', wbId: 'tsaplino_lake', lat: 50.287368, lon: 42.19491, img: 'tsaplino.jpg' },
+      { nodeId: 'spot_buzuluk_bridge', wbId: 'buzuluk_bridge', lat: 50.2896, lon: 42.1759, img: 'buzuluk_bridge.jpg' },
     ];
 
     for (const item of expected) {
       const node = catalogs.region.nodes.find((n) => n.id === item.nodeId);
       expect(node, `Missing node ${item.nodeId}`).toBeDefined();
+      expect(node!.locked).toBeFalsy();
       expect(node!.waterbodyId).toBe(item.wbId);
       expect(node!.lat).toBeCloseTo(item.lat, 5);
       expect(node!.lon).toBeCloseTo(item.lon, 5);
@@ -51,23 +56,21 @@ describe('Real Alexeyevskaya Locations (Chiganak, Zaton, Ostroluchka 1 & 2)', ()
     const cabin = catalogs.region.nodes.find((n) => n.id === 'home_cabin');
     expect(cabin?.name).toBe('Дом охотника');
 
-    // Coming-soon spots stay in database/catalog, marked locked with "Скоро откроется!"
-    const lockedIds = [
-      { nodeId: 'spot_buzuluk_bridge', wbId: 'buzuluk_bridge' },
-      { nodeId: 'spot_tsaplino_lake', wbId: 'tsaplino_lake' },
-      { nodeId: 'spot_mokhovets_deep', wbId: 'mokhovets_deep' },
-    ];
+    // Locked-node protection still works when a node is marked locked
     const probeState = createInitialGameState(catalogs, waterbodies, 777);
-    for (const { nodeId, wbId } of lockedIds) {
-      const node = catalogs.region.nodes.find((n) => n.id === nodeId);
-      expect(node?.locked).toBe(true);
-      expect(node?.lockedReason).toBe('Скоро откроется!');
-      expect(waterbodies.some((w) => w.id === wbId)).toBe(true);
-      expect(travelToNode(probeState, nodeId, catalogs, createRng(1))).toEqual({
-        ok: false,
-        reason: 'NODE_LOCKED',
-      });
-    }
+    const lockedCatalogs = {
+      ...catalogs,
+      region: {
+        ...catalogs.region,
+        nodes: catalogs.region.nodes.map((n) =>
+          n.id === 'spot_mokhovets_deep' ? { ...n, locked: true, lockedReason: 'Тест' } : n,
+        ),
+      },
+    };
+    expect(travelToNode(probeState, 'spot_mokhovets_deep', lockedCatalogs, createRng(1))).toEqual({
+      ok: false,
+      reason: 'NODE_LOCKED',
+    });
     expect(waterbodies.length).toBe(7);
   });
 
@@ -183,15 +186,29 @@ describe('Real Alexeyevskaya Locations (Chiganak, Zaton, Ostroluchka 1 & 2)', ()
       speciesZones: undefined,
     };
 
-    state.player.currentNodeId = 'spot_buzuluk_bridge';
+    state.player.currentNodeId = 'spot_deleted_legacy';
     state.rodStates[0].phase = 'waiting';
+    state.waterbodyConfigs['tsaplino_lake'] = {
+      ...state.waterbodyConfigs['tsaplino_lake']!,
+      backgroundImage: './assets/spots/buzuluk_summer.jpg',
+      blockedCastPolygons: undefined,
+      distanceSizeProfile: undefined,
+    };
+    state.waterbodyConfigs['buzuluk_bridge'] = {
+      ...state.waterbodyConfigs['buzuluk_bridge']!,
+      backgroundImage: './assets/spots/buzuluk_summer.jpg',
+    };
 
     syncWaterbodyCatalogConfigs(state, waterbodies, catalogs);
 
-    expect(state.player.currentNodeId).toBe('spot_chiganak');
+    expect(state.player.currentNodeId).toBe('spot_tsaplino_lake');
     expect(state.rodStates[0].phase).toBe('idle');
-    expect(state.waterbodyConfigs['buzuluk_bridge']).toBeDefined();
-    expect(state.ecosystems['buzuluk_bridge']).toBeDefined();
+    expect(state.waterbodyConfigs['buzuluk_bridge']?.backgroundImage).toBe('./assets/spots/buzuluk_bridge.jpg');
+    expect(state.waterbodyConfigs['tsaplino_lake']?.backgroundImage).toBe('./assets/spots/tsaplino.jpg');
+    expect(state.waterbodyConfigs['tsaplino_lake']?.blockedCastPolygons?.length).toBeGreaterThanOrEqual(1);
+    expect(state.waterbodyConfigs['tsaplino_lake']?.distanceSizeProfile).toBeDefined();
+    expect(state.ecosystems['buzuluk_bridge']?.cohorts.some((c) => c.speciesId === 'catfish')).toBe(true);
+    expect(state.ecosystems['buzuluk_bridge']?.cohorts.some((c) => c.speciesId === 'burbot')).toBe(true);
     expect(state.waterbodyConfigs['chiganak']?.backgroundImage).toBe('./assets/spots/chiganak.jpg');
     expect(state.waterbodyConfigs['ostroluchka_1']?.backgroundImage).toBe('./assets/spots/ostroluchka_1.jpg');
     expect(state.waterbodyConfigs['ostroluchka_2']?.backgroundImage).toBe('./assets/spots/ostroluchka_2.jpg');
@@ -284,5 +301,147 @@ describe('Real Alexeyevskaya Locations (Chiganak, Zaton, Ostroluchka 1 & 2)', ()
     expect(isScreenPointInWater(215, 310, 430, 520, ch)).toBe(true);
     expect(isScreenPointInWater(35, 330, 430, 520, ch)).toBe(false);
     expect(isScreenPointInWater(395, 345, 430, 520, ch)).toBe(false);
+  });
+
+  it('recreates Lake Mokhovets with reed/snag boundaries, deep shell pit, and 6 target species zones', () => {
+    const mk = waterbodies.find((w) => w.id === 'mokhovets_deep')!;
+    expect(mk.blockedCastPolygons?.length).toBe(2);
+
+    // 4:3 desktop (1024x768): left reed wall & right reed corner blocked; open wide lake & lily edge castable
+    expect(isScreenPointInWater(180, 400, 1024, 768, mk)).toBe(false);
+    expect(isScreenPointInWater(940, 560, 1024, 768, mk)).toBe(false);
+    expect(isScreenPointInWater(520, 660, 1024, 768, mk)).toBe(false); // sandy near bank
+    expect(isScreenPointInWater(470, 460, 1024, 768, mk)).toBe(true); // outside left lilies/snag
+    expect(isScreenPointInWater(700, 390, 1024, 768, mk)).toBe(true); // wide expanse / pit
+    expect(isScreenPointInWater(320, 305, 1024, 768, mk)).toBe(true); // far bay behind left reeds
+
+    // Bathymetry: deep shell pit in wide expanse vs shallower sandy shelf
+    const baked = bakeBathymetry(mk);
+    const pitSample = sampleBathymetry(baked, 0.72, 0.24);
+    const shelfSample = sampleBathymetry(baked, 0.6, 0.45);
+    expect(pitSample.depthMeters).toBeGreaterThanOrEqual(4.2);
+    expect(pitSample.substrate).toBe('shell');
+    expect(shelfSample.depthMeters).toBeLessThan(pitSample.depthMeters - 1.5);
+
+    // Species zones: crucian/carp by lilies & snag vs zander in deep pit
+    const state = createInitialGameState(catalogs, waterbodies, 2026);
+    const mkEco = state.ecosystems['mokhovets_deep']!;
+    const speciesIds = new Set(mkEco.cohorts.map((c) => c.speciesId));
+    expect([...speciesIds].sort()).toEqual(['carp', 'crucian', 'perch', 'pike', 'roach', 'zander']);
+
+    const worm = catalogs.shop.baits.find((b) => b.id === 'worm')!;
+    const minnow = catalogs.shop.baits.find((b) => b.id === 'live_bait') ?? worm;
+    const lilyRates = evaluateSpotSpeciesRates({
+      eco: mkEco, speciesCatalog: catalogs.species, speciesMap: catalogs.speciesMap,
+      sample: sampleBathymetry(baked, 0.45, 0.36), hookDepthMeters: 1.8, bait: worm,
+      lineDiameterMm: 0.2, simHour: 7, currentSimHours: 7, currentStrength: mk.currentStrength, weather: calmDay,
+    }).rates;
+    const pitRates = evaluateSpotSpeciesRates({
+      eco: mkEco, speciesCatalog: catalogs.species, speciesMap: catalogs.speciesMap,
+      sample: pitSample, hookDepthMeters: 4.3, bait: minnow,
+      lineDiameterMm: 0.2, simHour: 22, currentSimHours: 22, currentStrength: mk.currentStrength, weather: calmDay,
+    }).rates;
+
+    expect(lilyRates.find((r) => r.speciesId === 'crucian')!.ratePerMin).toBeGreaterThan(0);
+    expect(lilyRates.find((r) => r.speciesId === 'carp')!.ratePerMin).toBeGreaterThan(0);
+    expect(pitRates.find((r) => r.speciesId === 'zander')!.ratePerMin).toBeGreaterThan(0);
+  });
+
+  it('configures Lake Tsaplino with snag cast blocks, crucian/roach/pike mix, and smaller fish near shore vs larger farther out', () => {
+    const ts = waterbodies.find((w) => w.id === 'tsaplino_lake')!;
+    expect(ts.blockedCastPolygons?.length).toBeGreaterThanOrEqual(1);
+    expect(ts.distanceSizeProfile).toBeDefined();
+
+    // 4:3 desktop (1024x768): fallen snag trunk, right overhanging brush & right bank blocked; open lake castable
+    expect(isScreenPointInWater(620, 440, 1024, 768, ts)).toBe(false); // fallen snag trunk
+    expect(isScreenPointInWater(800, 420, 1024, 768, ts)).toBe(false); // right overhanging foliage/snag zone
+    expect(isScreenPointInWater(760, 650, 1024, 768, ts)).toBe(false); // right grassy bank
+    expect(isScreenPointInWater(320, 480, 1024, 768, ts)).toBe(true); // open center lake
+    expect(isScreenPointInWater(510, 460, 1024, 768, ts)).toBe(true); // water edge just left of snag (pike zone)
+    expect(isScreenPointInWater(240, 680, 1024, 768, ts)).toBe(true); // near-shore open water
+
+    // Portrait mobile canvas (430x520): snag on right stays blocked, open left/center stays castable
+    expect(isScreenPointInWater(350, 290, 430, 520, ts)).toBe(false);
+    expect(isScreenPointInWater(120, 320, 430, 520, ts)).toBe(true);
+
+    // Species mix: crucian + roach dominant, pike also present
+    const state = createInitialGameState(catalogs, waterbodies, 2026);
+    const tsEco = state.ecosystems['tsaplino_lake']!;
+    const speciesIds = new Set(tsEco.cohorts.map((c) => c.speciesId));
+    expect([...speciesIds].sort()).toEqual(['crucian', 'pike', 'roach']);
+
+    // Distance-based size gradient: fish caught near shore are strictly smaller on average than farther out
+    const baked = bakeBathymetry(ts);
+    const nearSample = sampleBathymetry(baked, 0.28, 0.85);
+    const farSample = sampleBathymetry(baked, 0.28, 0.18);
+    expect(nearSample.shoreDistanceNorm).toBeLessThan(0.25);
+    expect(farSample.shoreDistanceNorm).toBeGreaterThan(0.75);
+
+    const crucianSp = catalogs.speciesMap['crucian']!;
+    const rngNear = createRng(9001);
+    const rngFar = createRng(9001);
+    let nearSum = 0;
+    let farSum = 0;
+    const N = 120;
+    for (let i = 0; i < N; i++) {
+      nearSum += pickCandidateFishForSpecies(tsEco, crucianSp, 'worm', nearSample.x, nearSample.y, false, 0, rngNear, {
+        shoreDistanceNorm: nearSample.shoreDistanceNorm,
+        distanceSizeProfile: baked.distanceSizeProfile,
+      })!.weightKg;
+      farSum += pickCandidateFishForSpecies(tsEco, crucianSp, 'worm', farSample.x, farSample.y, false, 0, rngFar, {
+        shoreDistanceNorm: farSample.shoreDistanceNorm,
+        distanceSizeProfile: baked.distanceSizeProfile,
+      })!.weightKg;
+    }
+    expect(farSum / N).toBeGreaterThan((nearSum / N) * 2.0);
+  });
+
+  it('configures Buzuluk Under Bridge with 3-4m flood depth, spinning viability, and all 11 target species', () => {
+    const bz = waterbodies.find((w) => w.id === 'buzuluk_bridge')!;
+    const baked = bakeBathymetry(bz);
+
+    // Flooded main channel & bridge washout pit are deep (3-4m+)
+    const midDepth = sampleBathymetry(baked, 0.5, 0.48).depthMeters;
+    const pitDepth = sampleBathymetry(baked, 0.62, 0.3).depthMeters;
+    const nearMidDepth = sampleBathymetry(baked, 0.5, 0.8).depthMeters;
+    expect(midDepth).toBeGreaterThanOrEqual(3.2);
+    expect(midDepth).toBeLessThanOrEqual(4.2);
+    expect(pitDepth).toBeGreaterThanOrEqual(3.6);
+    expect(pitDepth).toBeLessThanOrEqual(4.5);
+    expect(nearMidDepth).toBeGreaterThanOrEqual(2.8);
+
+    // Water bounds: sky/trees above horizon blocked, open flood channel castable
+    expect(isScreenPointInWater(512, 260, 1024, 768, bz)).toBe(false);
+    expect(isScreenPointInWater(512, 540, 1024, 768, bz)).toBe(true);
+
+    // Exact 11 target species present in cohorts
+    const state = createInitialGameState(catalogs, waterbodies, 2026);
+    const bzEco = state.ecosystems['buzuluk_bridge']!;
+    const speciesIds = new Set(bzEco.cohorts.map((c) => c.speciesId));
+    expect([...speciesIds].sort()).toEqual([
+      'bleak', 'burbot', 'catfish', 'chub', 'gudgeon', 'ide',
+      'perch', 'pike', 'roach', 'rudd', 'zander',
+    ]);
+
+    // Spinning lures produce lively bites across predators & opportunists
+    const jig = catalogs.shop.baits.find((b) => b.id === 'jig_silicone')!;
+    const crank = catalogs.shop.baits.find((b) => b.id === 'wobbler_crank')!;
+    const pitRates = evaluateSpotSpeciesRates({
+      eco: bzEco, speciesCatalog: catalogs.species, speciesMap: catalogs.speciesMap,
+      sample: sampleBathymetry(baked, 0.62, 0.3), hookDepthMeters: 3.8, bait: jig,
+      lineDiameterMm: 0.22, simHour: 21, currentSimHours: 21, currentStrength: bz.currentStrength, weather: calmDay,
+    }).rates;
+    const spinDayRates = evaluateSpotSpeciesRates({
+      eco: bzEco, speciesCatalog: catalogs.species, speciesMap: catalogs.speciesMap,
+      sample: sampleBathymetry(baked, 0.36, 0.22), hookDepthMeters: 0.9, bait: crank,
+      lineDiameterMm: 0.18, simHour: 8, currentSimHours: 8, currentStrength: bz.currentStrength, weather: calmDay,
+    }).rates;
+
+    expect(pitRates.find((r) => r.speciesId === 'catfish')!.ratePerMin).toBeGreaterThan(0.2);
+    expect(pitRates.find((r) => r.speciesId === 'burbot')!.ratePerMin).toBeGreaterThan(0.2);
+    expect(pitRates.find((r) => r.speciesId === 'zander')!.ratePerMin).toBeGreaterThan(0.2);
+    expect(spinDayRates.find((r) => r.speciesId === 'chub')!.ratePerMin).toBeGreaterThan(0.2);
+    expect(spinDayRates.find((r) => r.speciesId === 'perch')!.ratePerMin).toBeGreaterThan(0.2);
+    expect(spinDayRates.find((r) => r.speciesId === 'ide')!.ratePerMin).toBeGreaterThan(0.1);
   });
 });

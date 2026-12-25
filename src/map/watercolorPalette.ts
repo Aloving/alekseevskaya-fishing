@@ -37,9 +37,12 @@ export interface WatercolorVillagePalette {
 }
 
 let cachedPaperCanvas: HTMLCanvasElement | null = null;
+const cachedPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern>();
 
 export function getWatercolorPaperPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   if (typeof document === 'undefined') return null;
+  const hit = cachedPatterns.get(ctx);
+  if (hit) return hit;
   if (!cachedPaperCanvas) {
     const size = 256;
     const c = document.createElement('canvas');
@@ -79,7 +82,9 @@ export function getWatercolorPaperPattern(ctx: CanvasRenderingContext2D): Canvas
     }
     cachedPaperCanvas = c;
   }
-  return ctx.createPattern(cachedPaperCanvas, 'repeat');
+  const pattern = ctx.createPattern(cachedPaperCanvas, 'repeat');
+  if (pattern) cachedPatterns.set(ctx, pattern);
+  return pattern;
 }
 
 export function getWatercolorPaletteForGame(

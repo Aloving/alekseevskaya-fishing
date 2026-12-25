@@ -11,10 +11,7 @@ import { attachMapGestures } from './mapGestures';
 import { createMapZoomControls } from './mapZoomControls';
 import { renderMapNodeCard } from './worldMapCard';
 import { createWorldMapList } from './worldMapList';
-import {
-  AlekseevskayaMapRenderer,
-  type ProjectedWorldNode,
-} from '../map/alekseevskayaMapRenderer';
+import { AlekseevskayaMapRenderer, type ProjectedWorldNode } from '../map/alekseevskayaMapRenderer';
 
 export function openWorldMapModal(params: {
   root: HTMLElement;
@@ -26,64 +23,40 @@ export function openWorldMapModal(params: {
 }): () => void {
   const { root, state, catalogs, onClose, onBackToMenu, onTravel } = params;
 
-  const backdrop = document.createElement('div');
-  backdrop.className = 'af-modal-backdrop';
-
-  const modal = document.createElement('div');
-  modal.className = 'af-modal rr-modal fullmap';
-
-  const header = document.createElement('div');
-  header.className = 'af-modal-header';
-  const title = document.createElement('h3');
-  title.textContent = '🗺️ Карта станицы Алексеевской (OSM 2.5D · Акварель)';
-  const headerBtns = document.createElement('div');
-  headerBtns.className = 'af-row';
+  const backdrop = Object.assign(document.createElement('div'), { className: 'af-modal-backdrop' });
+  const modal = Object.assign(document.createElement('div'), { className: 'af-modal rr-modal fullmap' });
+  const header = Object.assign(document.createElement('div'), { className: 'af-modal-header' });
+  const title = Object.assign(document.createElement('h3'), { textContent: '🗺️ Карта станицы Алексеевской (OSM 2.5D · Акварель)' });
+  const headerBtns = Object.assign(document.createElement('div'), { className: 'af-row' });
   if (onBackToMenu) {
-    const menuBtn = document.createElement('button');
-    menuBtn.type = 'button';
-    menuBtn.className = 'af-wood-btn';
-    menuBtn.textContent = 'Вернуться в меню';
-    menuBtn.title = 'Вернуться на главный экран';
-    menuBtn.onclick = () => {
-      cleanup();
-      onBackToMenu();
-    };
+    const menuBtn = Object.assign(document.createElement('button'), {
+      type: 'button', className: 'af-wood-btn', textContent: 'Вернуться в меню', title: 'Вернуться на главный экран',
+    });
+    menuBtn.onclick = () => { cleanup(); onBackToMenu(); };
     headerBtns.append(menuBtn);
   }
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'rr-green-btn';
-  closeBtn.textContent = 'Выход ▸';
+  const closeBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'rr-green-btn', textContent: 'Выход ▸' });
   headerBtns.append(closeBtn);
   header.append(title, headerBtns);
 
-  const body = document.createElement('div');
-  body.className = 'af-modal-body';
+  const body = Object.assign(document.createElement('div'), { className: 'af-modal-body' });
   body.style.padding = '8px';
   body.style.overflow = 'hidden';
 
-  const mapWrap = document.createElement('div');
-  mapWrap.className = 'af-map-wrap';
-  const canvas = document.createElement('canvas');
-  canvas.className = 'af-map-canvas';
-  mapWrap.appendChild(canvas);
-
-  const card = document.createElement('div');
-  card.className = 'af-map-card';
-  mapWrap.appendChild(card);
-
-  mapWrap.appendChild(
+  const mapWrap = Object.assign(document.createElement('div'), { className: 'af-map-wrap' });
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'af-map-canvas' });
+  const card = Object.assign(document.createElement('div'), { className: 'af-map-card' });
+  mapWrap.append(
+    canvas,
+    card,
     createMapZoomControls({
       onZoomIn: () => zoomBy(1.5),
       onZoomOut: () => zoomBy(1 / 1.5),
-      onReset: () => {
-        goalView = IDENTITY_VIEW;
-      },
+      onReset: () => { goalView = IDENTITY_VIEW; },
     }),
   );
 
-  const layout = document.createElement('div');
-  layout.className = 'af-map-layout';
+  const layout = Object.assign(document.createElement('div'), { className: 'af-map-layout' });
   const list = createWorldMapList({
     nodes: catalogs.region.nodes,
     currentNodeId: state.player.currentNodeId,
@@ -104,6 +77,11 @@ export function openWorldMapModal(params: {
   let view: MapView = IDENTITY_VIEW;
   let goalView: MapView = IDENTITY_VIEW;
   let lastNow = 0;
+  let viewW = 0;
+  let viewH = 0;
+  let viewDpr = 1;
+  let appliedDpr = 0;
+  let mobileLayout = false;
   const FOCUS_ZOOM = 2.4;
   let alive = true;
 
@@ -129,11 +107,11 @@ export function openWorldMapModal(params: {
     const node = catalogs.region.nodes.find((n) => n.id === nodeId);
     if (node?.waterbodyId) void preloadBackdrop(state.waterbodyConfigs[node.waterbodyId]?.backgroundImage);
     if (!node || !focus) return;
-    const rect = mapWrap.getBoundingClientRect();
-    const base = projectLonLat(baseProjector(rect.width, rect.height), node.lon, node.lat);
-    const mobile = isMobile();
-    const target = mobile ? { x: rect.width / 2, y: (rect.height - 120) / 2 } : { x: rect.width * 0.42, y: rect.height / 2 };
-    goalView = focusView(base, rect.width, rect.height, Math.max(goalView.zoom, FOCUS_ZOOM), target);
+    const w = viewW > 10 ? viewW : mapWrap.getBoundingClientRect().width;
+    const h = viewH > 10 ? viewH : mapWrap.getBoundingClientRect().height;
+    const base = projectLonLat(baseProjector(w, h), node.lon, node.lat);
+    const target = mobileLayout ? { x: w / 2, y: (h - 120) / 2 } : { x: w * 0.42, y: h / 2 };
+    goalView = focusView(base, w, h, Math.max(goalView.zoom, FOCUS_ZOOM), target);
   }
 
   function baseProjector(w: number, h: number): MapProjector {
@@ -146,36 +124,38 @@ export function openWorldMapModal(params: {
     });
   }
 
-  /** Same breakpoint as the CSS that docks the node card to the bottom. */
-  function isMobile(): boolean {
-    return window.matchMedia('(max-width: 820px), (max-height: 500px)').matches;
-  }
-
   function zoomBy(factor: number): void {
-    const rect = mapWrap.getBoundingClientRect();
-    goalView = zoomAt(goalView, factor, rect.width / 2, rect.height / 2, rect.width, rect.height);
+    const w = viewW > 10 ? viewW : mapWrap.getBoundingClientRect().width;
+    const h = viewH > 10 ? viewH : mapWrap.getBoundingClientRect().height;
+    goalView = zoomAt(goalView, factor, w / 2, h / 2, w, h);
   }
 
   function resize(): void {
     const rect = mapWrap.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    canvas.height = Math.max(1, Math.round(rect.height * dpr));
-    const ctx = canvas.getContext('2d');
-    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    viewW = rect.width;
+    viewH = rect.height;
+    viewDpr = Math.min(2, window.devicePixelRatio || 1);
+    mobileLayout = window.matchMedia('(max-width: 820px), (max-height: 500px)').matches;
+    const nextW = Math.max(1, Math.round(viewW * viewDpr));
+    const nextH = Math.max(1, Math.round(viewH * viewDpr));
+    if (canvas.width === nextW && canvas.height === nextH && appliedDpr === viewDpr) return;
+    canvas.width = nextW;
+    canvas.height = nextH;
+    appliedDpr = viewDpr;
+    if (mapCtx) mapCtx.setTransform(viewDpr, 0, 0, viewDpr, 0, 0);
   }
 
+  const mapCtx = canvas.getContext('2d');
   function loop(now: number): void {
     if (!alive) return;
-    const rect = mapWrap.getBoundingClientRect();
-    const ctx = canvas.getContext('2d');
     const dt = lastNow === 0 ? 0 : Math.min(0.1, (now - lastNow) / 1000);
     lastNow = now;
     view = easeView(view, goalView, 1 - Math.exp(-dt * 10));
-    if (ctx && rect.width > 10 && rect.height > 10) {
-      projected = renderer.render(ctx, {
-        width: rect.width,
-        height: rect.height,
+    if (mapCtx && viewW > 10 && viewH > 10) {
+      projected = renderer.render(mapCtx, {
+        width: viewW,
+        height: viewH,
+        dpr: viewDpr,
         now,
         simHour: state.player.simHour,
         weatherCondition: state.weather.condition,
@@ -184,7 +164,7 @@ export function openWorldMapModal(params: {
         currentNodeId: state.player.currentNodeId,
         selectedNodeId,
         hoveredNodeId,
-        mobile: isMobile(),
+        mobile: mobileLayout,
         view,
         centerLat: catalogs.region.center.lat,
         centerLon: catalogs.region.center.lon,
@@ -247,12 +227,11 @@ export function openWorldMapModal(params: {
       view = v;
       goalView = v;
     },
-    size: () => {
-      const r = mapWrap.getBoundingClientRect();
-      return { w: r.width, h: r.height };
-    },
+    size: () => ({ w: viewW, h: viewH }),
   });
 
+  const resizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+  resizeObs?.observe(mapWrap);
   window.addEventListener('resize', resize);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerleave', onPointerLeave);
@@ -268,6 +247,7 @@ export function openWorldMapModal(params: {
     if (!alive) return;
     alive = false;
     cancelAnimationFrame(rafId);
+    resizeObs?.disconnect();
     window.removeEventListener('resize', resize);
     gestures.detach();
     canvas.removeEventListener('pointermove', onPointerMove);

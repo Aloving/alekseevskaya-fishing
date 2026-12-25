@@ -14,7 +14,7 @@ export type ScreenName = 'menu' | 'base' | 'fishing';
 export interface GameUiFacade {
   readonly openScreen: (mode: ScreenName) => void;
   readonly openModal: (
-    name: 'map' | 'inventory' | 'provisions' | 'tackle' | 'keepnet' | 'camp' | 'shop' | 'sandbox' | 'settings' | 'player' | 'leaderboard',
+    name: 'map' | 'inventory' | 'provisions' | 'tackle' | 'keepnet' | 'camp' | 'shop' | 'sandbox' | 'settings' | 'player' | 'leaderboard' | 'updates',
     arg?: string,
   ) => void;
   readonly closeModal: () => void;
@@ -55,6 +55,7 @@ export function createGameUiFacade(params: {
         case 'settings': modals.openSettings(); break;
         case 'player': modals.openPlayerMenu(arg); break;
         case 'leaderboard': modals.openLeaderboard(); break;
+        case 'updates': modals.openUpdates(); break;
       }
     },
     closeModal: () => modals.close(),

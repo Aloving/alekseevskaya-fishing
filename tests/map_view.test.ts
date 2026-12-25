@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { loadGameData } from '../src/data/catalogs';
+import { AlekseevskayaMapRenderer } from '../src/map/alekseevskayaMapRenderer';
 import { fanOutMarkers } from '../src/map/mapFanOut';
+import { drawMapNodeIcon, getNodeEmoji, getNodeListIconHtml, isCustomVectorNodeIcon } from '../src/map/mapSpotIcons';
 import { IDENTITY_VIEW, MAX_ZOOM, MIN_ZOOM, focusView, zoomAt } from '../src/map/mapView';
 
 describe('map view helpers', () => {
@@ -38,5 +41,180 @@ describe('map view helpers', () => {
     const v = focusView({ x: 120, y: 80 }, 400, 300, 2.4, { x: 200, y: 150 });
     expect(200 + (120 - 200) * v.zoom + v.panX).toBeCloseTo(200, 5);
     expect(150 + (80 - 150) * v.zoom + v.panY).toBeCloseTo(150, 5);
+  });
+
+  it('renders custom vector/SVG icons for Chiganak, Oxbow, and Ostroluchka 1 (swapped with Ostroluchka 2)', () => {
+    const { catalogs } = loadGameData();
+    const chiganak = catalogs.region.nodes.find((n) => n.waterbodyId === 'chiganak')!;
+    const oxbow = catalogs.region.nodes.find((n) => n.waterbodyId === 'chiganak_oxbow')!;
+    const ostroluchka1 = catalogs.region.nodes.find((n) => n.waterbodyId === 'ostroluchka_1')!;
+    const ostroluchka2 = catalogs.region.nodes.find((n) => n.waterbodyId === 'ostroluchka_2')!;
+    expect(isCustomVectorNodeIcon(chiganak)).toBe(true);
+    expect(isCustomVectorNodeIcon(oxbow)).toBe(true);
+    expect(isCustomVectorNodeIcon(ostroluchka1)).toBe(true);
+    expect(isCustomVectorNodeIcon(ostroluchka2)).toBe(false);
+
+    const listIcon = getNodeListIconHtml(chiganak);
+    expect(listIcon).toContain('<svg');
+    expect(listIcon).toContain('#f59e0b');
+    expect(listIcon).not.toContain('🪷');
+    expect(getNodeEmoji(chiganak)).not.toContain('🪷');
+
+    const oxbowIcon = getNodeListIconHtml(oxbow);
+    expect(oxbowIcon).toContain('<svg');
+    expect(oxbowIcon).toContain('#0ea5e9');
+    expect(oxbowIcon).toContain('#15803d');
+
+    const os1Icon = getNodeListIconHtml(ostroluchka1);
+    expect(os1Icon).toContain('<svg');
+    expect(os1Icon).toContain('#78350f');
+    expect(os1Icon).toContain('#0ea5e9');
+    expect(getNodeListIconHtml(ostroluchka2)).toBe('🏖️');
+
+    // No world-map node icon may rely on Unicode 12+ extended emoji (U+1FA70+)
+    for (const node of catalogs.region.nodes) {
+      for (const ch of getNodeEmoji(node)) {
+        expect(ch.codePointAt(0) ?? 0).toBeLessThan(0x1fa70);
+      }
+    }
+
+    // Canvas painter draws vector paths (never fillText) for Chiganak, Oxbow, and Ostroluchka 1
+    let vectorDraws = 0;
+    let textDraws = 0;
+    const mockCtx = {
+      save: () => undefined,
+      restore: () => undefined,
+      translate: () => undefined,
+      scale: () => undefined,
+      clip: () => undefined,
+      beginPath: () => undefined,
+      closePath: () => undefined,
+      roundRect: () => undefined,
+      fillRect: () => { vectorDraws++; },
+      ellipse: () => undefined,
+      moveTo: () => undefined,
+      lineTo: () => undefined,
+      quadraticCurveTo: () => undefined,
+      bezierCurveTo: () => undefined,
+      arc: () => undefined,
+      fill: () => { vectorDraws++; },
+      stroke: () => { vectorDraws++; },
+      fillText: () => { textDraws++; },
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      font: '',
+      textAlign: 'center',
+      textBaseline: 'middle',
+    } as unknown as CanvasRenderingContext2D;
+
+    for (const node of [chiganak, oxbow, ostroluchka1]) {
+      const before = vectorDraws;
+      drawMapNodeIcon(mockCtx, node, 100, 100, 18);
+      expect(vectorDraws - before).toBeGreaterThanOrEqual(8);
+    }
+    expect(textDraws).toBe(0);
+
+    drawMapNodeIcon(mockCtx, ostroluchka2, 100, 100, 18);
+    expect(textDraws).toBe(1);
+  });
+
+  it('caches the static watercolor map base layer across steady-state animation frames', () => {
+    const { catalogs } = loadGameData();
+    const makeCtx = () => {
+      const counts = { fill: 0, stroke: 0, drawImage: 0 };
+      const grad = { addColorStop: () => undefined };
+      const ctx = {
+        counts,
+        save: () => undefined,
+        restore: () => undefined,
+        translate: () => undefined,
+        scale: () => undefined,
+        clip: () => undefined,
+        setTransform: () => undefined,
+        beginPath: () => undefined,
+        closePath: () => undefined,
+        moveTo: () => undefined,
+        lineTo: () => undefined,
+        quadraticCurveTo: () => undefined,
+        bezierCurveTo: () => undefined,
+        arc: () => undefined,
+        ellipse: () => undefined,
+        roundRect: () => undefined,
+        fillRect: () => undefined,
+        fill: () => { counts.fill++; },
+        stroke: () => { counts.stroke++; },
+        fillText: () => undefined,
+        measureText: (t: string) => ({ width: t.length * 7 }),
+        createLinearGradient: () => grad,
+        createRadialGradient: () => grad,
+        createPattern: () => ({}),
+        drawImage: () => { counts.drawImage++; },
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        font: '',
+        textAlign: 'center',
+        textBaseline: 'middle',
+      };
+      return ctx;
+    };
+
+    const offscreenCtxs: ReturnType<typeof makeCtx>[] = [];
+    const origDoc = globalThis.document;
+    (globalThis as unknown as { document?: unknown }).document = {
+      createElement: () => {
+        const c = makeCtx();
+        offscreenCtxs.push(c);
+        return { width: 0, height: 0, getContext: () => c };
+      },
+    };
+    try {
+      const renderer = new AlekseevskayaMapRenderer();
+      const mainCtx = makeCtx();
+      const baseState = {
+        width: 800,
+        height: 600,
+        dpr: 1,
+        simHour: 12,
+        weatherCondition: 'clear' as const,
+        nodes: catalogs.region.nodes,
+        roads: catalogs.region.roads,
+        currentNodeId: 'spot_chiganak',
+        selectedNodeId: 'spot_chiganak',
+        hoveredNodeId: null,
+        view: IDENTITY_VIEW,
+        centerLat: catalogs.region.center.lat,
+        centerLon: catalogs.region.center.lon,
+      };
+
+      renderer.render(mainCtx as unknown as CanvasRenderingContext2D, { ...baseState, now: 100 });
+      const baseCanvasCtx = offscreenCtxs[0]!;
+      const firstBaseFills = baseCanvasCtx.counts.fill;
+      expect(firstBaseFills).toBeGreaterThan(200);
+      expect(mainCtx.counts.drawImage).toBe(1);
+
+      // Next animation frame at identical view must reuse the cached base canvas (zero base redraws)
+      renderer.render(mainCtx as unknown as CanvasRenderingContext2D, { ...baseState, now: 116 });
+      expect(baseCanvasCtx.counts.fill).toBe(firstBaseFills);
+      expect(mainCtx.counts.drawImage).toBe(2);
+
+      // Changing zoom invalidates the cache and re-bakes once
+      renderer.render(mainCtx as unknown as CanvasRenderingContext2D, {
+        ...baseState,
+        now: 132,
+        view: { zoom: 2, panX: 0, panY: 0 },
+      });
+      expect(baseCanvasCtx.counts.fill).toBeGreaterThan(firstBaseFills);
+      expect(mainCtx.counts.drawImage).toBe(3);
+    } finally {
+      (globalThis as unknown as { document?: unknown }).document = origDoc;
+    }
   });
 });

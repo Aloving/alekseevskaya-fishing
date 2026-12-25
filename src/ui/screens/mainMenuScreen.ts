@@ -5,6 +5,7 @@
  */
 import type { GameState } from '../../core/types';
 import type { SessionStatusSnapshot } from '../../session/sessionManager';
+import type { UpdatesSnapshot } from '../../session/updatesClient';
 import { renderCossacksCaricatureSvg } from '../cossacksArt';
 
 export interface MainMenuCallbacks {
@@ -13,6 +14,7 @@ export interface MainMenuCallbacks {
   readonly onOpenTrophies: () => void;
   readonly onOpenBackpack: () => void;
   readonly onOpenSandbox: () => void;
+  readonly onOpenUpdates?: () => void;
   readonly onOpenSettings?: () => void;
   readonly onOpenPlayerMenu?: () => void;
   readonly onSaveGame: () => void;
@@ -42,6 +44,8 @@ const HOOK_SVG = `<svg viewBox="0 0 64 78" width="54" height="64" fill="none">
 export class MainMenuScreen {
   readonly element: HTMLElement;
   private readonly walletAmt: HTMLElement;
+  private readonly updatesBtn: HTMLButtonElement;
+  private readonly updatesDotEl: HTMLElement;
   private readonly profileBtn: HTMLButtonElement;
   private readonly profileNameEl: HTMLElement;
   private readonly syncDotEl: HTMLElement;
@@ -71,6 +75,19 @@ export class MainMenuScreen {
     const topRight = document.createElement('div');
     topRight.className = 'af-menu-top-right';
 
+    this.updatesBtn = document.createElement('button');
+    this.updatesBtn.type = 'button';
+    this.updatesBtn.className = 'af-updates-pill';
+    this.updatesDotEl = document.createElement('span');
+    this.updatesDotEl.className = 'af-unread-dot';
+    this.updatesBtn.append(document.createTextNode('📋 Обновления'), this.updatesDotEl);
+    const showUpdatesHint = () => {
+      this.hintLabel.textContent = 'Доска обновлений клуба: патчи, баланс и события от администрации';
+    };
+    this.updatesBtn.onmouseenter = showUpdatesHint;
+    this.updatesBtn.onfocus = showUpdatesHint;
+    this.updatesBtn.onclick = () => cb.onOpenUpdates?.();
+
     this.profileBtn = document.createElement('button');
     this.profileBtn.className = 'af-profile-pill';
     this.syncDotEl = document.createElement('span');
@@ -91,7 +108,7 @@ export class MainMenuScreen {
     wallet.className = 'af-wallet-pill';
     this.walletAmt = document.createElement('span');
     wallet.append(this.walletAmt, document.createTextNode(' 👛'));
-    topRight.append(this.profileBtn, wallet);
+    topRight.append(this.updatesBtn, this.profileBtn, wallet);
     top.append(brand, topRight);
 
     const arc = document.createElement('div');
@@ -179,6 +196,14 @@ export class MainMenuScreen {
 
   setVisible(visible: boolean): void {
     this.element.style.display = visible ? 'flex' : 'none';
+  }
+
+  syncUpdates(snap: UpdatesSnapshot): void {
+    this.updatesDotEl.classList.toggle('visible', snap.hasUnread);
+    const latest = snap.updates[0];
+    this.updatesBtn.title = latest
+      ? `Последнее обновление: ${latest.title}${snap.hasUnread ? ' (есть непрочитанное)' : ''}`
+      : 'Доска обновлений для игроков';
   }
 
   sync(state: GameState, session?: SessionStatusSnapshot, onlineCount?: number): void {

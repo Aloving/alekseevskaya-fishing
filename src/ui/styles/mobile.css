@@ -378,6 +378,17 @@ html, body, #app {
     gap: 8px;
   }
 
+  .af-menu-top-right {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .af-updates-pill,
+  .af-profile-pill {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
   .af-menu-title {
     font-size: 20px;
   }

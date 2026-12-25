@@ -12,6 +12,7 @@ import { MultiplayerHub } from './multiplayerHub';
 import { PostgresMultiplayerStore } from './postgresMultiplayerStore';
 import { PostgresSessionStore } from './postgresStore';
 import { createAppHandler } from './router';
+import { PostgresUpdatesStore } from './updatesStore';
 
 function isRetryableDbStartupError(err: unknown): boolean {
   if (!err || typeof err !== 'object' || !('code' in err)) return false;
@@ -58,6 +59,7 @@ async function main(): Promise<void> {
   }
   const store = new PostgresSessionStore(pool);
   const mpStore = new PostgresMultiplayerStore(pool);
+  const updatesStore = new PostgresUpdatesStore(pool);
   await mpStore.ensureWaterbodyPools();
   const adminUsername = process.env['ADMIN_USERNAME']?.trim();
   const adminPassword = process.env['ADMIN_PASSWORD'];
@@ -89,6 +91,7 @@ async function main(): Promise<void> {
     hub,
     activityMonitor: activity,
     activityRepository,
+    updatesStore,
   });
 
   // Gentle periodic ecosystem regeneration across shared waterbodies

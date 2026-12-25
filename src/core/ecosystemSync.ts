@@ -52,9 +52,10 @@ export function syncWaterbodyCatalogConfigs(
             waterSpanMeters: existing.waterSpanMeters ?? wb.waterSpanMeters,
             shoreDropPower: existing.shoreDropPower ?? wb.shoreDropPower,
             speciesZones: existing.speciesZones ?? wb.speciesZones,
+            distanceSizeProfile: wb.distanceSizeProfile ?? existing.distanceSizeProfile,
           };
 
-    if (!state.ecosystems[wb.id]) {
+    if (!state.ecosystems[wb.id] || upgradedFromLegacy) {
       state.ecosystems[wb.id] = initWaterbodyEcosystem(
         wb,
         catalogs.species,

@@ -17,6 +17,8 @@ import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
 import { MultiplayerHub } from './multiplayerHub';
 import { handleMultiplayerRoute } from './multiplayerRoutes';
 import type { MultiplayerStore } from './multiplayerTypes';
+import { handleUpdatesRoute } from './updatesRoutes';
+import { InMemoryUpdatesStore, type UpdatesStore } from './updatesStore';
 import type {
   AdminSortField,
   SessionProgressSummary,
@@ -62,6 +64,7 @@ export interface RouterOptions {
   readonly hub?: MultiplayerHub;
   readonly activityMonitor?: ActivityMonitor;
   readonly activityRepository?: ActivityRepository;
+  readonly updatesStore?: UpdatesStore;
 }
 
 function normalizeAdminPath(raw?: string): string | null {
@@ -83,7 +86,7 @@ function safeEqualSecret(provided: string, expected: string): boolean {
 
 function setCors(res: ServerResponse, origin: string): void {
   res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token, X-Session-Secret');
 }
 
@@ -259,6 +262,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const adminPath = normalizeAdminPath(opts.adminPath);
   const failClosedAdmin = opts.failClosedAdmin ?? process.env['NODE_ENV'] === 'production';
   const mpStore = opts.multiplayerStore ?? new InMemoryMultiplayerStore();
+  const updatesStore = opts.updatesStore ?? new InMemoryUpdatesStore();
   const hub = opts.hub ?? new MultiplayerHub();
   const activity = opts.activityMonitor ?? new ActivityMonitor();
   hub.startTimers();
@@ -307,6 +311,15 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         checkAdminAuth: (r, u) => checkAdminAuth(r, u, adminToken, failClosedAdmin),
       });
       if (handledMp) return;
+
+      const handledUpdates = await handleUpdatesRoute(req, res, url, {
+        updatesStore,
+        mpStore,
+        sendJson,
+        readJsonBody,
+        checkAdminAuth: (r, u) => checkAdminAuth(r, u, adminToken, failClosedAdmin),
+      });
+      if (handledUpdates) return;
 
       if (adminPath && method === 'GET' && (pathname === adminPath || pathname === `${adminPath}/`)) {
         res.writeHead(200, {

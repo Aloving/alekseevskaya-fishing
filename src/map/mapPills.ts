@@ -63,14 +63,27 @@ export function pickPillBox(params: {
   return best;
 }
 
+const pillMeasureCache = new WeakMap<CanvasRenderingContext2D, Map<string, { w: number; h: number }>>();
+
 export function measurePill(ctx: CanvasRenderingContext2D, text: string, subtext?: string): { w: number; h: number } {
+  let byText = pillMeasureCache.get(ctx);
+  const key = subtext ? `${text}\n${subtext}` : text;
+  const cached = byText?.get(key);
+  if (cached) return cached;
   ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
   let w = ctx.measureText(text).width + 18;
   if (subtext) {
     ctx.font = '600 10px system-ui, -apple-system, sans-serif';
     w = Math.max(w, ctx.measureText(subtext).width + 18);
   }
-  return { w, h: subtext ? 34 : 23 };
+  const size = { w, h: subtext ? 34 : 23 };
+  if (!byText) {
+    byText = new Map();
+    pillMeasureCache.set(ctx, byText);
+  }
+  if (byText.size > 128) byText.clear();
+  byText.set(key, size);
+  return size;
 }
 
 export function drawMapPill(

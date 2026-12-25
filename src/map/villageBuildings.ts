@@ -237,10 +237,13 @@ export function drawExtrudedBuilding25D(
   }
   ctx.closePath();
 
-  const grad = ctx.createLinearGradient(minX, minY - h, maxX, maxY - h);
-  grad.addColorStop(0, roofLight);
-  grad.addColorStop(1, roofDeep);
-  ctx.fillStyle = grad;
+  if (maxX - minX < 10 && maxY - minY < 10) {
+    ctx.fillStyle = roofLight;
+  } else {
+    const grad = ctx.createLinearGradient(minX, minY - h, maxX, maxY - h);
+    grad.addColorStop(0, roofLight); grad.addColorStop(1, roofDeep);
+    ctx.fillStyle = grad;
+  }
   ctx.fill();
 
   if (style.snowy) {
@@ -262,13 +265,7 @@ export function drawExtrudedBuilding25D(
   }
 
   // Gentle watercolor sepia ink outline (or warm golden glow on active/hover)
-  ctx.strokeStyle = opts.active
-    ? '#f59e0b'
-    : opts.hovered
-      ? '#0ea5e9'
-      : style.isDark
-        ? roleTone.inkDark
-        : roleTone.inkDay;
+  ctx.strokeStyle = opts.active ? '#f59e0b' : opts.hovered ? '#0ea5e9' : style.isDark ? roleTone.inkDark : roleTone.inkDay;
   ctx.lineWidth = opts.active ? 2.6 : opts.hovered ? 2.1 : style.zoom >= 1.8 ? 1.15 : 0.75;
   ctx.stroke();
 
@@ -276,7 +273,6 @@ export function drawExtrudedBuilding25D(
     ctx.fillStyle = opts.active ? 'rgba(251, 191, 36, 0.2)' : 'rgba(56, 189, 248, 0.16)';
     ctx.fill();
   }
-
   return roofPts;
 }
 

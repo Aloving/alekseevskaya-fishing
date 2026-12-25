@@ -7,8 +7,10 @@ import { type MapProjector, projectLonLat } from './mapProjection';
 import type { WatercolorVillagePalette } from './watercolorPalette';
 import { fanOutMarkers } from './mapFanOut';
 import { type PillBox, drawMapPill, measurePill, pickPillBox } from './mapPills';
+import { drawMapNodeIcon } from './mapSpotIcons';
 
 export type { PillBox } from './mapPills';
+export { getNodeEmoji } from './mapSpotIcons';
 
 export interface ProjectedWorldNode {
   readonly node: WorldNode;
@@ -16,17 +18,6 @@ export interface ProjectedWorldNode {
   readonly y: number;
   readonly radius: number;
   readonly pill: PillBox;
-}
-
-const SPOT_ICONS: Readonly<Record<string, string>> = {
-  tsaplino_lake: '🦆', buzuluk_bridge: '🌉', mokhovets_deep: '🐚',
-  chiganak: '🪷', chiganak_oxbow: '🌊', ostroluchka_1: '🏖️', ostroluchka_2: '⚓',
-};
-
-export function getNodeEmoji(node: WorldNode): string {
-  if (node.type === 'cabin') return '🏡';
-  if (node.type === 'shop') return '🛒';
-  return (node.waterbodyId && SPOT_ICONS[node.waterbodyId]) || '🌿';
 }
 
 function getNodeAccent(node: WorldNode): string {
@@ -194,10 +185,8 @@ export function drawNodeRoutesAndMarkers(params: {
 
     ctx.save();
     if (e.isLocked) ctx.globalAlpha = 0.45;
-    ctx.font = `${e.baseR >= 20 ? 19 : e.baseR <= 12 ? 13 : 16}px system-ui, "Segoe UI Emoji", sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(getNodeEmoji(e.node), e.pt.x, e.pt.y + 1);
+    const iconSize = e.baseR >= 20 ? 19 : e.baseR <= 12 ? 13 : 16;
+    drawMapNodeIcon(ctx, e.node, e.pt.x, e.pt.y, iconSize);
     ctx.restore();
 
     if (e.isLocked && mobile) {

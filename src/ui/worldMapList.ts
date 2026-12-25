@@ -2,7 +2,7 @@
  * Compact list of places (waterbodies first, then shop/cabin) for the world map.
  * Sidebar on wide screens, horizontal chip strip on phones (layout is pure CSS).
  */
-import { getNodeEmoji } from '../map/mapOverlays';
+import { getNodeListIconHtml } from '../map/mapSpotIcons';
 import type { WorldNode } from '../core/types';
 import { el } from './domHelpers';
 
@@ -43,7 +43,11 @@ export function createWorldMapList(params: {
     row.type = 'button';
     if (n.locked) row.classList.add('locked');
     if (!n.locked && n.id === currentNodeId) row.classList.add('current');
-    row.append(el('span', 'af-map-list-icon', getNodeEmoji(n)), el('span', 'af-map-list-name', shortName(n)));
+    const iconEl = el('span', 'af-map-list-icon');
+    const iconContent = getNodeListIconHtml(n);
+    if (iconContent.startsWith('<svg')) iconEl.innerHTML = iconContent;
+    else iconEl.textContent = iconContent;
+    row.append(iconEl, el('span', 'af-map-list-name', shortName(n)));
     if (n.locked) row.append(el('span', 'af-map-list-badge', '🔒'));
     else if (n.id === currentNodeId) row.append(el('span', 'af-map-list-badge here', '●'));
     row.title = n.name;

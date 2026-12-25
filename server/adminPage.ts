@@ -31,10 +31,20 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
     .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button, input, select {
+    button, input, select, textarea {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px 12px; font-size: 13px;
+      border-radius: 8px; padding: 8px 12px; font-size: 13px; font-family: inherit;
     }
+    textarea { width: 100%; resize: vertical; min-height: 84px; line-height: 1.45; }
+    .upd-form { display: grid; gap: 10px; margin-bottom: 14px; }
+    .upd-form-row { display: grid; grid-template-columns: 2fr 120px 160px auto; gap: 8px; align-items: center; }
+    @media (max-width: 820px) { .upd-form-row { grid-template-columns: 1fr; } }
+    .upd-list { display: flex; flex-direction: column; gap: 8px; }
+    .upd-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .upd-item.pinned { border-color: rgba(250, 204, 21, 0.55); }
+    .upd-item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .upd-item-body { font-size: 13px; color: #dbe7f3; white-space: pre-wrap; line-height: 1.45; }
+    button.danger { background: rgba(127, 29, 29, 0.5); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
     button { cursor: pointer; font-weight: 600; }
     button:hover { border-color: var(--sky); }
     button.primary { background: #1f4d35; border-color: #2f7a52; color: #dcfce7; }
@@ -82,6 +92,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
         <div class="sub" id="statusLine">Загрузка данных из PostgreSQL...</div>
       </div>
       <div class="controls">
+        <a href="#updatesSection" style="color:#fde68a;text-decoration:none;font-size:13px;margin-right:6px;">📢 Обновления</a>
         ${activityLink}
         <a href="/" style="color:#7dd3fc;text-decoration:none;font-size:13px;margin-right:6px;">← В игру</a>
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;">
@@ -155,6 +166,40 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       </div>
     </section>
 
+    <section class="card" id="updatesSection" style="margin-top:16px;">
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0;">📢 Доска обновлений для игроков</h2>
+          <div class="sub">Публикации сразу появляются в Главном меню и в Доме охотника у всех игроков</div>
+        </div>
+        <button class="primary" type="button" id="refreshUpdatesBtn">Обновить список</button>
+      </div>
+      <form class="upd-form" id="updateForm">
+        <input type="hidden" id="updEditId" value="" />
+        <div class="upd-form-row">
+          <input type="text" id="updTitle" maxlength="120" placeholder="Заголовок обновления (например: Новые локации и правки клёва)" required />
+          <input type="text" id="updVersion" maxlength="24" placeholder="Версия (1.6.x)" />
+          <select id="updCategory">
+            <option value="update">📢 Обновление</option>
+            <option value="feature">✨ Новое</option>
+            <option value="balance">⚖️ Баланс</option>
+            <option value="fix">🛠 Исправление</option>
+            <option value="event">🎉 Событие</option>
+          </select>
+          <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;">
+            <input type="checkbox" id="updPinned" /> 📌 Закрепить
+          </label>
+        </div>
+        <textarea id="updBody" maxlength="4000" placeholder="Текст для игроков (поддерживаются переносы строк и списки с • или -)" required></textarea>
+        <div class="controls">
+          <button type="submit" class="primary" id="updSubmitBtn">Опубликовать обновление</button>
+          <button type="button" id="updCancelBtn" style="display:none;">Отмена редактирования</button>
+          <span class="sub" id="updStatus" style="margin:0;"></span>
+        </div>
+      </form>
+      <div class="upd-list" id="updatesList"></div>
+    </section>
+
     <section class="card" style="margin-top:16px;">
       <div class="toolbar">
         <div>
@@ -206,7 +251,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     const SPECIES_LABELS = {
       crucian: 'Карась', roach: 'Плотва', bleak: 'Уклейка', gudgeon: 'Пескарь',
       rudd: 'Краснопёрка', perch: 'Окунь', bream: 'Лещ', chub: 'Голавль',
-      ide: 'Язь', tench: 'Линь', pike: 'Щука', zander: 'Судак', carp: 'Карп', catfish: 'Сом',
+      ide: 'Язь', tench: 'Линь', pike: 'Щука', zander: 'Судак', carp: 'Карп', burbot: 'Налим', catfish: 'Сом',
     };
 
     const $ = (id) => document.getElementById(id);
@@ -343,7 +388,147 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       sessionStorage.setItem('af_admin_token', token);
       loadStats();
       loadEcosystem();
+      loadUpdates();
     };
+
+    const UPD_CAT_LABELS = {
+      update: '📢 Обновление',
+      feature: '✨ Новое',
+      balance: '⚖️ Баланс',
+      fix: '🛠 Исправление',
+      event: '🎉 Событие',
+    };
+    let cachedUpdates = [];
+
+    function resetUpdateForm() {
+      $('updEditId').value = '';
+      $('updTitle').value = '';
+      $('updVersion').value = '';
+      $('updCategory').value = 'update';
+      $('updPinned').checked = false;
+      $('updBody').value = '';
+      $('updSubmitBtn').textContent = 'Опубликовать обновление';
+      $('updCancelBtn').style.display = 'none';
+    }
+
+    async function loadUpdates() {
+      const headers = {};
+      if (token) headers['x-admin-token'] = token;
+      try {
+        const res = await fetch('/api/admin/updates', { headers });
+        if (!res.ok) return;
+        const data = await res.json();
+        cachedUpdates = data.updates || [];
+        renderUpdates();
+      } catch (err) {
+        console.error('updates load error', err);
+      }
+    }
+
+    function renderUpdates() {
+      const list = $('updatesList');
+      if (!cachedUpdates.length) {
+        list.innerHTML = '<div class="sub" style="padding:10px 0;">Публикаций пока нет — напишите первое объявление для игроков выше.</div>';
+        return;
+      }
+      list.innerHTML = cachedUpdates.map((u) => {
+        const cat = UPD_CAT_LABELS[u.category] || u.category;
+        const ver = u.version ? ' <span class="badge badge-src">v' + esc(u.version) + '</span>' : '';
+        const pin = u.pinned ? ' <span class="badge" style="background:rgba(250,204,21,.16);color:#fde047;border:1px solid rgba(250,204,21,.45);">📌 Закреплено</span>' : '';
+        return '<div class="upd-item' + (u.pinned ? ' pinned' : '') + '">' +
+          '<div class="upd-item-head">' +
+            '<div><b>' + esc(u.title) + '</b> <span class="badge badge-on">' + esc(cat) + '</span>' + ver + pin +
+            '<div class="sub" style="margin-top:2px;">' + fmtDate(u.publishedAt) + ' · ' + esc(u.author) + '</div></div>' +
+            '<div class="controls">' +
+              '<button type="button" data-upd-pin="' + u.id + '" style="padding:4px 9px;font-size:12px;">' + (u.pinned ? 'Открепить' : 'Закрепить') + '</button>' +
+              '<button type="button" data-upd-edit="' + u.id + '" style="padding:4px 9px;font-size:12px;">Редактировать</button>' +
+              '<button type="button" class="danger" data-upd-del="' + u.id + '" style="padding:4px 9px;font-size:12px;">Удалить</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="upd-item-body">' + esc(u.body) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    $('updateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = $('updEditId').value.trim();
+      const payload = {
+        title: $('updTitle').value.trim(),
+        version: $('updVersion').value.trim(),
+        category: $('updCategory').value,
+        pinned: $('updPinned').checked,
+        body: $('updBody').value.trim(),
+      };
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['x-admin-token'] = token;
+      $('updStatus').textContent = 'Сохранение...';
+      try {
+        const res = await fetch(editId ? '/api/admin/updates/' + encodeURIComponent(editId) : '/api/admin/updates', {
+          method: editId ? 'PATCH' : 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          $('updStatus').textContent = 'Ошибка: ' + (data.error || ('HTTP ' + res.status));
+          return;
+        }
+        resetUpdateForm();
+        $('updStatus').textContent = editId ? 'Изменения сохранены.' : 'Обновление опубликовано!';
+        await loadUpdates();
+      } catch (err) {
+        $('updStatus').textContent = 'Ошибка сети: ' + (err && err.message ? err.message : err);
+      }
+    });
+
+    $('updCancelBtn').onclick = () => { resetUpdateForm(); $('updStatus').textContent = ''; };
+    $('refreshUpdatesBtn').onclick = loadUpdates;
+
+    $('updatesList').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('button[data-upd-edit]');
+      if (editBtn) {
+        const id = Number(editBtn.getAttribute('data-upd-edit'));
+        const item = cachedUpdates.find((u) => u.id === id);
+        if (!item) return;
+        $('updEditId').value = String(item.id);
+        $('updTitle').value = item.title;
+        $('updVersion').value = item.version || '';
+        $('updCategory').value = item.category || 'update';
+        $('updPinned').checked = Boolean(item.pinned);
+        $('updBody').value = item.body;
+        $('updSubmitBtn').textContent = 'Сохранить изменения';
+        $('updCancelBtn').style.display = '';
+        $('updStatus').textContent = 'Редактирование записи #' + item.id;
+        $('updTitle').focus();
+        return;
+      }
+      const pinBtn = e.target.closest('button[data-upd-pin]');
+      if (pinBtn) {
+        const id = Number(pinBtn.getAttribute('data-upd-pin'));
+        const item = cachedUpdates.find((u) => u.id === id);
+        if (!item) return;
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['x-admin-token'] = token;
+        const res = await fetch('/api/admin/updates/' + id, {
+          method: 'PATCH', headers, body: JSON.stringify({ pinned: !item.pinned }),
+        });
+        if (res.ok) await loadUpdates();
+        return;
+      }
+      const delBtn = e.target.closest('button[data-upd-del]');
+      if (delBtn) {
+        const id = Number(delBtn.getAttribute('data-upd-del'));
+        if (!confirm('Удалить эту запись с доски обновлений?')) return;
+        const headers = {};
+        if (token) headers['x-admin-token'] = token;
+        const res = await fetch('/api/admin/updates/' + id, { method: 'DELETE', headers });
+        if (res.ok) {
+          if ($('updEditId').value === String(id)) resetUpdateForm();
+          await loadUpdates();
+        }
+      }
+    });
 
     async function loadEcosystem() {
       const headers = {};
@@ -448,6 +633,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
 
     loadStats();
     loadEcosystem();
+    loadUpdates();
     setInterval(() => { if ($('autoRefresh').checked) { loadStats(); loadEcosystem(); } }, 15000);
   </script>
 </body>

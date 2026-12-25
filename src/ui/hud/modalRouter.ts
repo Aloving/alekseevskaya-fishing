@@ -8,6 +8,7 @@ import { findWorldNode } from '../../core/worldMap';
 import type { AuthApiResult } from '../../session/authClient';
 import type { EconomyService } from '../../session/economyService';
 import type { SessionStatusSnapshot } from '../../session/sessionManager';
+import type { UpdatesClient } from '../../session/updatesClient';
 import { openSandboxModal } from '../../tools/sandbox/sandboxView';
 import { openCampingCabinModal } from '../campingCabinModal';
 import { openCatchPopupModal } from '../catchPopupModal';
@@ -20,10 +21,13 @@ import { openSavePromptModal } from '../savePromptModal';
 import { openSettingsModal, type SettingsState } from '../settingsModal';
 import { openShopModal, type ShopTab } from '../shopModal';
 import { openTackleTuneModal } from '../tackleTuneModal';
+import { openUpdatesBoardModal } from '../updatesModal';
 import { openWorldMapModal } from '../worldMapView';
 
 export interface ModalRouterHooks {
   readonly economy: EconomyService;
+  readonly updates?: UpdatesClient;
+  readonly getAuthToken?: () => string | null;
   readonly onSync: () => void;
   readonly onNavigateScreen: (mode: 'menu' | 'base' | 'fishing') => void;
   readonly onTravelToSpot?: (nodeId: string) => void;
@@ -155,13 +159,23 @@ export class ModalRouter {
   openCamp(): void {
     this.close();
     this.activeCleanup = openCampingCabinModal({
-      root: this.root,
-      state: this.controller.state,
-      catalogs: this.controller.catalogs,
-      economy: this.hooks.economy,
+      root: this.root, state: this.controller.state, catalogs: this.controller.catalogs, economy: this.hooks.economy,
+      updatesSnapshot: this.hooks.updates?.getSnapshot(),
+      onOpenUpdates: this.hooks.updates ? () => this.openUpdates() : undefined,
       onOpenShopFood: () => this.openShop('food'),
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
       onClose: () => { this.activeCleanup = null; },
+    });
+  }
+
+  openUpdates(): void {
+    if (!this.hooks.updates) return;
+    this.close();
+    this.activeCleanup = openUpdatesBoardModal({
+      root: this.root, client: this.hooks.updates,
+      isAdmin: Boolean(this.hooks.getSessionSnapshot?.().isAdmin),
+      getAuthToken: this.hooks.getAuthToken,
+      onClose: () => { this.activeCleanup = null; this.hooks.onSync(); },
     });
   }
 
@@ -253,9 +267,7 @@ export class ModalRouter {
   openLeaderboard(): void {
     this.close();
     this.activeCleanup = openLeaderboardModal({
-      root: this.root,
-      catalogs: this.controller.catalogs,
-      apiBaseUrl: this.hooks.apiBaseUrl,
+      root: this.root, catalogs: this.controller.catalogs, apiBaseUrl: this.hooks.apiBaseUrl,
       onClose: () => { this.activeCleanup = null; },
     });
   }
@@ -264,12 +276,7 @@ export class ModalRouter {
     this.close();
     this.isCatchModal = true;
     this.activeCleanup = openCatchPopupModal({
-      root: this.root,
-      fish,
-      recoveredGear,
-      state: this.controller.state,
-      catalogs: this.controller.catalogs,
-      economy: this.hooks.economy,
+      root: this.root, fish, recoveredGear, state: this.controller.state, catalogs: this.controller.catalogs, economy: this.hooks.economy,
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
       onClose: () => { this.activeCleanup = null; this.isCatchModal = false; this.hooks.onSync(); },
     });
