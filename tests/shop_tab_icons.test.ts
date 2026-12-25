@@ -11,9 +11,12 @@ describe('Shop category tab icons', () => {
     expect(baits?.icon).not.toContain('🪱');
   });
 
-  it('keeps all nine shop category tabs intact', () => {
+  it('keeps all twelve shop category tabs intact including modular floats, feeder rig, and lures', () => {
     expect(SHOP_TABS.map((tab) => tab.id)).toEqual([
-      'rods', 'reels', 'lines', 'leaders', 'hooks', 'baits', 'groundbaits', 'food', 'camp',
+      'rods', 'reels', 'lines', 'leaders', 'floats', 'feeder_rig', 'hooks', 'baits', 'lures', 'groundbaits', 'food', 'camp',
     ]);
+    for (const id of ['floats', 'feeder_rig', 'lures']) {
+      expect(SHOP_TABS.find((t) => t.id === id)?.icon).toContain('<svg');
+    }
   });
 });

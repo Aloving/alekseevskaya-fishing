@@ -275,7 +275,41 @@
   min-height: 0;
   display: grid;
   grid-template-rows: repeat(4, 1fr);
-  gap: 6px;
+  gap: 5px;
+}
+.rr-inv-boxes-stack.rr-inv-boxes--5 { grid-template-rows: repeat(5, 1fr); gap: 4px; }
+.rr-inv-boxes-stack.rr-inv-boxes--3 { grid-template-rows: repeat(3, 1fr); gap: 8px; }
+
+.rr-inv-mode-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.rr-inv-mode-btn {
+  padding: 2px 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border-radius: 3px;
+  border: 1px solid #2b450c;
+  background: linear-gradient(180deg, #5d7e28 0%, #435c1a 100%);
+  color: #e7f6ca;
+  cursor: pointer;
+}
+.rr-inv-mode-btn.active {
+  background: linear-gradient(180deg, #e5fb82 0%, #8cd925 100%);
+  color: #152804;
+  border-color: #fef08a;
+}
+.rr-inv-mount-select {
+  height: 20px;
+  max-width: 112px;
+  background: #f1f5f9;
+  color: #0b2d6b;
+  border: 1px solid #4d6b24;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 2px;
 }
 
 .rr-inv-callout {

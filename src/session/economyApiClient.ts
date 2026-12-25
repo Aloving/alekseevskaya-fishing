@@ -14,6 +14,7 @@ export interface AuthoritativeEconomySnapshot {
   readonly cabinUpgrades: Readonly<Record<string, boolean>>;
   readonly inventory: readonly InventoryItem[];
   readonly keepnet: readonly KeepnetFish[];
+  readonly bountyProgress?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 }
 
 export interface EconomyAuthCredentials {
@@ -60,6 +61,13 @@ export function applyAuthoritativeEconomy(state: GameState, eco: AuthoritativeEc
   state.cabinUpgrades = { ...eco.cabinUpgrades };
   state.inventory = eco.inventory.map((i) => ({ ...i }));
   state.keepnet = eco.keepnet.map((f) => ({ ...f }));
+  if (eco.bountyProgress) {
+    const copy: Record<string, Record<string, number>> = {};
+    for (const [wk, ord] of Object.entries(eco.bountyProgress)) {
+      copy[wk] = { ...ord };
+    }
+    state.bountyProgress = copy;
+  }
 
   const validIds = new Set(state.inventory.map((i) => i.instanceId));
   for (const slot of state.rigSlots) {
@@ -68,6 +76,10 @@ export function applyAuthoritativeEconomy(state: GameState, eco: AuthoritativeEc
     if (slot.lineInstanceId && !validIds.has(slot.lineInstanceId)) slot.lineInstanceId = null;
     if (slot.leaderInstanceId && !validIds.has(slot.leaderInstanceId)) slot.leaderInstanceId = null;
     if (slot.hookInstanceId && !validIds.has(slot.hookInstanceId)) slot.hookInstanceId = null;
+    if (slot.floatInstanceId && !validIds.has(slot.floatInstanceId)) slot.floatInstanceId = null;
+    if (slot.feederWeightInstanceId && !validIds.has(slot.feederWeightInstanceId)) slot.feederWeightInstanceId = null;
+    if (slot.biteAlarmInstanceId && !validIds.has(slot.biteAlarmInstanceId)) slot.biteAlarmInstanceId = null;
+    if (slot.feederGumInstanceId && !validIds.has(slot.feederGumInstanceId)) slot.feederGumInstanceId = null;
   }
 }
 
@@ -159,8 +171,32 @@ export class EconomyApiClient {
   async sellAllFish(
     sessionId: string,
     creds: EconomyAuthCredentials,
-  ): Promise<EconomyApiResponse<{ readonly count: number; readonly earned: number }>> {
-    return this.post(sessionId, 'sell-all', {}, creds);
+    skipBountyForSimDay?: number,
+  ): Promise<EconomyApiResponse<{ readonly count: number; readonly earned: number; readonly skippedBountyCount?: number }>> {
+    return this.post(
+      sessionId,
+      'sell-all',
+      skipBountyForSimDay !== undefined ? { skipBountyForSimDay } : {},
+      creds,
+    );
+  }
+
+  async fulfillBounty(
+    sessionId: string,
+    fishId: number,
+    orderId: string,
+    simDay: number,
+    creds: EconomyAuthCredentials,
+  ): Promise<
+    EconomyApiResponse<{
+      readonly earned: number;
+      readonly bonus: number;
+      readonly completed: boolean;
+      readonly delivered: number;
+      readonly maxCount: number;
+    }>
+  > {
+    return this.post(sessionId, 'fulfill-bounty', { fishId, orderId, simDay }, creds);
   }
 
   async smokeFish(

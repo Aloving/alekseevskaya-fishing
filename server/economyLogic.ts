@@ -5,6 +5,14 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  cloneBountyProgress,
+  computeNonlinearFishPrice,
+  doesServerFishMatchOpenBounty,
+  getServerGameWeekIndex,
+  getServerWeekKey,
+  getServerWeeklyBounties,
+} from './bountyLogic';
 import type {
   EconomyOpResult,
   RegisterCatchInput,
@@ -54,6 +62,10 @@ export interface ServerShopCatalog {
   readonly lines: readonly ServerShopItemBase[];
   readonly leaders: readonly ServerShopItemBase[];
   readonly hooksAndTools: readonly ServerShopItemBase[];
+  readonly floats?: readonly ServerShopItemBase[];
+  readonly feederWeights?: readonly ServerShopItemBase[];
+  readonly biteAlarms?: readonly ServerShopItemBase[];
+  readonly feederGums?: readonly ServerShopItemBase[];
   readonly baits: readonly ServerBaitDef[];
   readonly groundbaits: readonly ServerShopItemBase[];
   readonly campingAndFood: readonly ServerFoodCampDef[];
@@ -88,6 +100,10 @@ const VALID_CATEGORIES = new Set<ServerItemCategory>([
   'leader',
   'hook',
   'tool',
+  'float',
+  'feeder_weight',
+  'bite_alarm',
+  'feeder_gum',
   'bait',
   'groundbait',
   'food',
@@ -136,6 +152,7 @@ export function cloneServerEconomy(eco: ServerEconomyState): ServerEconomyState 
     cabinUpgrades: { ...eco.cabinUpgrades },
     inventory: eco.inventory.map((i) => ({ ...i })),
     keepnet: eco.keepnet.map((f) => ({ ...f })),
+    bountyProgress: cloneBountyProgress(eco.bountyProgress),
   };
 }
 
@@ -216,10 +233,12 @@ export function createInitialServerEconomy(
     cabinUpgrades,
     inventory: [],
     keepnet: [],
+    bountyProgress: {},
   };
   addServerItem(eco, 'rod', 'rod_bamboo_old', 1);
   addServerItem(eco, 'reel', 'reel_nevskaya', 1);
   addServerItem(eco, 'line', 'line_klinskaya_018', 1);
+  addServerItem(eco, 'float', 'float_quill', 1);
   addServerItem(eco, 'hook', 'hook_simple_10', 8);
   addServerItem(eco, 'hook', 'hook_universal_6', 5);
   addServerItem(eco, 'bait', 'maggot', 35);
@@ -319,16 +338,28 @@ export function hydrateServerEconomy(
         return m ? Math.max(mx, Number(m[1]) + 1) : mx;
       }, 1);
       const maxFishSeq = keepnet.reduce((mx, f) => Math.max(mx, f.id + 1), 1);
+      let nextItemSeq = Math.max(
+        maxItemSeq,
+        typeof o['nextItemSeq'] === 'number' && Number.isFinite(o['nextItemSeq']) ? Math.floor(o['nextItemSeq']) : 1,
+      );
+      // Backward compatibility for legacy saves created before modular floats existed
+      if (!inventory.some((i) => i.category === 'float' && i.quantity > 0)) {
+        inventory.push({
+          instanceId: `float_${nextItemSeq++}`,
+          itemId: 'float_quill',
+          category: 'float',
+          quantity: 1,
+          durability: 1,
+          storedIn: 'backpack',
+        });
+      }
       return {
         money: Math.max(0, Math.min(MAX_MONEY, Math.round(o['money']))),
         lastDailyKitDay:
           typeof o['lastDailyKitDay'] === 'number' && Number.isFinite(o['lastDailyKitDay'])
             ? Math.max(0, Math.floor(o['lastDailyKitDay']))
             : 0,
-        nextItemSeq: Math.max(
-          maxItemSeq,
-          typeof o['nextItemSeq'] === 'number' && Number.isFinite(o['nextItemSeq']) ? Math.floor(o['nextItemSeq']) : 1,
-        ),
+        nextItemSeq,
         nextFishSeq: Math.max(
           maxFishSeq,
           typeof o['nextFishSeq'] === 'number' && Number.isFinite(o['nextFishSeq']) ? Math.floor(o['nextFishSeq']) : 1,
@@ -336,6 +367,7 @@ export function hydrateServerEconomy(
         cabinUpgrades: upgrades,
         inventory,
         keepnet,
+        bountyProgress: cloneBountyProgress(o['bountyProgress'] as Record<string, Record<string, number>> | undefined),
       };
     }
   }
@@ -384,6 +416,22 @@ function resolveServerShopProduct(
       if (category === 'hook' && !d.id.startsWith('hook_')) return null;
       if (category === 'tool' && !d.id.startsWith('tool_')) return null;
       return { price: d.price, qty: 1, name: d.name };
+    }
+    case 'float': {
+      const d = shop.floats?.find((f) => f.id === itemId);
+      return d && d.price > 0 ? { price: d.price, qty: 1, name: d.name } : null;
+    }
+    case 'feeder_weight': {
+      const d = shop.feederWeights?.find((w) => w.id === itemId);
+      return d && d.price > 0 ? { price: d.price, qty: 1, name: d.name } : null;
+    }
+    case 'bite_alarm': {
+      const d = shop.biteAlarms?.find((a) => a.id === itemId);
+      return d && d.price > 0 ? { price: d.price, qty: 1, name: d.name } : null;
+    }
+    case 'feeder_gum': {
+      const d = shop.feederGums?.find((g) => g.id === itemId);
+      return d && d.price > 0 ? { price: d.price, qty: 1, name: d.name } : null;
     }
     case 'bait': {
       const d = shop.baits.find((b) => b.id === itemId);
@@ -450,9 +498,13 @@ export function computeServerFishPrice(
   catalogs = loadServerEconomyCatalogs(),
 ): number {
   const sp = catalogs.speciesMap[fish.speciesId];
-  const trophyBonus = fish.isTrophy ? 1.45 : 1.0;
-  const smokedBonus = fish.smoked ? 1.35 : 1.0;
-  return Math.max(5, Math.round(fish.weightKg * (sp?.pricePerKg ?? 100) * trophyBonus * smokedBonus));
+  return computeNonlinearFishPrice({
+    weightKg: fish.weightKg,
+    pricePerKg: sp?.pricePerKg ?? 100,
+    trophyWeightKg: sp?.trophyWeightKg ?? 1.0,
+    maxWeightKg: sp?.maxWeightKg ?? 2.0,
+    smoked: fish.smoked,
+  });
 }
 
 export function applyServerRegisterCatch(
@@ -550,16 +602,75 @@ export function applyServerSellFish(
 export function applyServerSellAllFish(
   eco: ServerEconomyState,
   catalogs = loadServerEconomyCatalogs(),
-): EconomyOpResult<{ readonly count: number; readonly earned: number }> {
+  skipBountyForSimDay?: number,
+): EconomyOpResult<{ readonly count: number; readonly earned: number; readonly skippedBountyCount: number }> {
   let count = 0;
   let earned = 0;
+  let skippedBountyCount = 0;
+  const remaining: ServerKeepnetFish[] = [];
   for (const fish of eco.keepnet) {
+    if (
+      typeof skipBountyForSimDay === 'number' &&
+      Number.isFinite(skipBountyForSimDay) &&
+      doesServerFishMatchOpenBounty(fish, skipBountyForSimDay, eco.bountyProgress)
+    ) {
+      remaining.push(fish);
+      skippedBountyCount += 1;
+      continue;
+    }
     earned += computeServerFishPrice(fish, catalogs);
     count += 1;
   }
-  eco.keepnet = [];
+  eco.keepnet = remaining;
   eco.money = Math.min(MAX_MONEY, eco.money + earned);
-  return { ok: true, count, earned, economy: cloneServerEconomy(eco) };
+  return { ok: true, count, earned, skippedBountyCount, economy: cloneServerEconomy(eco) };
+}
+
+export function applyServerFulfillBounty(
+  eco: ServerEconomyState,
+  fishId: number,
+  orderId: string,
+  simDay: number,
+): EconomyOpResult<{ readonly earned: number; readonly bonus: number; readonly completed: boolean; readonly delivered: number; readonly maxCount: number }> {
+  const idx = eco.keepnet.findIndex((f) => f.id === fishId);
+  const fish = idx >= 0 ? eco.keepnet[idx] : undefined;
+  if (!fish) return { ok: false, error: 'FISH_NOT_FOUND', economy: cloneServerEconomy(eco) };
+  if (fish.smoked) return { ok: false, error: 'BOUNTY_FRESH_ONLY', economy: cloneServerEconomy(eco) };
+
+  const safeDay = Number.isFinite(simDay) ? Math.max(1, Math.min(100_000, Math.floor(simDay))) : 1;
+  const weekIndex = getServerGameWeekIndex(safeDay);
+  const order = getServerWeeklyBounties(safeDay).find((o) => o.id === orderId);
+  if (!order) return { ok: false, error: 'BOUNTY_NOT_FOUND', economy: cloneServerEconomy(eco) };
+  if (fish.speciesId !== order.speciesId || fish.weightKg + 1e-6 < order.minWeightKg) {
+    return { ok: false, error: 'BOUNTY_FISH_MISMATCH', economy: cloneServerEconomy(eco) };
+  }
+
+  if (!eco.bountyProgress) eco.bountyProgress = {};
+  const wkKey = getServerWeekKey(weekIndex);
+  if (!eco.bountyProgress[wkKey]) eco.bountyProgress[wkKey] = {};
+  const delivered = eco.bountyProgress[wkKey]![order.id] ?? 0;
+  if (delivered >= order.maxCount) {
+    return { ok: false, error: 'BOUNTY_LIMIT_REACHED', economy: cloneServerEconomy(eco) };
+  }
+
+  const nextDelivered = delivered + 1;
+  eco.bountyProgress[wkKey]![order.id] = nextDelivered;
+  eco.keepnet.splice(idx, 1);
+
+  const completed = nextDelivered >= order.maxCount;
+  const bonus = completed ? order.completionBonus : 0;
+  const earned = order.rewardPerFish + bonus;
+  eco.money = Math.min(MAX_MONEY, eco.money + earned);
+
+  return {
+    ok: true,
+    earned,
+    bonus,
+    completed,
+    delivered: nextDelivered,
+    maxCount: order.maxCount,
+    economy: cloneServerEconomy(eco),
+  };
 }
 
 export function applyServerConvertToLiveBait(
@@ -720,7 +831,17 @@ export function reconcileClientSync(
     sanitizedRigSlots = raw['rigSlots'].map((slot) => {
       if (!slot || typeof slot !== 'object') return slot;
       const s = { ...(slot as Record<string, unknown>) };
-      for (const field of ['rodInstanceId', 'reelInstanceId', 'lineInstanceId', 'leaderInstanceId', 'hookInstanceId']) {
+      for (const field of [
+        'rodInstanceId',
+        'reelInstanceId',
+        'lineInstanceId',
+        'leaderInstanceId',
+        'hookInstanceId',
+        'floatInstanceId',
+        'feederWeightInstanceId',
+        'biteAlarmInstanceId',
+        'feederGumInstanceId',
+      ]) {
         if (typeof s[field] === 'string' && !validInstanceIds.has(s[field] as string)) {
           s[field] = null;
         }
@@ -746,6 +867,7 @@ export function reconcileClientSync(
     cabinUpgrades: { ...nextEco.cabinUpgrades },
     inventory: nextEco.inventory.map((i) => ({ ...i })),
     keepnet: nextEco.keepnet.map((f) => ({ ...f })),
+    bountyProgress: cloneBountyProgress(nextEco.bountyProgress),
     ...(sanitizedRigSlots !== undefined ? { rigSlots: sanitizedRigSlots } : {}),
   };
 
@@ -777,5 +899,6 @@ export function stampEconomyOntoStateJson(stateJson: unknown, eco: ServerEconomy
     cabinUpgrades: { ...eco.cabinUpgrades },
     inventory: eco.inventory.map((i) => ({ ...i })),
     keepnet: eco.keepnet.map((f) => ({ ...f })),
+    bountyProgress: cloneBountyProgress(eco.bountyProgress),
   };
 }

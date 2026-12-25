@@ -17,7 +17,9 @@ function assertPublicAssetExists(imagePath: string | undefined, label: string): 
 
 describe('Visuals & Data-Driven Assets', () => {
   it('every fish species in species_14_catalog.json has an existing image under public/', () => {
-    expect(catalogs.species.length).toBe(14);
+    expect(catalogs.species.length).toBe(16);
+    expect(catalogs.speciesMap['burbot']?.name).toBe('Налим');
+    expect(catalogs.speciesMap['catfish']?.name).toBe('Сом');
     for (const sp of catalogs.species) {
       assertPublicAssetExists(sp.image, `species:${sp.id}`);
       const html = renderFishVisual(sp, sp.id);
@@ -61,9 +63,21 @@ describe('Visuals & Data-Driven Assets', () => {
       const cat = item.permanentTool ? 'camp' : 'food';
       expect(renderShopItemArt(cat, item.id, item.image, item.name)).toContain(item.image!);
     }
-    expect(catalogs.shop.baits.length).toBe(18);
+    expect(catalogs.shop.baits.length).toBeGreaterThanOrEqual(27);
     for (const bait of catalogs.shop.baits) {
       assertPublicAssetExists(bait.image, `bait:${bait.id}`);
+    }
+    for (const fl of catalogs.shop.floats ?? []) {
+      expect(renderShopItemArt('float', fl.id, undefined, fl.name)).toContain('<svg');
+    }
+    for (const fw of catalogs.shop.feederWeights ?? []) {
+      expect(renderShopItemArt('feeder_weight', fw.id, undefined, fw.name)).toContain('<svg');
+    }
+    for (const al of catalogs.shop.biteAlarms ?? []) {
+      expect(renderShopItemArt('bite_alarm', al.id, undefined, al.name)).toContain('<svg');
+    }
+    for (const gm of catalogs.shop.feederGums ?? []) {
+      expect(renderShopItemArt('feeder_gum', gm.id, undefined, gm.name)).toContain('<svg');
     }
   });
 

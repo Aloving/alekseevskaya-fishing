@@ -3,10 +3,16 @@
  */
 import type {
   BaitCategory,
+  BiteAlarmDef,
   BiteSignature,
+  FeederGumDef,
+  FeederMountType,
+  FeederWeightDef,
+  FloatDef,
   ItemCategory,
   RegionMapConfig,
   RigType,
+  RodAction,
   ShopCatalog,
   SpeciesDef,
   WaterbodyConfig,
@@ -44,6 +50,12 @@ export interface RigSlot {
   leaderInstanceId: string | null;
   hookInstanceId: string | null;
   baitItemId: string | null;
+  rigMode?: RigType;
+  floatInstanceId?: string | null;
+  feederWeightInstanceId?: string | null;
+  biteAlarmInstanceId?: string | null;
+  feederGumInstanceId?: string | null;
+  feederMount?: FeederMountType;
   floatDepthMeters: number;
   dragLevel: number;
   retrieveSpeedLevel?: number;
@@ -60,6 +72,21 @@ export interface RigEffectiveStrengths {
   readonly weakestLink: 'leader' | 'line' | 'rod';
   readonly castRangeMeters: number;
   readonly rigType: RigType;
+  readonly supportedRigs: readonly RigType[];
+  readonly rodAction: RodAction;
+  readonly shockAbsorption: number;
+  readonly sensitivity: number;
+  readonly castAccuracy: number;
+  readonly wearResistance: number;
+  readonly dragSmoothness: number;
+  readonly lineStretch: number;
+  readonly lineVisibilityMult: number;
+  readonly floatDef: FloatDef | null;
+  readonly feederWeightDef: FeederWeightDef | null;
+  readonly biteAlarmDef: BiteAlarmDef | null;
+  readonly feederGumDef: FeederGumDef | null;
+  readonly feederMount: FeederMountType;
+  readonly hasReel: boolean;
 }
 
 export interface KeepnetFish {
@@ -204,6 +231,7 @@ export interface GameEvent {
   readonly message: string;
   readonly slotIndex?: 0 | 1 | 2;
   readonly rigType?: RigType;
+  readonly alarmStyle?: 'single_bell' | 'twin_bell' | 'electronic';
   readonly fish?: KeepnetFish;
   readonly recoveredGear?: readonly string[];
 }
@@ -220,6 +248,7 @@ export interface GameState {
   rodStates: [RodRuntimeState, RodRuntimeState, RodRuntimeState];
   activeSlotIndex: 0 | 1 | 2;
   keepnet: KeepnetFish[];
+  bountyProgress?: Record<string, Record<string, number>>;
   weather: WeatherState;
   waterbodyConfigs: Record<string, WaterbodyConfig>;
   ecosystems: Record<string, WaterbodyEcosystem>;

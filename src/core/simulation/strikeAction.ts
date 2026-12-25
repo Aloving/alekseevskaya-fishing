@@ -39,8 +39,9 @@ export function strikeRig(
     const hookItem = getInventoryItem(state, slot.hookInstanceId);
     const hookDef = hookItem ? findHookOrToolDef(catalogs.shop, hookItem.itemId) : null;
     const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
+    const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
     if (sample.nearSnag && strengths) {
-      const pSnag = computeSnagProbability(
+      let pSnag = computeSnagProbability(
         sample.nearSnag,
         sample.depthMeters,
         rs.effectiveHookDepth,
@@ -48,6 +49,8 @@ export function strikeRig(
         hookDef,
         sample.snagDistanceNorm,
       );
+      if (strengths.rigType === 'feeder' && strengths.feederMount === 'paternoster') pSnag *= 0.8;
+      if (strengths.rigType === 'spin' && baitDef?.snagFactor !== undefined) pSnag *= baitDef.snagFactor;
       if (rng() < pSnag) {
         rs.phase = 'snagged';
         rs.snag = { snagId: sample.nearSnag.id, twitchAttempts: 0, maxTwitchAttempts: 3 };
@@ -73,9 +76,16 @@ export function strikeRig(
 
   const hookItem = getInventoryItem(state, slot.hookInstanceId);
   const hookDef = hookItem ? findHookOrToolDef(catalogs.shop, hookItem.itemId) : null;
+  const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
   const debuffs = getNeedsDebuffs(state.player.hunger, state.player.energy, state.player.thirst);
-  let hookChance = rs.phase === 'strike' ? 0.9 : 0.42;
+  let hookChance = rs.phase === 'strike' ? 0.88 : 0.42;
   if (hookDef?.weedless) hookChance -= hookDef.hookupPenalty ?? 0.15;
+  if (hookDef?.hookupBonus) hookChance += hookDef.hookupBonus;
+  if (strengths) {
+    hookChance += (strengths.sensitivity - 1) * 0.12;
+    if (strengths.rigType === 'feeder' && strengths.feederMount === 'inline') hookChance += 0.05;
+    if (strengths.rigType === 'feeder' && strengths.feederMount === 'method') hookChance += 0.1;
+  }
   if (debuffs.active) hookChance -= 0.12;
 
   if (rng() > clamp(hookChance, 0.15, 0.96)) {

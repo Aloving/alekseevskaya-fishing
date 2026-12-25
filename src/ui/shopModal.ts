@@ -133,14 +133,18 @@ export function openShopModal(params: {
     const sellAllBtn = document.createElement('button');
     sellAllBtn.className = 'af-wood-btn';
     sellAllBtn.disabled = busy || state.keepnet.length === 0;
-    sellAllBtn.textContent = `🐟 Продать улов (${state.keepnet.length} шт)`;
+    sellAllBtn.textContent = `🐟 Продать обычный улов (${state.keepnet.length} шт)`;
     sellAllBtn.onclick = async () => {
       if (busy) return;
       busy = true;
       render();
-      const res = await economy.sellAllFish(state);
+      const res = await economy.sellAllFish(state, { skipBountyMatches: true });
       busy = false;
-      statusMsg = res.ok ? `Продано ${res.count} шт на сумму +${res.earned} ₽!` : formatEconomyErrorRu(res.reason);
+      statusMsg = res.ok
+        ? res.count > 0
+          ? `Продано ${res.count} шт (+${res.earned} ₽)${res.skippedBountyCount > 0 ? `, сохранено для Доски: ${res.skippedBountyCount} шт.` : '!'}`
+          : 'Вся рыба в садке подходит под Доску объявлений — сдайте её в Доме охотника!'
+        : formatEconomyErrorRu(res.reason);
       onChange();
       render();
     };

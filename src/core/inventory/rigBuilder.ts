@@ -1,40 +1,51 @@
 /**
- * 3-slot RR 1.6 rig builder, Weakest Link effective strength computation, and GameState factory.
+ * 3-slot RR 1.6 modular rig builder, Weakest Link & blank physics computation.
  */
-import { initWaterbodyEcosystem } from '../ecosystem';
-import { clamp, createRng } from '../rng';
+import { clamp } from '../rng';
 import type {
-  GameCatalogs,
+  FeederMountType,
   GameState,
   InventoryItem,
   RigEffectiveStrengths,
   RigSlot,
-  RodRuntimeState,
+  RigType,
   ShopCatalog,
-  WaterbodyConfig,
 } from '../types';
-import { createInitialWeather } from '../weather';
-import { findLeaderDef, findLineDef, findReelDef, findRodDef } from './catalogLookup';
-import { addInventoryItem } from './storageOps';
+import {
+  findBiteAlarmDef,
+  findFeederGumDef,
+  findFeederWeightDef,
+  findFloatDef,
+  findLeaderDef,
+  findLineDef,
+  findReelDef,
+  findRodDef,
+} from './catalogLookup';
 
-export function createIdleRodState(slotIndex: 0 | 1 | 2): RodRuntimeState {
-  return {
-    slotIndex,
-    phase: 'idle',
-    castX: 0.5,
-    castY: 0.55,
-    waterDepthAtCast: 1.5,
-    effectiveHookDepth: 1.2,
-    lineOutMeters: 0,
-    rodLoadRatio: 0,
-    lineLoadRatio: 0,
-    bite: null,
-    hooked: null,
-    snag: null,
-    elapsedWaitingSec: 0,
-    spinRetrieveProgress: 0,
-    lastOutcome: null,
-  };
+export { createIdleRodState, createInitialGameState } from './stateFactory';
+
+export type EquipSlotField =
+  | 'rodInstanceId'
+  | 'reelInstanceId'
+  | 'lineInstanceId'
+  | 'leaderInstanceId'
+  | 'hookInstanceId'
+  | 'floatInstanceId'
+  | 'feederWeightInstanceId'
+  | 'biteAlarmInstanceId'
+  | 'feederGumInstanceId'
+  | 'baitItemId';
+
+export function resolveEffectiveRigType(
+  slot: RigSlot,
+  rodType: RigType,
+  supportedRigs: readonly RigType[],
+): RigType {
+  if (slot.rigMode && supportedRigs.includes(slot.rigMode)) return slot.rigMode;
+  if (supportedRigs.includes('feeder') && slot.feederWeightInstanceId && !slot.floatInstanceId) {
+    return 'feeder';
+  }
+  return supportedRigs[0] ?? rodType;
 }
 
 export function computeRigStrengths(
@@ -44,9 +55,7 @@ export function computeRigStrengths(
 ): RigEffectiveStrengths | null {
   const rodItem = inventory.find((i) => i.instanceId === slot.rodInstanceId);
   const lineItem = inventory.find((i) => i.instanceId === slot.lineInstanceId);
-  if (!rodItem || !lineItem || rodItem.durability <= 0 || lineItem.quantity <= 0) {
-    return null;
-  }
+  if (!rodItem || !lineItem || rodItem.durability <= 0 || lineItem.quantity <= 0) return null;
 
   const rodDef = findRodDef(shop, rodItem.itemId);
   const lineDef = findLineDef(shop, lineItem.itemId);
@@ -56,6 +65,17 @@ export function computeRigStrengths(
   const reelDef = reelItem ? findReelDef(shop, reelItem.itemId) : null;
   const leaderItem = inventory.find((i) => i.instanceId === slot.leaderInstanceId);
   const leaderDef = leaderItem ? findLeaderDef(shop, leaderItem.itemId) : null;
+  const floatItem = inventory.find((i) => i.instanceId === slot.floatInstanceId && i.quantity > 0);
+  const floatDef = floatItem ? findFloatDef(shop, floatItem.itemId) : null;
+  const fwItem = inventory.find((i) => i.instanceId === slot.feederWeightInstanceId && i.quantity > 0);
+  const feederWeightDef = fwItem ? findFeederWeightDef(shop, fwItem.itemId) : null;
+  const alarmItem = inventory.find((i) => i.instanceId === slot.biteAlarmInstanceId && i.quantity > 0);
+  const biteAlarmDef = alarmItem ? findBiteAlarmDef(shop, alarmItem.itemId) : null;
+  const gumItem = inventory.find((i) => i.instanceId === slot.feederGumInstanceId && i.quantity > 0);
+  const feederGumDef = gumItem ? findFeederGumDef(shop, gumItem.itemId) : null;
+
+  const supportedRigs: readonly RigType[] = rodDef.supportedRigs?.length ? rodDef.supportedRigs : [rodDef.type];
+  const rigType = resolveEffectiveRigType(slot, rodDef.type, supportedRigs);
 
   const rodMaxLoadKg = Math.max(0.1, rodDef.maxLoadKg * rodItem.durability);
   const reelDragMaxKg = reelDef ? Math.max(0.2, reelDef.dragPowerKg * (reelItem?.durability ?? 1)) : 2.0;
@@ -67,18 +87,33 @@ export function computeRigStrengths(
 
   let effectiveLineBreakKg = lineBreakLoadKg;
   let lineDiameterMm = lineDef.diameterMm;
+  let lineVisibilityMult = lineDef.visibilityMult ?? 1.0;
   let weakestLink: 'leader' | 'line' | 'rod' = 'line';
 
   if (leaderBreakLoadKg !== null && leaderDef) {
     lineDiameterMm = leaderDef.diameterMm;
+    lineVisibilityMult = leaderDef.visibilityMult ?? 1.0;
     if (leaderBreakLoadKg <= lineBreakLoadKg) {
       effectiveLineBreakKg = leaderBreakLoadKg;
       weakestLink = 'leader';
     }
   }
-  if (rodMaxLoadKg < effectiveLineBreakKg) {
-    weakestLink = 'rod';
+  if (rodMaxLoadKg < effectiveLineBreakKg) weakestLink = 'rod';
+
+  let castRangeMeters = rodDef.castRangeMeters;
+  if (rigType === 'float' && floatDef) {
+    castRangeMeters *= 1 + floatDef.castRangeBonus;
+  } else if (rigType === 'feeder') {
+    if (rodDef.type !== 'feeder') castRangeMeters *= 0.92;
+    if (feederWeightDef) castRangeMeters *= 1 + feederWeightDef.castRangeBonus;
   }
+
+  const rawMount: FeederMountType = slot.feederMount ?? 'sliding';
+  const feederMount: FeederMountType =
+    rawMount === 'method' && !feederWeightDef?.allowsMethod ? 'sliding' : rawMount;
+
+  const baseShock = rodDef.shockAbsorption ?? (rodDef.id.includes('bamboo') ? 0.05 : 0.24);
+  const gumShock = rigType === 'feeder' && feederGumDef ? feederGumDef.shockAbsorptionBonus : 0;
 
   return {
     rodMaxLoadKg,
@@ -89,19 +124,35 @@ export function computeRigStrengths(
     effectiveLineBreakKg,
     hasAntiBiteOff: Boolean(leaderDef?.antiBiteOff),
     weakestLink,
-    castRangeMeters: rodDef.castRangeMeters,
-    rigType: rodDef.type,
+    castRangeMeters: Math.round(castRangeMeters * 10) / 10,
+    rigType,
+    supportedRigs,
+    rodAction: rodDef.action ?? (rodDef.id.includes('bamboo') ? 'stiff_bamboo' : 'medium'),
+    shockAbsorption: clamp(baseShock + gumShock, 0.03, 0.65),
+    sensitivity: rodDef.sensitivity ?? 1.0,
+    castAccuracy: rodDef.castAccuracy ?? 0.94,
+    wearResistance: rodDef.wearResistance ?? 1.0,
+    dragSmoothness: reelDef?.dragSmoothness ?? 0.62,
+    lineStretch: lineDef.stretch ?? (lineDef.material === 'braid' ? 0.01 : 0.14),
+    lineVisibilityMult,
+    floatDef: rigType === 'float' ? floatDef : null,
+    feederWeightDef: rigType === 'feeder' ? feederWeightDef : null,
+    biteAlarmDef: rigType === 'feeder' ? biteAlarmDef : null,
+    feederGumDef: rigType === 'feeder' ? feederGumDef : null,
+    feederMount,
+    hasReel: Boolean(reelDef),
   };
 }
 
 export function equipToSlot(
   state: GameState,
   slotIndex: 0 | 1 | 2,
-  field: 'rodInstanceId' | 'reelInstanceId' | 'lineInstanceId' | 'leaderInstanceId' | 'hookInstanceId' | 'baitItemId',
+  field: EquipSlotField,
   value: string | null,
 ): void {
   const slot = state.rigSlots[slotIndex];
-  if (value !== null && field !== 'baitItemId' && field !== 'hookInstanceId') {
+  const uniquePerSlot = field !== 'baitItemId' && field !== 'hookInstanceId';
+  if (value !== null && uniquePerSlot) {
     for (const other of state.rigSlots) {
       if (other.slotIndex !== slotIndex && other[field] === value) {
         other[field] = null;
@@ -109,6 +160,16 @@ export function equipToSlot(
     }
   }
   slot[field] = value;
+  if (field === 'floatInstanceId' && value !== null) slot.rigMode = 'float';
+  if (field === 'feederWeightInstanceId' && value !== null) slot.rigMode = 'feeder';
+}
+
+export function setSlotRigMode(state: GameState, slotIndex: 0 | 1 | 2, mode: RigType): void {
+  state.rigSlots[slotIndex].rigMode = mode;
+}
+
+export function setSlotFeederMount(state: GameState, slotIndex: 0 | 1 | 2, mount: FeederMountType): void {
+  state.rigSlots[slotIndex].feederMount = mount;
 }
 
 export function setSlotDepth(state: GameState, slotIndex: 0 | 1 | 2, meters: number): void {
@@ -121,94 +182,4 @@ export function setSlotDrag(state: GameState, slotIndex: 0 | 1 | 2, level: numbe
 
 export function setSlotRetrieveSpeed(state: GameState, slotIndex: 0 | 1 | 2, level: number): void {
   state.rigSlots[slotIndex].retrieveSpeedLevel = clamp(Math.round(level), 1, 5);
-}
-
-export function createInitialGameState(
-  catalogs: GameCatalogs,
-  waterbodies: readonly WaterbodyConfig[],
-  seed = 20261223,
-  initialNodeId = 'spot_chiganak',
-): GameState {
-  const rng = createRng(seed);
-  const waterbodyConfigs: Record<string, WaterbodyConfig> = {};
-  const ecosystems: GameState['ecosystems'] = {};
-
-  for (const wb of waterbodies) {
-    waterbodyConfigs[wb.id] = wb;
-    ecosystems[wb.id] = initWaterbodyEcosystem(wb, catalogs.species, catalogs.speciesMap, rng);
-  }
-
-  const cabinUpgrades: Record<string, boolean> = {};
-  for (const upg of catalogs.shop.cabinUpgrades) {
-    cabinUpgrades[upg.id] = Boolean(upg.ownedByDefault);
-  }
-
-  const state: GameState = {
-    version: 1,
-    seed,
-    player: {
-      name: 'Рыбак',
-      money: 350,
-      hunger: 96,
-      thirst: 96,
-      energy: 98,
-      currentNodeId: initialNodeId,
-      simDay: 1,
-      simHour: 5.5,
-      lastDailyKitDay: 0,
-      nextItemSeq: 1,
-      nextFishSeq: 1,
-      nextPinSeq: 1,
-      totalCaughtCount: 0,
-      personalBestWeightKg: 0,
-      personalBestSpeciesId: null,
-    },
-    cabinUpgrades,
-    inventory: [],
-    preparedGroundbaits: [],
-    selectedGroundbaitId: null,
-    rigSlots: [
-      { slotIndex: 0, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: 'maggot', floatDepthMeters: 1.2, dragLevel: 4 },
-      { slotIndex: 1, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: 'bread', floatDepthMeters: 1.5, dragLevel: 4 },
-      { slotIndex: 2, rodInstanceId: null, reelInstanceId: null, lineInstanceId: null, leaderInstanceId: null, hookInstanceId: null, baitItemId: null, floatDepthMeters: 1.5, dragLevel: 4 },
-    ],
-    rodStates: [createIdleRodState(0), createIdleRodState(1), createIdleRodState(2)],
-    activeSlotIndex: 0,
-    keepnet: [],
-    weather: createInitialWeather(rng),
-    waterbodyConfigs,
-    ecosystems,
-    userPins: [],
-    encounterLog: [],
-    eventFeed: [
-      'Добро пожаловать в станицу Алексеевскую! Кликните по воде ближе к берегу, чтобы забросить поплавок. При поклёвке — [Space], тянуть — [G] или ЛКМ.',
-    ],
-  };
-
-  const starterRod = addInventoryItem(state, 'rod', 'rod_bamboo_old', 1);
-  const starterReel = addInventoryItem(state, 'reel', 'reel_nevskaya', 1);
-  const starterLine = addInventoryItem(state, 'line', 'line_klinskaya_018', 1);
-  const starterHook = addInventoryItem(state, 'hook', 'hook_simple_10', 8);
-  addInventoryItem(state, 'hook', 'hook_universal_6', 5);
-  addInventoryItem(state, 'bait', 'maggot', 35);
-  addInventoryItem(state, 'bait', 'worm', 30);
-  addInventoryItem(state, 'bait', 'bread', 30);
-  addInventoryItem(state, 'bait', 'pearl_barley', 20);
-  addInventoryItem(state, 'groundbait', 'gb_breadcrumbs', 2);
-  addInventoryItem(state, 'food', 'food_bread_tea', 2);
-  addInventoryItem(state, 'food', 'drink_spring_water', 2);
-
-  state.rigSlots[0] = {
-    slotIndex: 0,
-    rodInstanceId: starterRod.instanceId,
-    reelInstanceId: starterReel.instanceId,
-    lineInstanceId: starterLine.instanceId,
-    leaderInstanceId: null,
-    hookInstanceId: starterHook.instanceId,
-    baitItemId: 'maggot',
-    floatDepthMeters: 1.2,
-    dragLevel: 4,
-  };
-
-  return state;
 }

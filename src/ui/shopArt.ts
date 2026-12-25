@@ -6,6 +6,7 @@
 import type { ItemCategory } from '../core/types';
 import { isAssetPreloaded } from '../renderer/assetPreloader';
 import { renderBaitVisualByMeta } from './hud/baitPlateArt';
+import { renderRigPartSvg } from './rigPartsArt';
 
 export function renderShopItemArt(
   category: ItemCategory,
@@ -31,6 +32,8 @@ export function renderShopItemArt(
 }
 
 function renderShopItemSvg(category: ItemCategory, itemId: string): string {
+  const rigPart = renderRigPartSvg(category, itemId, false);
+  if (rigPart) return rigPart;
 
   if (category === 'rod') {
     const color = itemId.includes('bamboo') ? '#b45309' : itemId.includes('spin') ? '#0369a1' : '#1e293b';

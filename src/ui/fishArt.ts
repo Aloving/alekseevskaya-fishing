@@ -1,5 +1,5 @@
 /**
- * Species-specific visuals for all 14 Russian freshwater fish species
+ * Species-specific visuals for all Russian freshwater fish species
  * (used in the RR 1.6 Catch Popup & Trophy Book): prefers data-driven realistic
  * images when configured in species_14_catalog.json, with vector SVG fallback.
  */
@@ -30,6 +30,8 @@ const FISH_SPECS: Readonly<Record<string, FishVisualSpec>> = {
   crucian: { back: '#a16207', belly: '#fef08a', fin: '#ca8a04', bodyScaleY: 1.12 },
   tench: { back: '#14532d', belly: '#a3e635', fin: '#365314', bodyScaleY: 0.92 },
   carp: { back: '#92400e', belly: '#fde68a', fin: '#b45309', bodyScaleY: 0.98 },
+  burbot: { back: '#57534e', belly: '#fef3c7', fin: '#78716c', bodyScaleY: 0.56, spots: true },
+  catfish: { back: '#374151', belly: '#d1d5db', fin: '#4b5563', bodyScaleY: 0.62, spots: true },
 };
 
 export function renderFishSvg(speciesId: string, width = 220): string {

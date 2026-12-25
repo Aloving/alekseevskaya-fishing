@@ -105,28 +105,49 @@ export class SoundManager {
     this.playFeederBell('strike');
   }
 
+  playElectronicAlarm(intensity: FeederBellIntensity = 'strike'): void {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const beeps = intensity === 'nibble' ? 2 : intensity === 'followUp' ? 3 : 4;
+    for (let i = 0; i < beeps; i++) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const t = now + i * 0.095;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(intensity === 'nibble' ? 1680 : 2150 + (i % 2) * 240, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(intensity === 'nibble' ? 0.07 : 0.12, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.08);
+    }
+  }
+
   playFloatBite(): void {
     if (this.muted || !this.ctx) return;
     synthFloatBite(this.ctx);
   }
 
-  playDragClick(loadRatio: number, nowMs: number): void {
+  playDragClick(loadRatio: number, nowMs: number, dragSmoothness = 0.78): void {
     if (this.muted || !this.ctx) return;
-    const interval = Math.max(45, 160 - loadRatio * 105);
+    const interval = Math.max(38, (165 - dragSmoothness * 30) - loadRatio * 105);
     if (nowMs - this.lastDragClickMs < interval) return;
     this.lastDragClickMs = nowMs;
 
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(620 + loadRatio * 520, now);
-    gain.gain.setValueAtTime(0.04, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+    osc.type = dragSmoothness < 0.65 ? 'sawtooth' : 'triangle';
+    const baseFreq = dragSmoothness < 0.65 ? 420 : 680 + dragSmoothness * 260;
+    osc.frequency.setValueAtTime(baseFreq + loadRatio * 520, now);
+    gain.gain.setValueAtTime(dragSmoothness < 0.65 ? 0.05 : 0.036, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.03);
+    osc.stop(now + 0.028);
   }
 
   playCatch(trophy: boolean): void {

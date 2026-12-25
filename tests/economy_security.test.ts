@@ -5,7 +5,7 @@ import { InMemoryMultiplayerStore } from '../server/inMemoryMultiplayerStore';
 import { InMemorySessionStore } from '../server/inMemorySessionStore';
 import { MultiplayerHub } from '../server/multiplayerHub';
 import { createAppHandler } from '../server/router';
-import { createInitialGameState } from '../src/core/inventory';
+import { createInitialGameState, getFishSellPrice } from '../src/core/inventory';
 import type { KeepnetFish } from '../src/core/types';
 import { loadGameData } from '../src/data/catalogs';
 import type { KeyValueStorage } from '../src/session/sessionIdentity';
@@ -359,15 +359,16 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
     expect(smokeWithoutUpgrade.ok).toBe(false);
     if (!smokeWithoutUpgrade.ok) expect(smokeWithoutUpgrade.reason).toBe('SMOKER_REQUIRED');
 
+    const expectedZanderPrice = getFishSellPrice(realCatch, catalogs);
     const sellRes = await manager.economy.sellFish(state, 1);
     expect(sellRes.ok).toBe(true);
-    if (sellRes.ok) expect(sellRes.earned).toBe(1740);
-    expect(state.player.money).toBe(350 + 1740);
+    if (sellRes.ok) expect(sellRes.earned).toBe(expectedZanderPrice);
+    expect(state.player.money).toBe(350 + expectedZanderPrice);
 
     // 4. Buy cabin_stove (900 ₽) and verify server deducts 900 ₽ & blocks duplicate purchase
     const upgRes = await manager.economy.buyCabinUpgrade(state, 'cabin_stove');
     expect(upgRes.ok).toBe(true);
-    expect(state.player.money).toBe(350 + 1740 - 900);
+    expect(state.player.money).toBe(350 + expectedZanderPrice - 900);
     expect(state.cabinUpgrades['cabin_stove']).toBe(true);
 
     const dupUpg = await manager.economy.buyCabinUpgrade(state, 'cabin_stove');

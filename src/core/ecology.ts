@@ -88,6 +88,13 @@ export interface SpeciesSpotRate {
   readonly activityMult: number;
 }
 
+export interface RigEcologyModifiers {
+  readonly lineVisibilityMult?: number;
+  readonly shynessReduction?: number;
+  readonly currentBonus?: number;
+  readonly chumBonusMult?: number;
+}
+
 export function evaluateSpotSpeciesRates(params: {
   eco: WaterbodyEcosystem;
   speciesCatalog: readonly SpeciesDef[];
@@ -100,6 +107,7 @@ export function evaluateSpotSpeciesRates(params: {
   currentSimHours: number;
   currentStrength: number;
   weather: WeatherState;
+  rigModifiers?: RigEcologyModifiers;
 }): { rates: SpeciesSpotRate[]; predatorActivity: number } {
   const {
     eco,
@@ -113,6 +121,7 @@ export function evaluateSpotSpeciesRates(params: {
     currentSimHours,
     currentStrength,
     weather,
+    rigModifiers,
   } = params;
 
   const predatorActivity = computePredatorActivityAtSpot(eco, speciesMap, sample, simHour, weather);
@@ -150,11 +159,16 @@ export function evaluateSpotSpeciesRates(params: {
     const activityMult = computeHourlyActivity(sp, simHour);
     const weatherMult = computeWeatherAndPressureMultiplier(sp, weather);
     const predatorFearMult = computePredatorFearMultiplier(sp, predatorActivity, sample.coverBonus);
-    const chumMult = 1 + computeChumBonus(sp.id, sample.x, sample.y, eco.chumPatches, currentSimHours);
-    const currentMult = clamp(1 + (sp.likesCurrent - 0.85) * (currentStrength - 0.35) * 0.65, 0.55, 1.4);
+    const chumRaw = computeChumBonus(sp.id, sample.x, sample.y, eco.chumPatches, currentSimHours);
+    const chumMult = 1 + chumRaw * (rigModifiers?.chumBonusMult ?? 1);
+    const currentBonus = currentStrength > 0.25 ? 1 + (rigModifiers?.currentBonus ?? 0) * clamp(currentStrength, 0, 1) : 1;
+    const currentMult = clamp(1 + (sp.likesCurrent - 0.85) * (currentStrength - 0.35) * 0.65, 0.55, 1.4) * currentBonus;
     const dropOffBonus = sample.dropOff > 0.12 ? clamp(1 + sample.dropOff * 0.9, 1, 1.38) : 1;
     const shelterMult = sample.inShelter ? sp.likesSnagShelter : 1;
-    const lineMult = clamp(1 - Math.max(0, lineDiameterMm - 0.16) * sp.lineShyness * 2.4, 0.28, 1.0);
+    const visMult = clamp(rigModifiers?.lineVisibilityMult ?? 1, 0.45, 1.35);
+    const shyFactor = clamp(1 - (rigModifiers?.shynessReduction ?? 0), 0.55, 1.0);
+    const lineMult = clamp(1 - Math.max(0, lineDiameterMm - 0.15) * sp.lineShyness * 2.4 * visMult * shyFactor, 0.28, 1.0);
+    const lureSpecBonus = bait.speciesBonus?.[sp.id] ?? 1.0;
     const abundanceMult = clamp(Math.log10(cCount + tCount * 2 + 1) / 1.45, 0.25, 1.35);
     const zoneMult = sample.zoneSpeciesMultipliers?.[sp.id] ?? 1;
 
@@ -164,6 +178,7 @@ export function evaluateSpotSpeciesRates(params: {
         0,
         sp.baseRatePerMin *
           baitMult *
+          lureSpecBonus *
           depthMult *
           substrateMult *
           activityMult *

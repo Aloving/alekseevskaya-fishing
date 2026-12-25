@@ -72,14 +72,35 @@ export function deserializeGameState(raw: string): GameState | null {
         fogMask: decodeFogMaskBase64(fogMaskBase64 ?? ''),
       };
     }
+    const inventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
+    let nextItemSeq = typeof parsed.player.nextItemSeq === 'number' ? parsed.player.nextItemSeq : 100;
+    let migratedFloatId: string | null = null;
+    if (!inventory.some((i) => i.category === 'float' && i.quantity > 0)) {
+      migratedFloatId = `float_${nextItemSeq++}`;
+      inventory.push({
+        instanceId: migratedFloatId,
+        itemId: 'float_quill',
+        category: 'float',
+        quantity: 1,
+        durability: 1,
+        storedIn: 'backpack',
+      });
+    }
+    const rigSlots = parsed.rigSlots;
+    if (migratedFloatId && rigSlots?.[0] && !rigSlots[0].floatInstanceId) {
+      rigSlots[0].floatInstanceId = migratedFloatId;
+    }
     return {
       ...parsed,
+      inventory,
       player: {
         ...parsed.player,
+        nextItemSeq,
         thirst: typeof parsed.player.thirst === 'number' ? parsed.player.thirst : 90,
       },
       preparedGroundbaits: Array.isArray(parsed.preparedGroundbaits) ? parsed.preparedGroundbaits : [],
       selectedGroundbaitId: typeof parsed.selectedGroundbaitId === 'string' ? parsed.selectedGroundbaitId : null,
+      bountyProgress: parsed.bountyProgress && typeof parsed.bountyProgress === 'object' ? parsed.bountyProgress : {},
       ecosystems,
     };
   } catch {

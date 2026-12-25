@@ -45,6 +45,7 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
   const substrateGrid = new Uint8Array(size);
   const dropOffGrid = new Float32Array(size);
   const coverGrid = new Float32Array(size);
+  const shoreDistGrid = new Float32Array(size);
   const defaultCode = SUBSTRATE_TO_CODE[config.defaultSubstrate];
   const shorePower = config.shoreDropPower ?? 0.88;
 
@@ -82,6 +83,7 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
       depthGrid[idx] = Math.max(0.3, Math.round(depth * 100) / 100);
       substrateGrid[idx] = substrate;
       coverGrid[idx] = clamp(cover, 0, 1);
+      shoreDistGrid[idx] = shoreDist;
     }
   }
 
@@ -105,9 +107,11 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
     substrateGrid,
     dropOffGrid,
     coverGrid,
+    shoreDistGrid,
     features: config.features,
     snags: config.snags,
     speciesZones: config.speciesZones ?? [],
+    distanceSizeProfile: config.distanceSizeProfile,
     currentStrength: config.currentStrength,
   };
 }
@@ -188,6 +192,7 @@ export function sampleBathymetry(
   const substrate = substrateCodeToName(baked.substrateGrid[nearIdx] ?? 0);
   const dropOff = baked.dropOffGrid[nearIdx] ?? 0;
   const coverBonus = baked.coverGrid[nearIdx] ?? 0;
+  const shoreDistanceNorm = clamp(baked.shoreDistGrid[nearIdx] ?? (1 - cy), 0, 1);
 
   let nearSnag: Snag3D | null = null;
   let minDist = Number.POSITIVE_INFINITY;
@@ -213,6 +218,7 @@ export function sampleBathymetry(
     x: cx,
     y: cy,
     depthMeters,
+    shoreDistanceNorm,
     substrate,
     dropOff,
     coverBonus: clamp(Math.max(coverBonus, shelterBonus * 0.75), 0, 1),

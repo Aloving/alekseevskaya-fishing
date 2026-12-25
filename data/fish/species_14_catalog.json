@@ -1,6 +1,6 @@
 {
-  "version": "1.0",
-  "speciesCount": 14,
+  "version": "1.1",
+  "speciesCount": 16,
   "species": [
     {
       "id": "zander",
@@ -1433,6 +1433,221 @@
         "maturityAgeYears": 3.5,
         "maxAgeYears": 18,
         "promoteWeightKg": 4.0
+      }
+    },
+    {
+      "id": "burbot",
+      "name": "Налим",
+      "image": "./assets/fish/burbot.jpg",
+      "role": "predator",
+      "predatorFear": 0.0,
+      "canBeLiveBait": false,
+      "minWeightKg": 0.35,
+      "maxWeightKg": 8.0,
+      "trophyWeightKg": 3.4,
+      "baseRatePerMin": 0.95,
+      "depthProfile": {
+        "waterDepthRange": [
+          1.8,
+          7.5
+        ],
+        "preferredHookDepth": 3.6,
+        "depthSigmaMeters": 0.95,
+        "nightDepthShiftMeters": -0.65,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "live_bait": 1.25,
+          "worm": 1.15,
+          "lure": 0.85,
+          "larva": 0.25,
+          "insect": 0.1,
+          "dough": 0.0,
+          "boilie": 0.0
+        },
+        "baitOverrides": {
+          "gudgeon_live": 1.35,
+          "bleak_live": 1.2,
+          "nightcrawler": 1.4,
+          "worm": 1.1,
+          "jig_silicone": 1.05,
+          "lure_mandula": 1.05,
+          "lure_rattlin_vib": 0.95,
+          "lure_twister_5": 0.85
+        },
+        "organicFallback": 0.02
+      },
+      "substrates": {
+        "pebble": 1.35,
+        "shell": 1.2,
+        "sand": 1.0,
+        "silt": 0.5
+      },
+      "nightRaidSubstrates": {
+        "pebble": 1.4,
+        "sand": 1.25,
+        "shell": 1.2
+      },
+      "likesSnagShelter": 1.45,
+      "likesCurrent": 1.15,
+      "hourlyActivity": [
+        1.0,
+        1.0,
+        1.0,
+        0.95,
+        0.8,
+        0.55,
+        0.4,
+        0.35,
+        0.3,
+        0.28,
+        0.25,
+        0.25,
+        0.25,
+        0.25,
+        0.28,
+        0.32,
+        0.42,
+        0.6,
+        0.8,
+        0.92,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "weatherAffinity": {
+        "clear": 0.75,
+        "cloudy": 1.15,
+        "rain": 1.25,
+        "storm": 1.0
+      },
+      "idealPressureMmHg": 746,
+      "pressureSensitivity": 0.5,
+      "winterkillResistance": 0.35,
+      "biteSignature": "dip_and_pull",
+      "fightPowerFactor": 1.2,
+      "staminaFactor": 1.15,
+      "lineShyness": 0.2,
+      "pricePerKg": 255,
+      "growth": {
+        "lInfCm": 88,
+        "kPerYear": 0.15,
+        "t0Years": -0.2,
+        "weightA": 0.0065,
+        "weightB": 3.04,
+        "maturityAgeYears": 3.5,
+        "maxAgeYears": 16,
+        "promoteWeightKg": 2.4
+      }
+    },
+    {
+      "id": "catfish",
+      "name": "Сом",
+      "image": "./assets/fish/catfish.jpg",
+      "role": "predator",
+      "predatorFear": 0.0,
+      "canBeLiveBait": false,
+      "minWeightKg": 1.0,
+      "maxWeightKg": 35.0,
+      "trophyWeightKg": 14.0,
+      "baseRatePerMin": 0.7,
+      "depthProfile": {
+        "waterDepthRange": [
+          2.2,
+          8.5
+        ],
+        "preferredHookDepth": 3.8,
+        "depthSigmaMeters": 1.15,
+        "nightDepthShiftMeters": -1.1,
+        "bottomOnly": false
+      },
+      "baitProfile": {
+        "categoryAffinity": {
+          "live_bait": 1.3,
+          "worm": 1.15,
+          "lure": 0.95,
+          "insect": 0.22,
+          "larva": 0.08,
+          "dough": 0.02,
+          "boilie": 0.05
+        },
+        "baitOverrides": {
+          "nightcrawler": 1.45,
+          "gudgeon_live": 1.35,
+          "bleak_live": 1.25,
+          "worm": 0.95,
+          "lure_deep_crank": 1.25,
+          "jig_silicone": 1.2,
+          "lure_rattlin_vib": 1.2,
+          "lure_mandula": 1.15,
+          "spoon_metal": 1.1
+        },
+        "organicFallback": 0.02
+      },
+      "substrates": {
+        "silt": 1.25,
+        "shell": 1.2,
+        "sand": 1.0,
+        "pebble": 0.85
+      },
+      "nightRaidSubstrates": {
+        "sand": 1.3,
+        "shell": 1.25,
+        "silt": 1.2
+      },
+      "likesSnagShelter": 1.5,
+      "likesCurrent": 0.95,
+      "hourlyActivity": [
+        1.0,
+        1.0,
+        0.95,
+        0.9,
+        0.75,
+        0.55,
+        0.42,
+        0.35,
+        0.3,
+        0.28,
+        0.25,
+        0.25,
+        0.25,
+        0.28,
+        0.32,
+        0.38,
+        0.5,
+        0.68,
+        0.85,
+        0.95,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "weatherAffinity": {
+        "clear": 0.9,
+        "cloudy": 1.1,
+        "rain": 1.15,
+        "storm": 0.95
+      },
+      "idealPressureMmHg": 750,
+      "pressureSensitivity": 0.5,
+      "winterkillResistance": 0.6,
+      "biteSignature": "sharp_sink",
+      "fightPowerFactor": 1.75,
+      "staminaFactor": 1.55,
+      "lineShyness": 0.12,
+      "pricePerKg": 230,
+      "growth": {
+        "lInfCm": 195,
+        "kPerYear": 0.11,
+        "t0Years": -0.25,
+        "weightA": 0.0052,
+        "weightB": 3.05,
+        "maturityAgeYears": 4.5,
+        "maxAgeYears": 25,
+        "promoteWeightKg": 8.5
       }
     }
   ]

@@ -1,10 +1,12 @@
 /**
  * Shop buying, keepnet catch monetization / release / live bait conversion, and Daily Starter Kit.
  */
+import { findMatchingBountyForFish } from '../bounties';
 import { recordFishOutcome } from '../ecosystem';
 import type { GameCatalogs, GameState, ItemCategory, KeepnetFish, ShopCatalog } from '../types';
 import { findBaitDef } from './catalogLookup';
 import { checkLiveBaitEligibility, computeBaitExpiresAtHours } from './liveBaitOps';
+import { evaluateKeepnetFishPrice } from './pricing';
 import { addInventoryItem, hasPermanentItem } from './storageOps';
 
 interface ResolvedShopProduct {
@@ -40,6 +42,22 @@ function resolveShopProduct(
     case 'hook':
     case 'tool': {
       const d = shop.hooksAndTools.find((h) => h.id === itemId);
+      return d ? { price: d.price, qty: 1, name: d.name } : null;
+    }
+    case 'float': {
+      const d = shop.floats?.find((f) => f.id === itemId);
+      return d ? { price: d.price, qty: 1, name: d.name } : null;
+    }
+    case 'feeder_weight': {
+      const d = shop.feederWeights?.find((w) => w.id === itemId);
+      return d ? { price: d.price, qty: 1, name: d.name } : null;
+    }
+    case 'bite_alarm': {
+      const d = shop.biteAlarms?.find((a) => a.id === itemId);
+      return d ? { price: d.price, qty: 1, name: d.name } : null;
+    }
+    case 'feeder_gum': {
+      const d = shop.feederGums?.find((g) => g.id === itemId);
       return d ? { price: d.price, qty: 1, name: d.name } : null;
     }
     case 'bait': {
@@ -82,10 +100,7 @@ export function buyShopItem(
 }
 
 export function getFishSellPrice(fish: KeepnetFish, catalogs: GameCatalogs): number {
-  const sp = catalogs.speciesMap[fish.speciesId];
-  const trophyBonus = fish.isTrophy ? 1.45 : 1.0;
-  const smokedBonus = fish.smoked ? 1.35 : 1.0;
-  return Math.max(5, Math.round(fish.weightKg * (sp?.pricePerKg ?? 100) * trophyBonus * smokedBonus));
+  return evaluateKeepnetFishPrice(fish, catalogs.speciesMap[fish.speciesId]).finalPrice;
 }
 
 export function sellKeepnetFish(
@@ -105,16 +120,27 @@ export function sellKeepnetFish(
 export function sellAllKeepnetFish(
   state: GameState,
   catalogs: GameCatalogs,
-): { count: number; earned: number } {
+  opts?: { readonly skipBountyMatches?: boolean },
+): { count: number; earned: number; skippedBountyCount: number } {
   let count = 0;
   let earned = 0;
+  let skippedBountyCount = 0;
+  const remaining: KeepnetFish[] = [];
   for (const fish of state.keepnet) {
+    if (
+      opts?.skipBountyMatches &&
+      findMatchingBountyForFish(fish, state.player.simDay, state.bountyProgress)
+    ) {
+      remaining.push(fish);
+      skippedBountyCount++;
+      continue;
+    }
     earned += getFishSellPrice(fish, catalogs);
     count++;
   }
-  state.keepnet = [];
+  state.keepnet = remaining;
   state.player.money += earned;
-  return { count, earned };
+  return { count, earned, skippedBountyCount };
 }
 
 export function releaseKeepnetFish(

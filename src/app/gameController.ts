@@ -7,6 +7,7 @@ import { SoundManager } from '../audio/soundManager';
 import { bakeBathymetry, sampleBathymetry } from '../core/bathymetry';
 import { syncWaterbodyCatalogConfigs } from '../core/ecosystemSync';
 import {
+  computeRigStrengths,
   createInitialGameState,
   getSelectedGroundbait,
   pruneExpiredInventory,
@@ -141,11 +142,17 @@ export class GameController {
     let recovered: readonly string[] = [];
     for (const ev of events) {
       if (ev.kind === 'plop') this.sound.playPlop();
-      else if (ev.kind === 'nibble' && ev.rigType === 'feeder') this.sound.playFeederBell('nibble');
-      else if (ev.kind === 'bell_ring') this.sound.playFeederBell('followUp');
-      else if (ev.kind === 'bite_strike') {
-        if (ev.rigType === 'feeder') this.sound.playFeederBell('strike');
-        else this.sound.playFloatBite();
+      else if (ev.kind === 'nibble' && ev.rigType === 'feeder' && ev.alarmStyle) {
+        if (ev.alarmStyle === 'electronic') this.sound.playElectronicAlarm('nibble');
+        else this.sound.playFeederBell('nibble');
+      } else if (ev.kind === 'bell_ring') {
+        if (ev.alarmStyle === 'electronic') this.sound.playElectronicAlarm('followUp');
+        else this.sound.playFeederBell('followUp');
+      } else if (ev.kind === 'bite_strike') {
+        if (ev.rigType === 'feeder') {
+          if (ev.alarmStyle === 'electronic') this.sound.playElectronicAlarm('strike');
+          else if (ev.alarmStyle) this.sound.playFeederBell('strike');
+        } else this.sound.playFloatBite();
       } else if (ev.kind === 'caught' || ev.kind === 'trophy') {
         this.sound.playCatch(ev.kind === 'trophy');
         if (ev.fish) caughtFish = ev.fish;
@@ -172,19 +179,9 @@ export class GameController {
     this.persist();
   }
 
-  selectSlot(idx: 0 | 1 | 2): void {
-    this.state.activeSlotIndex = idx;
-  }
-
-  adjustDepth(deltaMeters: number): void {
-    const idx = this.state.activeSlotIndex;
-    setSlotDepth(this.state, idx, this.state.rigSlots[idx].floatDepthMeters + deltaMeters);
-  }
-
-  adjustDrag(deltaLevel: number): void {
-    const idx = this.state.activeSlotIndex;
-    setSlotDrag(this.state, idx, this.state.rigSlots[idx].dragLevel + deltaLevel);
-  }
+  selectSlot(idx: 0 | 1 | 2): void { this.state.activeSlotIndex = idx; }
+  adjustDepth(deltaMeters: number): void { setSlotDepth(this.state, this.state.activeSlotIndex, this.state.rigSlots[this.state.activeSlotIndex].floatDepthMeters + deltaMeters); }
+  adjustDrag(deltaLevel: number): void { setSlotDrag(this.state, this.state.activeSlotIndex, this.state.rigSlots[this.state.activeSlotIndex].dragLevel + deltaLevel); }
 
   castAt(nx: number, ny: number): void {
     this.sound.unlock();
@@ -274,6 +271,9 @@ export class GameController {
     const baked = wbId ? this.getBaked(wbId) : null;
     this.playEventsAudio(stepFishingTick(this.state, controls, dtSec, baked, this.catalogs, this.rng, { externalWeather: this.hasExternalWeather }));
     const activeRs = this.state.rodStates[this.state.activeSlotIndex];
-    if (activeRs.phase === 'fighting' && activeRs.lineLoadRatio > 0.25) this.sound.playDragClick(activeRs.lineLoadRatio, nowMs);
+    if (activeRs.phase === 'fighting' && activeRs.lineLoadRatio > 0.25) {
+      const st = computeRigStrengths(this.state.rigSlots[this.state.activeSlotIndex], this.state.inventory, this.catalogs.shop);
+      this.sound.playDragClick(activeRs.lineLoadRatio, nowMs, st?.dragSmoothness ?? 0.78);
+    }
   }
 }

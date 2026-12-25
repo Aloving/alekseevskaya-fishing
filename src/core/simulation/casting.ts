@@ -1,5 +1,5 @@
 /**
- * Casting, groundbait throwing, idle retrieval, and shared feed/clock helpers.
+ * Casting, modular rig validation, feeder auto-chum delivery, and idle retrieval.
  */
 import { revealFogCircle, sampleBathymetry } from '../bathymetry';
 import { getNeedsDebuffs } from '../camping';
@@ -22,16 +22,15 @@ import {
   evaluateCastTarget,
   waterNormToDistanceMeters,
 } from './castGeometry';
+import {
+  getCurrentSimHours,
+  pushEventFeed,
+  throwGroundbait,
+  throwSelectedGroundbait,
+  type ThrowSelectedChumResult,
+} from './chumCasting';
 
-export function pushEventFeed(state: GameState, msg: string): void {
-  if (!msg) return;
-  state.eventFeed.unshift(msg);
-  if (state.eventFeed.length > 40) state.eventFeed.length = 40;
-}
-
-export function getCurrentSimHours(state: GameState): number {
-  return (state.player.simDay - 1) * 24 + state.player.simHour;
-}
+export { getCurrentSimHours, pushEventFeed, throwGroundbait, throwSelectedGroundbait, type ThrowSelectedChumResult };
 
 export function getActiveWaterbodyId(state: GameState, catalogs: GameCatalogs): string | null {
   return catalogs.region.nodes.find((n) => n.id === state.player.currentNodeId)?.waterbodyId ?? null;
@@ -68,9 +67,32 @@ export function castRig(
     events.push({ kind: 'log', message: 'Снасть не собрана! Проверьте удилище и леску в [I].', slotIndex });
     return events;
   }
+  if (strengths.rigType === 'float' && !strengths.floatDef) {
+    events.push({ kind: 'log', message: 'Для поплавочной снасти привяжите поплавок в инвентаре [I]!', slotIndex });
+    return events;
+  }
+  if (strengths.rigType === 'feeder' && !strengths.feederWeightDef) {
+    events.push({ kind: 'log', message: 'Для донной снасти привяжите кормушку или грузило в [I]!', slotIndex });
+    return events;
+  }
+  if (strengths.rigType === 'spin' && !strengths.hasReel) {
+    events.push({ kind: 'log', message: 'Для спиннинга нужна катушка — установите её в [I]!', slotIndex });
+    return events;
+  }
   const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
   if (!baitDef) {
-    events.push({ kind: 'log', message: 'На крючке нет наживки! Выберите наживку в [I].', slotIndex });
+    const missMsg = strengths.rigType === 'spin'
+      ? 'На спиннинге нет приманки! Выберите блесну/воблер/силикон в [I].'
+      : 'На крючке нет наживки! Выберите наживку в [I].';
+    events.push({ kind: 'log', message: missMsg, slotIndex });
+    return events;
+  }
+  if (strengths.rigType === 'spin' && baitDef.category !== 'lure') {
+    events.push({ kind: 'log', message: 'На спиннинг ставят искусственную приманку (силикон, блесна, воблер) в [I]!', slotIndex });
+    return events;
+  }
+  if (strengths.rigType !== 'spin' && baitDef.category === 'lure') {
+    events.push({ kind: 'log', message: 'Блесна подходит только для спиннинга — поставьте наживку в [I]!', slotIndex });
     return events;
   }
 
@@ -83,17 +105,31 @@ export function castRig(
     consumeOneBait(state, baitDef.id);
   }
 
+  const rangeWithLure =
+    strengths.rigType === 'spin' && baitDef.castRangeMult
+      ? Math.round(strengths.castRangeMeters * baitDef.castRangeMult * 10) / 10
+      : strengths.castRangeMeters;
+  const effectiveWind =
+    strengths.rigType === 'float' && strengths.floatDef
+      ? state.weather.windSpeedMps * (1 - strengths.floatDef.windStability * 0.78)
+      : state.weather.windSpeedMps;
+
   const evalCast = evaluateCastTarget({
     targetX,
     targetY,
-    baseRangeMeters: strengths.castRangeMeters,
+    baseRangeMeters: rangeWithLure,
     rigType: strengths.rigType,
-    windSpeedMps: state.weather.windSpeedMps,
+    windSpeedMps: effectiveWind,
     waterSpanMeters: baked.waterSpanMeters,
   });
   let castX = evalCast.landX;
   let castY = evalCast.landY;
 
+  const scatter = (1 - strengths.castAccuracy) * 0.14;
+  if (scatter > 0.002) {
+    castX = clamp(castX + rngRange(rng, -scatter, scatter), CAST_MIN_X, CAST_MAX_X);
+    castY = clamp(castY + rngRange(rng, -scatter * 0.7, scatter * 0.7), CAST_MIN_Y, CAST_MAX_Y);
+  }
   if (getNeedsDebuffs(state.player.hunger, state.player.energy, state.player.thirst).active) {
     castX = clamp(castX + rngRange(rng, -0.04, 0.04), CAST_MIN_X, CAST_MAX_X);
     castY = clamp(castY + rngRange(rng, -0.03, 0.03), CAST_MIN_Y, CAST_MAX_Y);
@@ -105,7 +141,31 @@ export function castRig(
 
   const lineOutMeters = waterNormToDistanceMeters(castX, castY, baked.waterSpanMeters);
   const effectiveHookDepth =
-    strengths.rigType === 'feeder' ? sample.depthMeters : Math.min(sample.depthMeters, slot.floatDepthMeters);
+    strengths.rigType === 'feeder'
+      ? sample.depthMeters
+      : strengths.rigType === 'spin'
+        ? Math.min(sample.depthMeters, baitDef.runningDepthMeters ?? 2.0)
+        : Math.min(sample.depthMeters, slot.floatDepthMeters);
+
+  let feederChumNote = '';
+  if (strengths.rigType === 'feeder' && strengths.feederWeightDef?.isCage) {
+    const mix = getSelectedGroundbait(state);
+    if (mix && mix.portions > 0) {
+      eco.chumPatches.push({
+        id: `chum_${eco.nextEntitySeq++}`,
+        waterbodyId: baked.waterbodyId,
+        groundbaitId: mix.baseItemId,
+        x: castX,
+        y: castY,
+        radiusNorm: mix.radiusNorm * 0.72,
+        createdAtHours: getCurrentSimHours(state),
+        durationGameHours: Math.max(0.8, mix.durationGameHours * 0.45),
+        baseBonus: mix.baseBonus * strengths.feederWeightDef.chumBonusMult,
+        targetSpecies: [...mix.targetSpecies],
+      });
+      feederChumNote = ' · кормушка с прикормом';
+    }
+  }
 
   rs.phase = 'waiting';
   rs.castX = castX;
@@ -126,7 +186,7 @@ export function castRig(
 
   const rigTag = strengths.rigType === 'feeder' ? 'Донка' : strengths.rigType === 'spin' ? 'Спиннинг' : 'Поплавок';
   const shortNote = evalCast.outOfRange ? ` (предел ${evalCast.effectiveRangeMeters.toFixed(1)} м)` : '';
-  const castMsg = `[Слот ${slotIndex + 1}] ${rigTag} ${lineOutMeters.toFixed(1)} м${shortNote} · гл. ${sample.depthMeters.toFixed(2)} м · ${sample.tactileLog}`;
+  const castMsg = `[Слот ${slotIndex + 1}] ${rigTag} ${lineOutMeters.toFixed(1)} м${shortNote}${feederChumNote} · гл. ${sample.depthMeters.toFixed(2)} м · ${sample.tactileLog}`;
   events.push({ kind: 'cast', message: castMsg, slotIndex });
   events.push({ kind: 'plop', message: '', slotIndex });
 
@@ -139,112 +199,4 @@ export function castRig(
   }
 
   return events;
-}
-
-export function throwGroundbait(
-  state: GameState,
-  groundbaitItemId: string,
-  targetX: number,
-  targetY: number,
-  waterbodyId: string,
-  catalogs: GameCatalogs,
-): { ok: true; message: string } | { ok: false; reason: string } {
-  const eco = state.ecosystems[waterbodyId];
-  if (!eco) return { ok: false, reason: 'NO_WATERBODY' };
-  const def = catalogs.shop.groundbaits.find((g) => g.id === groundbaitItemId);
-  if (!def) return { ok: false, reason: 'ITEM_NOT_FOUND' };
-
-  const inv = state.inventory.find(
-    (i) => i.category === 'groundbait' && i.itemId === groundbaitItemId && i.storedIn === 'backpack' && i.quantity > 0,
-  );
-  if (!inv) return { ok: false, reason: 'OUT_OF_STOCK' };
-
-  inv.quantity -= 1;
-  if (inv.quantity <= 0) {
-    state.inventory = state.inventory.filter((i) => i.instanceId !== inv.instanceId);
-  }
-
-  eco.chumPatches.push({
-    id: `chum_${eco.nextEntitySeq++}`,
-    waterbodyId,
-    groundbaitId: def.id,
-    x: clamp(targetX, 0.05, 0.95),
-    y: clamp(targetY, 0.1, 0.88),
-    radiusNorm: def.radiusNorm,
-    createdAtHours: getCurrentSimHours(state),
-    durationGameHours: def.durationGameHours,
-    baseBonus: def.baseBonus,
-    targetSpecies: def.targetSpecies,
-  });
-
-  const msg = `Заброшен прикорм «${def.name}»! Пятно работает ~${def.durationGameHours} ч.`;
-  pushEventFeed(state, msg);
-  return { ok: true, message: msg };
-}
-
-export type ThrowSelectedChumResult =
-  | {
-      readonly ok: true;
-      readonly message: string;
-      readonly remainingPortions: number;
-      readonly mixName: string;
-    }
-  | {
-      readonly ok: false;
-      readonly reason: 'NO_WATERBODY' | 'NOT_SELECTED';
-      readonly message: string;
-    };
-
-export function throwSelectedGroundbait(
-  state: GameState,
-  targetX: number,
-  targetY: number,
-  waterbodyId: string,
-): ThrowSelectedChumResult {
-  const eco = state.ecosystems[waterbodyId];
-  if (!eco) {
-    return {
-      ok: false,
-      reason: 'NO_WATERBODY',
-      message: 'Прикормку можно бросать только на водоёме.',
-    };
-  }
-
-  const mix = getSelectedGroundbait(state);
-  if (!mix) {
-    state.selectedGroundbaitId = null;
-    const hasAnyPrepared = state.preparedGroundbaits.some((m) => m.portions > 0);
-    const message = hasAnyPrepared
-      ? 'Прикормка не выбрана! Выберите собранную прикормку в рюкзаке [I].'
-      : 'Прикормка не выбрана! Соберите и выберите прикормку в рюкзаке [I].';
-    pushEventFeed(state, message);
-    return { ok: false, reason: 'NOT_SELECTED', message };
-  }
-
-  mix.portions -= 1;
-  const remainingPortions = Math.max(0, mix.portions);
-  if (remainingPortions <= 0) {
-    state.preparedGroundbaits = state.preparedGroundbaits.filter((m) => m.id !== mix.id);
-    state.selectedGroundbaitId = null;
-  }
-
-  eco.chumPatches.push({
-    id: `chum_${eco.nextEntitySeq++}`,
-    waterbodyId,
-    groundbaitId: mix.baseItemId,
-    x: clamp(targetX, 0.05, 0.95),
-    y: clamp(targetY, 0.1, 0.88),
-    radiusNorm: mix.radiusNorm,
-    createdAtHours: getCurrentSimHours(state),
-    durationGameHours: mix.durationGameHours,
-    baseBonus: mix.baseBonus,
-    targetSpecies: [...mix.targetSpecies],
-  });
-
-  const msg =
-    remainingPortions > 0
-      ? `Заброшен шар «${mix.name}»! Осталось ${remainingPortions} ш. (~${mix.durationGameHours} ч).`
-      : `Заброшен последний шар «${mix.name}»! Соберите новую прикормку в рюкзаке [I].`;
-  pushEventFeed(state, msg);
-  return { ok: true, message: msg, remainingPortions, mixName: mix.name };
 }

@@ -121,10 +121,10 @@ export function paintShorelineAndRods(
 
     if (rodBaseY < h - 2) paintRodBankstick(ctx, baseX, rodBaseY);
     const { tipX, tipY } = paintVerticalRR16Rod(
-      ctx, baseX, rodBaseY, h, pose.bendPx, castPt, strengths.rigType, isBamboo, isSelected, rs.phase !== 'idle', rs.phase === 'strike', pose.leanX,
+      ctx, baseX, rodBaseY, h, pose.bendPx, castPt, strengths.rigType, isBamboo, isSelected, rs.phase !== 'idle', rs.phase === 'strike', pose.leanX, strengths.rodAction,
     );
-    if (isFeeder && rs.phase !== 'idle' && rs.phase !== 'fighting') {
-      paintFeederBell(ctx, tipX, tipY, rs, nowMs);
+    if (isFeeder && strengths.biteAlarmDef && rs.phase !== 'idle' && rs.phase !== 'fighting') {
+      paintFeederBell(ctx, tipX, tipY, rs, nowMs, strengths.biteAlarmDef);
     }
 
     if (pose.splashProgress !== null) {
@@ -194,6 +194,6 @@ export function paintShorelineAndRods(
     ctx.quadraticCurveTo((tipX + bobX) * 0.5, (tipY + bobY) * 0.5 + lineSag, bobX, bobY);
     ctx.stroke();
 
-    paintTackleMarker(ctx, bobX, bobY, rs, strengths.rigType, isSelected, nowMs);
+    paintTackleMarker(ctx, bobX, bobY, rs, strengths.rigType, isSelected, nowMs, strengths.floatDef, state.player.simHour);
   }
 }

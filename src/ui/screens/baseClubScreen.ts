@@ -3,11 +3,12 @@
  * Wooden cabins by the pond, left olive status panel (wallet, watch, weekday),
  * Tier 1 active glass medallions, Tier 2 locked online medallions, and bottom status bar.
  */
+import { countEligibleBountyFish } from '../../core/bounties';
 import type { GameCatalogs, GameState } from '../../core/types';
 import { getWeatherEmoji, getWeatherLabelRu } from '../../core/weather';
 import { formatSimClock } from '../../core/worldMap';
 import type { OnlinePlayerPresence } from '../../multiplayer/multiplayerTypes';
-import { formatEconomyErrorRu, type EconomyService } from '../../session/economyService';
+import type { EconomyService } from '../../session/economyService';
 
 const WEEKDAYS_RU = [
   'Воскресенье',
@@ -48,9 +49,10 @@ export class BaseClubScreen {
   private readonly onlineListEl: HTMLElement;
   private readonly onlineTitleEl: HTMLElement;
   private readonly footerHint: HTMLElement;
+  private cabinBountyBadgeEl: HTMLElement | null = null;
 
   constructor(
-    private readonly getState: () => GameState,
+    _getState: () => GameState,
     private readonly catalogs: GameCatalogs,
     cb: BaseClubCallbacks,
   ) {
@@ -97,28 +99,10 @@ export class BaseClubScreen {
     tiers.className = 'af-base-tiers';
 
     const tier1: readonly MedallionSpec[] = [
-      { icon: '🎣', label: 'Купить снасть', hint: 'Магазин «Клёвый»: снасти, наживки, еда, вода и бесплатный набор', onClick: cb.onOpenShop },
-      {
-        icon: '⚖️',
-        label: 'Продать рыбу',
-        hint: 'Взвесить и продать весь улов из садка',
-        onClick: () => {
-          const st = this.getState();
-          if (st.keepnet.length === 0) {
-            this.footerHint.textContent = 'Садок пуст — сначала наловите рыбы на водоёме!';
-            return;
-          }
-          void cb.economy.sellAllFish(st).then((res) => {
-            this.footerHint.textContent = res.ok
-              ? `Продано ${res.count} шт на сумму +${res.earned} ₽!`
-              : formatEconomyErrorRu(res.reason);
-            cb.onStateMutated();
-          });
-        },
-      },
-      { icon: '🏆', label: 'Трофеи и копчение', hint: 'Открыть садок, зачётные трофеи и коптильню (+35% к цене)', onClick: cb.onOpenKeepnet },
+      { icon: '🎣', label: 'Купить снасть', hint: 'Магазин «Клёвый»: снасти, оснастка, наживки, еда и бесплатный набор', onClick: cb.onOpenShop },
+      { icon: '🐟', label: 'Садок и копчение', hint: 'Взвесить, закоптить (+35%) и продать обычную рыбу (трофеи под заказы сохраняются)', onClick: cb.onOpenKeepnet },
+      { icon: '🏡', label: 'Дом охотника', hint: 'Доска объявлений недели (скупка трофеев), сон до 100%, печь, сундук, коптильня и барометр', onClick: cb.onOpenCabin },
       { icon: '📊', label: 'Рекорды', hint: 'Лидерборд сервера: крупнейшие уловы, рекорды по видам и лучшие рыбаки', onClick: cb.onOpenLeaderboard },
-      { icon: '🏡', label: 'Дом охотника', hint: 'Сон до 100%, печь, сундук на 100 слотов, коптильня и барометр на 12 ч', onClick: cb.onOpenCabin },
     ];
 
     const tier2: readonly MedallionSpec[] = [
@@ -196,6 +180,13 @@ export class BaseClubScreen {
         <span class="af-medallion-lbl">${item.label}</span>
         ${item.locked ? '<span class="af-lock-badge">🔒</span>' : ''}
       `;
+      if (item.label === 'Дом охотника') {
+        const badge = document.createElement('span');
+        badge.className = 'af-lock-badge';
+        badge.style.cssText = 'display:none;background:#ca8a04;color:#fef9c3;font-size:10px;padding:1px 5px;border-radius:99px;';
+        btn.appendChild(badge);
+        this.cabinBountyBadgeEl = badge;
+      }
       btn.onmouseenter = () => { this.footerHint.textContent = item.hint; };
       btn.onclick = () => {
         if (item.locked) {
@@ -219,6 +210,11 @@ export class BaseClubScreen {
     this.clockEl.textContent = `⏱️ ${formatSimClock(state.player.simHour)}`;
     const wd = WEEKDAYS_RU[(state.player.simDay - 1) % 7] ?? 'Воскресенье';
     this.dayEl.textContent = `День ${state.player.simDay} · ${wd}`;
+    const bountyReady = countEligibleBountyFish(state.keepnet, state.player.simDay, state.bountyProgress);
+    if (this.cabinBountyBadgeEl) {
+      this.cabinBountyBadgeEl.style.display = bountyReady > 0 ? 'inline-block' : 'none';
+      this.cabinBountyBadgeEl.textContent = `📋 ${bountyReady}`;
+    }
     this.statusEl.innerHTML = `
       <div>${getWeatherEmoji(state.weather.condition)} ${getWeatherLabelRu(state.weather.condition)} · ${state.weather.pressureMmHg.toFixed(0)} мм</div>
       <div>Садок: <b>${state.keepnet.length} шт</b></div>

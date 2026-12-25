@@ -76,11 +76,39 @@ export class EconomyService {
 
   async sellAllFish(
     state: GameState,
-  ): Promise<{ readonly ok: true; readonly count: number; readonly earned: number } | { readonly ok: false; readonly reason: string }> {
-    const res = await this.api.sellAllFish(this.ctx.getSessionId(), this.ctx.getCredentials());
+    opts?: { readonly skipBountyMatches?: boolean },
+  ): Promise<
+    | { readonly ok: true; readonly count: number; readonly earned: number; readonly skippedBountyCount: number }
+    | { readonly ok: false; readonly reason: string }
+  > {
+    const res = await this.api.sellAllFish(
+      this.ctx.getSessionId(),
+      this.ctx.getCredentials(),
+      opts?.skipBountyMatches ? state.player.simDay : undefined,
+    );
     this.reconcile(state, res.economy);
     if (!res.ok) return { ok: false, reason: res.error };
-    return { ok: true, count: res.count, earned: res.earned };
+    return { ok: true, count: res.count, earned: res.earned, skippedBountyCount: res.skippedBountyCount ?? 0 };
+  }
+
+  async fulfillBounty(
+    state: GameState,
+    fishId: number,
+    orderId: string,
+  ): Promise<
+    | { readonly ok: true; readonly earned: number; readonly bonus: number; readonly completed: boolean }
+    | { readonly ok: false; readonly reason: string }
+  > {
+    const res = await this.api.fulfillBounty(
+      this.ctx.getSessionId(),
+      fishId,
+      orderId,
+      state.player.simDay,
+      this.ctx.getCredentials(),
+    );
+    this.reconcile(state, res.economy);
+    if (!res.ok) return { ok: false, reason: res.error };
+    return { ok: true, earned: res.earned, bonus: res.bonus, completed: res.completed };
   }
 
   async smokeFish(
@@ -156,6 +184,10 @@ export function formatEconomyErrorRu(reason: string): string {
     case 'ALREADY_SMOKED': return 'Эта рыба уже закопчена.';
     case 'NOT_LIVE_BAIT_SPECIES': return 'Из этой рыбы нельзя сделать живца.';
     case 'FISH_TOO_LARGE_FOR_LIVE_BAIT': return 'Эта рыба слишком крупная для живца — подходят только мелкие экземпляры.';
+    case 'BOUNTY_FRESH_ONLY': return 'По объявлению принимают только свежую рыбу (копчёную продавайте через Садок).';
+    case 'BOUNTY_NOT_FOUND': return 'Объявление устарело или не найдено на этой неделе.';
+    case 'BOUNTY_FISH_MISMATCH': return 'Эта рыба не подходит по виду или весу к выбранному объявлению.';
+    case 'BOUNTY_LIMIT_REACHED': return 'Лимит по этому объявлению на этой неделе уже закрыт!';
     case 'SERVER_UNAVAILABLE': return 'Нет связи с сервером — операции с магазином и деньгами недоступны оффлайн.';
     case 'AUTH_TOKEN_REQUIRED':
     case 'SESSION_SECRET_REQUIRED': return 'Ошибка авторизации сессии — обновите страницу или войдите в аккаунт.';

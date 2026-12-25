@@ -1,9 +1,13 @@
 /**
- * Pure UI helper functions for the RR 1.6 Inventory modal:
- * listing backpack tackle items, formatting concise specs, and mapping categories to RigSlot fields.
+ * Pure UI helper functions for the RR 1.6 modular Inventory modal:
+ * listing backpack tackle items per rig type, formatting specs, and mapping categories to RigSlot fields.
  */
 import {
   findBaitDef,
+  findBiteAlarmDef,
+  findFeederGumDef,
+  findFeederWeightDef,
+  findFloatDef,
   findHookOrToolDef,
   findLeaderDef,
   findLineDef,
@@ -14,22 +18,50 @@ import {
   getSimHours,
   getSoonestBaitShelfLifeHours,
   isItemExpired,
+  type EquipSlotField,
 } from '../core/inventory';
-import type { BaitCategory, GameCatalogs, GameState, InventoryItem, RigSlot } from '../core/types';
+import type { BaitCategory, GameCatalogs, GameState, InventoryItem, RigSlot, RigType } from '../core/types';
 
-export type TackleBoxCategory = 'bait' | 'hook' | 'line' | 'leader' | 'reel';
+export type TackleBoxCategory =
+  | 'bait'
+  | 'hook'
+  | 'float'
+  | 'feeder_weight'
+  | 'bite_alarm'
+  | 'feeder_gum'
+  | 'line'
+  | 'leader'
+  | 'reel';
 
 export const TACKLE_CATEGORY_ORDER: readonly TackleBoxCategory[] = [
   'bait',
   'hook',
+  'float',
+  'feeder_weight',
+  'bite_alarm',
+  'feeder_gum',
   'line',
   'leader',
   'reel',
 ];
 
+export function getCategoryOrderForRig(rigType: RigType): readonly TackleBoxCategory[] {
+  if (rigType === 'feeder') {
+    return ['feeder_weight', 'bite_alarm', 'feeder_gum', 'hook', 'bait', 'line', 'leader', 'reel'];
+  }
+  if (rigType === 'spin') {
+    return ['bait', 'line', 'leader', 'reel'];
+  }
+  return ['float', 'hook', 'bait', 'line', 'leader', 'reel'];
+}
+
 export const TACKLE_CATEGORY_LABEL: Readonly<Record<TackleBoxCategory, string>> = {
-  bait: 'Наживки',
+  bait: 'Наживки / Блёсны',
   hook: 'Крючки',
+  float: 'Поплавки',
+  feeder_weight: 'Кормушки / Грузила',
+  bite_alarm: 'Сигнализаторы',
+  feeder_gum: 'Фидергам',
   line: 'Лески',
   leader: 'Поводки',
   reel: 'Катушки',
@@ -50,33 +82,28 @@ export interface TackleListEntry {
   readonly otherSlotNum: number | null;
 }
 
-export function categoryToSlotField(
-  cat: TackleBoxCategory,
-): 'baitItemId' | 'hookInstanceId' | 'lineInstanceId' | 'leaderInstanceId' | 'reelInstanceId' {
+export function categoryToSlotField(cat: TackleBoxCategory): EquipSlotField {
   switch (cat) {
-    case 'bait':
-      return 'baitItemId';
-    case 'hook':
-      return 'hookInstanceId';
-    case 'line':
-      return 'lineInstanceId';
-    case 'leader':
-      return 'leaderInstanceId';
-    case 'reel':
-      return 'reelInstanceId';
+    case 'bait': return 'baitItemId';
+    case 'hook': return 'hookInstanceId';
+    case 'float': return 'floatInstanceId';
+    case 'feeder_weight': return 'feederWeightInstanceId';
+    case 'bite_alarm': return 'biteAlarmInstanceId';
+    case 'feeder_gum': return 'feederGumInstanceId';
+    case 'line': return 'lineInstanceId';
+    case 'leader': return 'leaderInstanceId';
+    case 'reel': return 'reelInstanceId';
   }
 }
 
 export function findOtherSlotHolding(
   state: GameState,
-  field: 'rodInstanceId' | 'reelInstanceId' | 'lineInstanceId' | 'leaderInstanceId',
+  field: Exclude<EquipSlotField, 'baitItemId' | 'hookInstanceId'>,
   instanceId: string,
   excludeSlot: 0 | 1 | 2,
 ): number | null {
   for (const s of state.rigSlots) {
-    if (s.slotIndex !== excludeSlot && s[field] === instanceId) {
-      return s.slotIndex + 1;
-    }
+    if (s.slotIndex !== excludeSlot && s[field] === instanceId) return s.slotIndex + 1;
   }
   return null;
 }
@@ -96,7 +123,7 @@ export function formatItemSpec(
   }
   if (cat === 'reel') {
     const d = findReelDef(catalogs.shop, itemId);
-    return d ? `Фрикц. ${d.dragPowerKg} кг · ${d.retrieveSpeedMps} м/с · ${pct}%` : '';
+    return d ? `Фрикц. ${d.dragPowerKg} кг · ${d.retrieveSpeedMps} м/с · плавн. ${Math.round((d.dragSmoothness ?? 0.7) * 100)}%` : '';
   }
   if (cat === 'line') {
     const d = findLineDef(catalogs.shop, itemId);
@@ -110,10 +137,34 @@ export function formatItemSpec(
   if (cat === 'hook') {
     const d = findHookOrToolDef(catalogs.shop, itemId);
     if (!d) return '';
-    return `Размер №${d.size ?? '?'}${d.weedless ? ' · незацепляйка' : ''}`;
+    return `Размер №${d.size ?? '?'}${d.weedless ? ' · незацепляйка' : d.hookupBonus ? ` · +${Math.round(d.hookupBonus * 100)}% засечка` : ''}`;
+  }
+  if (cat === 'float') {
+    const d = findFloatDef(catalogs.shop, itemId);
+    if (!d) return '';
+    return `Ветер ${Math.round(d.windStability * 100)}%${d.nightVisibility >= 0.9 ? ' · 🌙 Светлячок' : ''}${d.castRangeBonus > 0 ? ` · +${Math.round(d.castRangeBonus * 100)}% дальн.` : ''}`;
+  }
+  if (cat === 'feeder_weight') {
+    const d = findFeederWeightDef(catalogs.shop, itemId);
+    if (!d) return '';
+    return `${d.weightGrams} г · ${d.isCage ? 'Кормушка' : 'Грузило'}${d.allowsMethod ? ' · Метод' : ''}`;
+  }
+  if (cat === 'bite_alarm') {
+    const d = findBiteAlarmDef(catalogs.shop, itemId);
+    if (!d) return '';
+    return `${d.soundStyle === 'electronic' ? 'Электронный LED' : d.alertsOnNibble ? 'Чуткий бубенчик' : 'Колокольчик'} · +${d.biteWindowBonusSec}с`;
+  }
+  if (cat === 'feeder_gum') {
+    const d = findFeederGumDef(catalogs.shop, itemId);
+    if (!d) return '';
+    return `Амортизация +${Math.round(d.shockAbsorptionBonus * 100)}% · −${Math.round(d.escapeReduction * 100)}% сходов`;
   }
   const b = findBaitDef(catalogs.shop, itemId);
   if (!b) return '';
+  if (b.category === 'lure') {
+    const sub = b.lureSubType === 'silicone' ? 'силикон' : b.lureSubType === 'metal' ? 'металл' : 'воблер';
+    return `Спиннинг (${sub}) · гл. ${(b.runningDepthMeters ?? 2.0).toFixed(1)} м`;
+  }
   const clsMap: Record<BaitCategory, string> = {
     dough: 'растительная',
     worm: 'червь',
@@ -121,21 +172,18 @@ export function formatItemSpec(
     insect: 'насекомое',
     boilie: 'бойл',
     live_bait: 'живец',
-    lure: 'приманка (спиннинг)',
+    lure: 'приманка',
   };
   return `Класс: ${clsMap[b.category]}`;
 }
 
-function findTackleImage(
-  cat: TackleBoxCategory,
-  itemId: string,
-  catalogs: GameCatalogs,
-): string | undefined {
+function findTackleImage(cat: TackleBoxCategory, itemId: string, catalogs: GameCatalogs): string | undefined {
   if (cat === 'reel') return findReelDef(catalogs.shop, itemId)?.image;
   if (cat === 'line') return findLineDef(catalogs.shop, itemId)?.image;
   if (cat === 'leader') return findLeaderDef(catalogs.shop, itemId)?.image;
   if (cat === 'hook') return findHookOrToolDef(catalogs.shop, itemId)?.image;
-  return findBaitDef(catalogs.shop, itemId)?.image;
+  if (cat === 'bait') return findBaitDef(catalogs.shop, itemId)?.image;
+  return undefined;
 }
 
 export function buildTackleListEntries(
@@ -143,6 +191,7 @@ export function buildTackleListEntries(
   catalogs: GameCatalogs,
   slot: RigSlot,
   category: TackleBoxCategory,
+  rigType: RigType = 'float',
 ): TackleListEntry[] {
   const field = categoryToSlotField(category);
   const backpack = state.inventory.filter(
@@ -154,6 +203,9 @@ export function buildTackleListEntries(
     const qtyById = new Map<string, number>();
     for (const item of backpack) {
       if (isItemExpired(item, nowHours)) continue;
+      const def = findBaitDef(catalogs.shop, item.itemId);
+      if (rigType === 'spin' && def?.category !== 'lure') continue;
+      if (rigType !== 'spin' && def?.category === 'lure') continue;
       qtyById.set(item.itemId, (qtyById.get(item.itemId) ?? 0) + item.quantity);
     }
     return Array.from(qtyById.entries()).map(([itemId, qty]) => {
@@ -180,8 +232,8 @@ export function buildTackleListEntries(
 
   return backpack.map((item: InventoryItem) => {
     const otherSlotNum =
-      category === 'line' || category === 'leader' || category === 'reel'
-        ? findOtherSlotHolding(state, field as 'lineInstanceId' | 'leaderInstanceId' | 'reelInstanceId', item.instanceId, slot.slotIndex)
+      category !== 'hook'
+        ? findOtherSlotHolding(state, field as Exclude<EquipSlotField, 'baitItemId' | 'hookInstanceId'>, item.instanceId, slot.slotIndex)
         : null;
     return {
       key: item.instanceId,

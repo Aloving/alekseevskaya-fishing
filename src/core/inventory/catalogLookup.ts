@@ -3,6 +3,10 @@
  */
 import type {
   BaitDef,
+  BiteAlarmDef,
+  FeederGumDef,
+  FeederWeightDef,
+  FloatDef,
   GameState,
   HookOrToolDef,
   ItemCategory,
@@ -40,6 +44,22 @@ export function findBaitDef(shop: ShopCatalog, id: string): BaitDef | null {
   return shop.baits.find((b) => b.id === id) ?? null;
 }
 
+export function findFloatDef(shop: ShopCatalog, id: string): FloatDef | null {
+  return shop.floats?.find((f) => f.id === id) ?? null;
+}
+
+export function findFeederWeightDef(shop: ShopCatalog, id: string): FeederWeightDef | null {
+  return shop.feederWeights?.find((w) => w.id === id) ?? null;
+}
+
+export function findBiteAlarmDef(shop: ShopCatalog, id: string): BiteAlarmDef | null {
+  return shop.biteAlarms?.find((a) => a.id === id) ?? null;
+}
+
+export function findFeederGumDef(shop: ShopCatalog, id: string): FeederGumDef | null {
+  return shop.feederGums?.find((g) => g.id === id) ?? null;
+}
+
 export function getItemName(shop: ShopCatalog, category: ItemCategory, itemId: string): string {
   switch (category) {
     case 'rod':
@@ -53,6 +73,14 @@ export function getItemName(shop: ShopCatalog, category: ItemCategory, itemId: s
     case 'hook':
     case 'tool':
       return findHookOrToolDef(shop, itemId)?.name ?? itemId;
+    case 'float':
+      return findFloatDef(shop, itemId)?.name ?? itemId;
+    case 'feeder_weight':
+      return findFeederWeightDef(shop, itemId)?.name ?? itemId;
+    case 'bite_alarm':
+      return findBiteAlarmDef(shop, itemId)?.name ?? itemId;
+    case 'feeder_gum':
+      return findFeederGumDef(shop, itemId)?.name ?? itemId;
     case 'bait':
       return findBaitDef(shop, itemId)?.name ?? itemId;
     case 'groundbait':

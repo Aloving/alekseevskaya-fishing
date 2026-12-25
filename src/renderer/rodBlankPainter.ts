@@ -4,7 +4,7 @@
  * contoured cork grip, spinning reel, and active-slot red arrow.
  */
 import { lerp } from '../core/rng';
-import type { RigType } from '../core/types';
+import type { RigType, RodAction } from '../core/types';
 
 function quadPoint(
   p0x: number, p0y: number,
@@ -59,15 +59,21 @@ export function paintVerticalRR16Rod(
   isCast: boolean,
   isBiting: boolean,
   leanOverride?: number,
+  rodAction: RodAction = 'medium',
 ): { tipX: number; tipY: number } {
   const rodHeight = Math.min(295, h * 0.5);
   const handleTopY = rodBaseY - 78;
   const leanX = leanOverride ?? (isCast ? Math.sign(castPt.sx - baseX) * 4 : -2);
   const bendDir = isCast ? Math.sign(castPt.sx - baseX) || 1 : 1;
-  const tipX = baseX + leanX + bendDir * bendPx * 0.78;
-  const tipY = rodBaseY - rodHeight + Math.abs(bendPx) * 0.44;
-  const ctrlX = baseX + leanX * 0.35 + bendDir * bendPx * 0.14;
-  const ctrlY = rodBaseY - rodHeight * 0.58;
+  // Stiff bamboo resists bend near butt and jerks harshly; slow parabolic arcs smoothly from mid-blank
+  const bendScale = rodAction === 'stiff_bamboo' ? 0.68 : rodAction === 'slow' ? 1.12 : rodAction === 'fast' ? 0.94 : 1.0;
+  const effBend = bendPx * bendScale;
+  const ctrlRatio = rodAction === 'slow' ? 0.34 : rodAction === 'stiff_bamboo' ? 0.06 : rodAction === 'fast' ? 0.1 : 0.2;
+  const ctrlHeightRatio = rodAction === 'slow' ? 0.5 : rodAction === 'fast' ? 0.68 : 0.58;
+  const tipX = baseX + leanX + bendDir * effBend * 0.78;
+  const tipY = rodBaseY - rodHeight + Math.abs(effBend) * 0.44;
+  const ctrlX = baseX + leanX * 0.35 + bendDir * effBend * ctrlRatio;
+  const ctrlY = rodBaseY - rodHeight * ctrlHeightRatio;
 
   const baseW = rigType === 'feeder' ? 4.1 : rigType === 'spin' ? 3.5 : 3.8;
   const tipW = rigType === 'feeder' ? 1.2 : 1.0;

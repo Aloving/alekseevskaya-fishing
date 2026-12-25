@@ -1,30 +1,24 @@
 /**
- * Russian Fishing 1.6 Classic 4-Column Tackle Assembly View.
- * Faithful compact layout: Rod showcase + "достать" | 4 callout boxes | Listbox + preview | Tackle box sidebar.
+ * Russian Fishing 1.6 Classic 4-Column Modular Tackle Assembly View.
+ * Coordinates Rod column, context-aware Callout boxes, Item listbox/preview, and Tackle box sidebar.
  */
 import {
   computeRigStrengths,
   equipToSlot,
   findRodDef,
   getInventoryItem,
-  getItemName,
-  setSlotDepth,
-  setSlotDrag,
+  resolveEffectiveRigType,
 } from '../core/inventory';
-import type { GameCatalogs, GameState } from '../core/types';
-import {
-  renderInventoryPreviewSvg,
-  renderTackleBoxIconSvg,
-  renderVerticalRodSvg,
-} from './inventoryArt';
+import type { GameCatalogs, GameState, RigType } from '../core/types';
+import { renderInventoryPreviewSvg, renderTackleBoxIconSvg } from './inventoryArt';
 import { buildRigCalloutsColumn, type CalloutColumnState } from './inventoryCallouts';
 import {
   buildTackleListEntries,
   categoryToSlotField,
-  findOtherSlotHolding,
+  getCategoryOrderForRig,
   TACKLE_CATEGORY_LABEL,
-  TACKLE_CATEGORY_ORDER,
 } from './inventoryHelpers';
+import { buildInventoryRodColumn } from './inventoryRodCol';
 
 export type TackleViewState = CalloutColumnState;
 
@@ -43,118 +37,29 @@ export function buildInventoryTackleView(params: {
   const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
   const rodItem = getInventoryItem(state, slot.rodInstanceId);
   const rodDef = rodItem ? findRodDef(catalogs.shop, rodItem.itemId) : null;
+  const supportedRigs: readonly RigType[] = rodDef?.supportedRigs?.length
+    ? rodDef.supportedRigs
+    : rodDef
+      ? [rodDef.type]
+      : ['float'];
+  const rigType: RigType = strengths?.rigType ?? resolveEffectiveRigType(slot, rodDef?.type ?? 'float', supportedRigs);
+  const allowedCats = getCategoryOrderForRig(rigType);
+  if (!allowedCats.includes(view.activeCategory)) {
+    view.activeCategory = allowedCats[0] ?? 'bait';
+    view.selectedKey = '';
+  }
 
   const grid = document.createElement('div');
   grid.className = 'rr-inv-tackle-grid';
 
-  // --- Column 1: Dotted arrow + Rod dropdown + Tall white rod showcase + "достать" + inline specs ---
-  const rodCol = document.createElement('div');
-  rodCol.className = 'rr-inv-rod-col';
+  const rodCol = buildInventoryRodColumn({
+    state, catalogs, view, strengths, rigType, supportedRigs,
+    onStatus, onTakeRodInHand, onOpenTackleTune, onMutated,
+  });
 
-  const dots = document.createElement('div');
-  dots.className = 'rr-inv-dots';
-  dots.innerHTML = '<div class="rr-inv-dots-track"></div><div class="rr-inv-dots-arrow">▸</div>';
+  const slotsCol = buildRigCalloutsColumn({ state, catalogs, rigType, view, onStatus, onMutated, onRedraw });
 
-  const rodSel = document.createElement('select');
-  rodSel.className = 'rr-inv-select';
-  rodSel.style.gridColumn = '2';
-  const noneRodOpt = document.createElement('option');
-  noneRodOpt.value = '';
-  noneRodOpt.textContent = '— нет удилища —';
-  rodSel.appendChild(noneRodOpt);
-  for (const item of state.inventory.filter((i) => i.category === 'rod' && i.storedIn === 'backpack' && i.quantity > 0)) {
-    const opt = document.createElement('option');
-    opt.value = item.instanceId;
-    const other = findOtherSlotHolding(state, 'rodInstanceId', item.instanceId, view.viewedSlot);
-    opt.textContent = `${getItemName(catalogs.shop, 'rod', item.itemId)} (${Math.round(item.durability * 100)}%)${other ? ` [сл.#${other}]` : ''}`;
-    if (slot.rodInstanceId === item.instanceId) opt.selected = true;
-    rodSel.appendChild(opt);
-  }
-  rodSel.onchange = () => {
-    equipToSlot(state, view.viewedSlot, 'rodInstanceId', rodSel.value || null);
-    onStatus(rodSel.value ? `Установлено удилище в слот #${view.viewedSlot + 1}.` : `Удилище снято со слота #${view.viewedSlot + 1}.`);
-    onMutated();
-  };
-
-  const rodCap = document.createElement('div');
-  rodCap.className = 'rr-inv-rod-cap';
-  rodCap.style.gridColumn = '2';
-  rodCap.innerHTML = rodDef && rodItem
-    ? `<span>Выдерживает вес: <b>${(rodDef.maxLoadKg * rodItem.durability).toFixed(1)} кг</b></span><span>${Math.round(rodItem.durability * 100)}%</span>`
-    : '<span>Выберите удилище из списка</span>';
-
-  const rodFrame = document.createElement('div');
-  rodFrame.className = 'rr-inv-rod-frame';
-  rodFrame.style.gridColumn = '2';
-
-  const rodWhite = document.createElement('div');
-  rodWhite.className = 'rr-inv-rod-white';
-  if (rodItem && rodDef) {
-    const typeRu = rodDef.type === 'float' ? 'Поплавок' : rodDef.type === 'feeder' ? 'Фидер' : 'Спиннинг';
-    const rodAlt = rodDef.name.replace(/"/g, '&quot;');
-    const rodVisual = rodDef.image
-      ? `<img src="${rodDef.image}" alt="${rodAlt}" class="rr-inv-rod-img" loading="lazy" />`
-      : renderVerticalRodSvg(rodItem.itemId);
-    rodWhite.innerHTML = `${rodVisual}<span class="rr-inv-rod-badge">${typeRu} · ${rodDef.castRangeMeters} м</span>`;
-  } else {
-    rodWhite.innerHTML = '<div style="font-size:11px;color:#64748b;text-align:center;padding:8px;">Слот пуст.<br/>Выберите удилище сверху.</div>';
-  }
-
-  const dostatBtn = document.createElement('button');
-  dostatBtn.className = 'rr-inv-dostat-btn';
-  dostatBtn.textContent = view.viewedSlot === state.activeSlotIndex ? 'достать ✓' : 'достать';
-  dostatBtn.title = 'Взять эту снасть в руки и закрыть инвентарь';
-  dostatBtn.onclick = () => onTakeRodInHand(view.viewedSlot);
-  rodFrame.append(rodWhite, dostatBtn);
-
-  const specsBox = document.createElement('div');
-  specsBox.className = 'rr-inv-specs-box';
-  const wlDiv = document.createElement('div');
-  wlDiv.innerHTML = strengths
-    ? strengths.weakestLink === 'rod'
-      ? '<span style="color:#fecaca;font-weight:800;">⚠ Слабое звено: БЛАНК!</span>'
-      : `<span style="color:#d9f99d;">Слабое звено: <b>${strengths.weakestLink === 'leader' ? 'Поводок' : 'Леска'} ${strengths.effectiveLineBreakKg.toFixed(1)} кг</b> ✓</span>`
-    : '<span style="color:#fde68a;">Для заброса нужны удилище и леска</span>';
-
-  const tuneRow = document.createElement('div');
-  tuneRow.className = 'rr-inv-mini-row';
-  const mkStepper = (label: string, valTxt: string, onDec: () => void, onInc: () => void): HTMLElement => {
-    const wrap = document.createElement('span');
-    wrap.className = 'rr-inv-stepper';
-    const b1 = document.createElement('button');
-    b1.className = 'rr-inv-step-btn';
-    b1.textContent = '−';
-    b1.onclick = () => { onDec(); onMutated(); };
-    const b2 = document.createElement('button');
-    b2.className = 'rr-inv-step-btn';
-    b2.textContent = '+';
-    b2.onclick = () => { onInc(); onMutated(); };
-    const txt = document.createElement('span');
-    txt.innerHTML = `${label} <b>${valTxt}</b>`;
-    wrap.append(txt, b1, b2);
-    return wrap;
-  };
-  tuneRow.append(
-    mkStepper('Спуск:', `${slot.floatDepthMeters.toFixed(1)}м`, () => setSlotDepth(state, view.viewedSlot, slot.floatDepthMeters - 0.2), () => setSlotDepth(state, view.viewedSlot, slot.floatDepthMeters + 0.2)),
-    mkStepper('Фр:', `${slot.dragLevel}`, () => setSlotDrag(state, view.viewedSlot, slot.dragLevel - 1), () => setSlotDrag(state, view.viewedSlot, slot.dragLevel + 1)),
-  );
-  if (onOpenTackleTune) {
-    const tuneBtn = document.createElement('button');
-    tuneBtn.className = 'rr-inv-step-btn';
-    tuneBtn.style.width = '22px';
-    tuneBtn.title = 'Тонкая настройка поплавка и скорости катушки';
-    tuneBtn.textContent = '🎯';
-    tuneBtn.onclick = onOpenTackleTune;
-    tuneRow.appendChild(tuneBtn);
-  }
-  specsBox.append(wlDiv, tuneRow);
-  rodCol.append(dots, rodSel, rodCap, rodFrame, specsBox);
-
-  // --- Column 2: 3 Slot Switcher Tabs + 4 Square White Callout Boxes ---
-  const slotsCol = buildRigCalloutsColumn({ state, catalogs, view, onStatus, onMutated, onRedraw });
-
-  // --- Column 3: Classic Listbox + Large White Item Preview ---
-  const entries = buildTackleListEntries(state, catalogs, slot, view.activeCategory);
+  const entries = buildTackleListEntries(state, catalogs, slot, view.activeCategory, rigType);
   if (!entries.some((e) => e.key === view.selectedKey)) {
     view.selectedKey = entries.find((e) => e.equippedHere)?.key ?? entries[0]?.key ?? '';
   }
@@ -163,10 +68,14 @@ export function buildInventoryTackleView(params: {
   const listCol = document.createElement('div');
   listCol.className = 'rr-inv-list-col';
 
+  const catLabel = view.activeCategory === 'bait' && rigType === 'spin'
+    ? 'Приманки (спиннинг)'
+    : TACKLE_CATEGORY_LABEL[view.activeCategory];
+
   const listbox = document.createElement('div');
   listbox.className = 'rr-inv-listbox';
   if (entries.length === 0) {
-    listbox.innerHTML = `<div style="padding:8px;font-size:11px;color:#475569;">В категории «${TACKLE_CATEGORY_LABEL[view.activeCategory]}» пусто.</div>`;
+    listbox.innerHTML = `<div style="padding:8px;font-size:11px;color:#475569;">В категории «${catLabel}» пусто. Загляните в магазин «Клёвый»!</div>`;
   } else {
     for (const entry of entries) {
       const row = document.createElement('div');
@@ -212,13 +121,12 @@ export function buildInventoryTackleView(params: {
   }
   listCol.append(listbox, previewBox);
 
-  // --- Column 4: Far-Right Tackle Box Switcher, Quantity & Authentic RR 1.6 Help Text ---
   const sideCol = document.createElement('div');
   sideCol.className = 'rr-inv-side-col';
 
   const cycleCategory = (): void => {
-    const idx = TACKLE_CATEGORY_ORDER.indexOf(view.activeCategory);
-    view.activeCategory = TACKLE_CATEGORY_ORDER[(idx + 1) % TACKLE_CATEGORY_ORDER.length] ?? 'bait';
+    const idx = allowedCats.indexOf(view.activeCategory);
+    view.activeCategory = allowedCats[(idx + 1) % allowedCats.length] ?? allowedCats[0] ?? 'bait';
     view.selectedKey = '';
     onRedraw();
   };
@@ -240,17 +148,22 @@ export function buildInventoryTackleView(params: {
 
   const qtyEl = document.createElement('div');
   qtyEl.className = 'rr-inv-qty';
+  const qtyCats = new Set(['bait', 'hook', 'float', 'feeder_weight', 'bite_alarm', 'feeder_gum']);
   const statLabel = sel
-    ? view.activeCategory === 'bait' || view.activeCategory === 'hook'
+    ? qtyCats.has(view.activeCategory)
       ? `Количество:<br/>${sel.qty}`
       : `Прочность:<br/>${sel.durabilityPct}%`
     : 'Количество:<br/>0';
-  qtyEl.innerHTML = `<div style="font-size:10.5px;color:#fef08a;margin-bottom:2px;">${TACKLE_CATEGORY_LABEL[view.activeCategory]}</div>${statLabel}`;
+  qtyEl.innerHTML = `<div style="font-size:10.5px;color:#fef08a;margin-bottom:2px;">${catLabel}</div>${statLabel}`;
 
   const helpEl = document.createElement('div');
   helpEl.className = 'rr-inv-help';
   helpEl.textContent =
-    'Если в списке отсутствуют некоторые предметы, возможно они уже привязаны к удилищу. Привязанные предметы отображены в маленьких окошках. Двойной клик — привязать.';
+    rigType === 'feeder'
+      ? 'Донка: привяжите кормушку/груз, выберите монтаж (Патерностер/Инлайн/Метод), добавьте колокольчик и фидергам.'
+      : rigType === 'spin'
+        ? 'Спиннинг: достаточно удилища, катушки, лески, поводка (от щуки) и приманки (силикон, блесна, воблер).'
+        : 'Нажмите на любую ячейку слева или двойной клик по предмету в списке, чтобы привязать к удилищу.';
 
   sideCol.append(topBox, qtyEl, helpEl);
   grid.append(rodCol, slotsCol, listCol, sideCol);

@@ -1,11 +1,12 @@
 /**
- * Pure fighting physics (Weakest Link Rule RR 1.6, drag slip, stamina, overload grace, dashes, pike bite-off).
+ * Pure fighting physics (Weakest Link Rule RR 1.6, blank shock absorption, drag smoothness,
+ * line stretch, stamina, overload grace window, dashes, and pike bite-off).
  */
 import { clamp, rngRange, type RngFn } from '../rng';
 import type { HookedFish } from '../types';
 
 const OVERLOAD_INSTANT_RATIO = 1.4;
-const OVERLOAD_BREAK_SEC = 0.65;
+const BASE_OVERLOAD_BREAK_SEC = 0.62;
 
 export interface FightStepResult {
   readonly outcome: 'ongoing' | 'caught' | 'line_break' | 'rod_break' | 'escaped' | 'bite_off' | 'snagged';
@@ -25,6 +26,10 @@ export function stepFightPhysics(params: {
   pulling: boolean;
   dtSec: number;
   rng: RngFn;
+  shockAbsorption?: number;
+  dragSmoothness?: number;
+  lineStretch?: number;
+  escapeReduction?: number;
 }): FightStepResult {
   const {
     hooked,
@@ -38,6 +43,10 @@ export function stepFightPhysics(params: {
     pulling,
     dtSec,
     rng,
+    shockAbsorption = 0.2,
+    dragSmoothness = 0.78,
+    lineStretch = 0.12,
+    escapeReduction = 0,
   } = params;
 
   if (hooked.speciesId === 'pike' && !hasAntiBiteOff && dtSec > 0 && rng() < 0.032 * dtSec) {
@@ -52,24 +61,35 @@ export function stepFightPhysics(params: {
     hooked.dashTimerSec = rngRange(rng, 1.0, 2.6);
   }
 
-  const dragSettingKg = reelDragMaxKg * (dragLevel / 10);
-  const fishPullKg = hooked.fightPower * hooked.dashStrength;
+  // Combined blank + feeder-gum + monofilament stretch damping ("вязание рыбы")
+  const totalDamping = clamp(shockAbsorption + lineStretch * 0.45, 0.04, 0.72);
+  const smooth = clamp(dragSmoothness, 0.45, 0.99);
 
-  // User tension scales with fish resistance & drag setting (small fish cannot generate multi-kg tension).
+  // Elastic blanks absorb excess surge peaks; stiff bamboo transmits sharp spikes directly to line
+  const effectiveDash =
+    hooked.dashStrength > 0.6
+      ? 0.6 + (hooked.dashStrength - 0.6) * (1 - totalDamping * 0.58)
+      : hooked.dashStrength;
+
+  const dragSettingKg = reelDragMaxKg * (dragLevel / 10);
+  const fishPullKg = hooked.fightPower * effectiveDash;
+
   const reelTensionKg = reeling
     ? (0.12 + hooked.fightPower * 0.36) * (0.55 + dragLevel * 0.06)
     : 0;
   const pullTensionKg = pulling
-    ? (0.20 + hooked.fightPower * 0.50) * (0.65 + dragLevel * 0.05)
+    ? (0.2 + hooked.fightPower * 0.5) * (0.65 + dragLevel * 0.05)
     : 0;
 
-  const rawTensionKg = fishPullKg * 0.78 + reelTensionKg + pullTensionKg;
+  // Coarse reels (e.g. Nevskaya) exhibit clutch chatter & spike overrun; smooth reels slip cleanly
+  const clutchChatter = 1 + (1 - smooth) * rngRange(rng, -0.06, 0.24);
+  const rawTensionKg = (fishPullKg * 0.78 + reelTensionKg + pullTensionKg) * clutchChatter;
 
-  // Friction drag clutch caps line tension near dragSettingKg with modest overrun on sudden surges.
   const excessPullKg = Math.max(0, fishPullKg - dragSettingKg);
+  const overrunFactor = 0.08 + (1 - smooth) * 0.24;
   const slipCap = pulling
-    ? dragSettingKg * 1.38 + excessPullKg * 0.42
-    : dragSettingKg * 1.08 + excessPullKg * 0.18;
+    ? dragSettingKg * (1.28 + overrunFactor * 0.7) + excessPullKg * (0.34 + (1 - smooth) * 0.24)
+    : dragSettingKg * (1.03 + overrunFactor * 0.45) + excessPullKg * (0.12 + (1 - smooth) * 0.2);
   const lineTensionKg = Math.min(rawTensionKg, slipCap);
 
   const effectiveDeliveredKg = Math.min(lineTensionKg, effectiveLineBreakKg);
@@ -80,27 +100,30 @@ export function stepFightPhysics(params: {
   const rodLoadRatio = rodTensionKg / Math.max(0.05, rodMaxLoadKg);
   const peakLoadRatio = Math.max(lineLoadRatio, rodLoadRatio);
 
-  // Grace window for borderline red-zone (1.0..1.28) so players can react; catastrophic overload snaps immediately.
+  // Elastic blanks give a wider reaction grace window before snapping; stiff bamboo snaps sooner
+  const overloadBreakSec = clamp(BASE_OVERLOAD_BREAK_SEC * (0.76 + totalDamping * 0.85), 0.45, 0.95);
   let overloadSec = hooked.overloadSec ?? 0;
   if (peakLoadRatio >= OVERLOAD_INSTANT_RATIO) {
-    overloadSec = OVERLOAD_BREAK_SEC;
+    overloadSec = overloadBreakSec;
   } else if (peakLoadRatio >= 1.0) {
     overloadSec += dtSec * (1 + (peakLoadRatio - 1.0) * 3.5);
   } else {
-    overloadSec = Math.max(0, overloadSec - dtSec * 1.8);
+    overloadSec = Math.max(0, overloadSec - dtSec * (1.6 + totalDamping * 0.9));
   }
   hooked.overloadSec = overloadSec;
 
-  if (peakLoadRatio >= OVERLOAD_INSTANT_RATIO || (peakLoadRatio >= 1.0 && overloadSec >= OVERLOAD_BREAK_SEC)) {
+  if (peakLoadRatio >= OVERLOAD_INSTANT_RATIO || (peakLoadRatio >= 1.0 && overloadSec >= overloadBreakSec)) {
     if (effectiveLineBreakKg <= rodMaxLoadKg || lineLoadRatio >= rodLoadRatio) {
       return { outcome: 'line_break', rodLoadRatio: clamp(rodLoadRatio, 0, 1), lineLoadRatio: 1 };
     }
     return { outcome: 'rod_break', rodLoadRatio: 1, lineLoadRatio: clamp(lineLoadRatio, 0, 1) };
   }
 
+  // Better blank flex tires fish noticeably faster by keeping steady counter-tension
+  const blankTireBonus = 0.88 + totalDamping * 0.65;
   hooked.stamina = Math.max(
     0,
-    hooked.stamina - (0.42 + lineTensionKg * 0.55 + (pulling ? 0.55 : 0)) * dtSec,
+    hooked.stamina - (0.42 + lineTensionKg * 0.55 + (pulling ? 0.55 : 0)) * blankTireBonus * dtSec,
   );
 
   const pullSpeed =
@@ -123,7 +146,9 @@ export function stepFightPhysics(params: {
     };
   }
 
-  if (!reeling && !pulling && hooked.dashStrength > 0.85 && rng() < 0.015 * dtSec) {
+  // Stiff bamboo/braid without gum loses fish more often on slack dashes; elastic blanks & forged hooks hold firm
+  const escapeMult = clamp((1.3 - totalDamping * 0.85) * (1 - clamp(escapeReduction, 0, 0.55)), 0.35, 1.45);
+  if (!reeling && !pulling && hooked.dashStrength > 0.85 && rng() < 0.015 * escapeMult * dtSec) {
     return {
       outcome: 'escaped',
       rodLoadRatio: clamp(rodLoadRatio, 0, 1),

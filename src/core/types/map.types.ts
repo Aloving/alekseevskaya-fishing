@@ -58,6 +58,11 @@ export interface SpeciesZone {
   readonly speciesBoosts: Readonly<Record<string, number>>;
 }
 
+export interface DistanceSizeProfile {
+  readonly nearWeightMult: number;
+  readonly farWeightMult: number;
+}
+
 export interface WaterbodyConfig {
   readonly id: string;
   readonly name: string;
@@ -83,6 +88,7 @@ export interface WaterbodyConfig {
   readonly features: readonly BottomFeature[];
   readonly snags: readonly Snag3D[];
   readonly speciesZones?: readonly SpeciesZone[];
+  readonly distanceSizeProfile?: DistanceSizeProfile;
   readonly initialSpeciesMix: Readonly<Record<string, number>>;
   readonly starterTrophies: readonly StarterTrophySpec[];
 }

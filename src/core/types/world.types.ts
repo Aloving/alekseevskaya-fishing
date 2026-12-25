@@ -4,6 +4,7 @@
 import type {
   BaitCategory,
   BottomFeature,
+  DistanceSizeProfile,
   Snag3D,
   SpeciesZone,
   SubstrateType,
@@ -19,9 +20,11 @@ export interface BakedBathymetry {
   readonly substrateGrid: Uint8Array;
   readonly dropOffGrid: Float32Array;
   readonly coverGrid: Float32Array;
+  readonly shoreDistGrid: Float32Array;
   readonly features: readonly BottomFeature[];
   readonly snags: readonly Snag3D[];
   readonly speciesZones: readonly SpeciesZone[];
+  readonly distanceSizeProfile?: DistanceSizeProfile;
   readonly currentStrength: number;
 }
 
@@ -29,6 +32,7 @@ export interface BathymetrySample {
   readonly x: number;
   readonly y: number;
   readonly depthMeters: number;
+  readonly shoreDistanceNorm: number;
   readonly substrate: SubstrateType;
   readonly dropOff: number;
   readonly coverBonus: number;

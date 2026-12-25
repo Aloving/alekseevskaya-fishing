@@ -10,6 +10,7 @@ import {
   applyServerBuyShopItem,
   applyServerClaimDailyKit,
   applyServerConvertToLiveBait,
+  applyServerFulfillBounty,
   applyServerRegisterCatch,
   applyServerReleaseFish,
   applyServerSellAllFish,
@@ -263,8 +264,12 @@ export async function handleEconomyRoute(
   }
 
   if (action === 'sell-all') {
+    const skipDay =
+      typeof body['skipBountyForSimDay'] === 'number' && Number.isFinite(body['skipBountyForSimDay'])
+        ? Math.max(1, Math.floor(body['skipBountyForSimDay']))
+        : undefined;
     const result = await store.runEconomyMutation(sessionId, (eco) => {
-      const r = applyServerSellAllFish(eco);
+      const r = applyServerSellAllFish(eco, undefined, skipDay);
       return r.ok
         ? {
             result: r,
@@ -274,7 +279,7 @@ export async function handleEconomyRoute(
                     txType: 'sell_all',
                     moneyDelta: r.earned,
                     moneyAfter: r.economy.money,
-                    details: { count: r.count },
+                    details: { count: r.count, skippedBountyCount: r.skippedBountyCount },
                   }
                 : undefined,
           }
@@ -285,6 +290,42 @@ export async function handleEconomyRoute(
       return true;
     }
     sendJson(res, 200, result);
+    return true;
+  }
+
+  if (action === 'fulfill-bounty') {
+    const fishId = Number(body['fishId']);
+    const orderId = typeof body['orderId'] === 'string' ? body['orderId'].trim() : '';
+    const rawDay = typeof body['simDay'] === 'number' && Number.isFinite(body['simDay'])
+      ? Math.max(1, Math.floor(body['simDay']))
+      : undefined;
+    if (!Number.isInteger(fishId) || fishId <= 0 || !orderId) {
+      sendJson(res, 400, { ok: false, error: 'INVALID_BOUNTY_REQUEST' });
+      return true;
+    }
+    const sessionRow = rawDay === undefined ? await store.getSession(sessionId, false) : null;
+    const simDay = rawDay ?? sessionRow?.simDay ?? 1;
+    const result = await store.runEconomyMutation(sessionId, (eco) => {
+      const r = applyServerFulfillBounty(eco, fishId, orderId, simDay);
+      return r.ok
+        ? {
+            result: r,
+            tx: {
+              txType: 'fulfill_bounty',
+              moneyDelta: r.earned,
+              moneyAfter: r.economy.money,
+              itemId: orderId,
+              category: 'bounty',
+              details: { fishId, bonus: r.bonus, completed: r.completed, delivered: r.delivered },
+            },
+          }
+        : { result: r };
+    });
+    if (!result) {
+      sendJson(res, 404, { ok: false, error: 'SESSION_NOT_FOUND' });
+      return true;
+    }
+    sendJson(res, result.ok ? 200 : 400, result);
     return true;
   }
 

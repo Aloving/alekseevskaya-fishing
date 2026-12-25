@@ -17,17 +17,16 @@ import type { GameCatalogs, GameState } from '../core/types';
 import { forecastWeather, getWeatherEmoji, getWeatherLabelRu } from '../core/weather';
 import { formatSimClock } from '../core/worldMap';
 import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
+import type { UpdatesSnapshot } from '../session/updatesClient';
+import { buildWeeklyBountyBoard } from './bountyBoardPanel';
+import { buildCabinUpdatesCard } from './updatesModal';
 
 export function openCampingCabinModal(params: {
-  root: HTMLElement;
-  state: GameState;
-  catalogs: GameCatalogs;
-  economy: EconomyService;
-  onOpenShopFood?: () => void;
-  onChange: () => void;
-  onClose: () => void;
+  root: HTMLElement; state: GameState; catalogs: GameCatalogs; economy: EconomyService;
+  updatesSnapshot?: UpdatesSnapshot; onOpenUpdates?: () => void; onOpenShopFood?: () => void;
+  onChange: () => void; onClose: () => void;
 }): () => void {
-  const { root, state, catalogs, economy, onOpenShopFood, onChange, onClose } = params;
+  const { root, state, catalogs, economy, updatesSnapshot, onOpenUpdates, onOpenShopFood, onChange, onClose } = params;
   const isAtCabin = state.player.currentNodeId === 'home_cabin';
   let statusMsg = '';
   let rngTick = 1;
@@ -87,6 +86,18 @@ export function openCampingCabinModal(params: {
       note.textContent = statusMsg;
       body.appendChild(note);
     }
+
+    // Weekly Hunter's Cabin Bounty Board + Hunter's Cabin Updates Board
+    if (isAtCabin && onOpenUpdates && updatesSnapshot) {
+      body.appendChild(buildCabinUpdatesCard(updatesSnapshot, () => { backdrop.remove(); onOpenUpdates(); }));
+    }
+    body.appendChild(
+      buildWeeklyBountyBoard({
+        state, catalogs, economy, canDeliver: isAtCabin, busy,
+        setBusy: (v) => { busy = v; }, onStatus: (msg) => { statusMsg = msg; },
+        onChange, onRedraw: render,
+      }),
+    );
 
     const grid = document.createElement('div');
     grid.className = 'af-grid-2';

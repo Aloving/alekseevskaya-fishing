@@ -4,7 +4,8 @@
  * with blue selection highlight, total catch weight, Release / Live Bait / Smoke / Sell,
  * and iconic green "Выход ▸" button.
  */
-import { checkLiveBaitEligibility, getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
+import { findMatchingBountyForFish } from '../core/bounties';
+import { checkLiveBaitEligibility, evaluateKeepnetFishPrice, getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
 import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
@@ -36,7 +37,7 @@ export function openKeepnetModal(params: {
   const header = document.createElement('div');
   header.className = 'af-modal-header';
   const title = document.createElement('h3');
-  title.textContent = '🐟 Садок и трофеи';
+  title.textContent = '🐟 Садок, копчение и продажа';
   const headExit = document.createElement('button');
   headExit.className = 'rr-green-btn';
   headExit.textContent = 'Выход ▸';
@@ -87,20 +88,15 @@ export function openKeepnetModal(params: {
     headline.style.cssText =
       'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
     if (selFish) {
-      const price = getFishSellPrice(selFish, catalogs);
+      const val = evaluateKeepnetFishPrice(selFish, selSp);
+      const bounty = findMatchingBountyForFish(selFish, state.player.simDay, state.bountyProgress);
       const badges = [
-        selFish.isTrophy ? '<span class="af-tag trophy">ТРОФЕЙ</span>' : '',
+        val.grade === 'trophy' ? '<span class="af-tag trophy">ТРОФЕЙ</span>' : val.grade === 'keeper' ? '<span class="af-tag" style="background:#15803d;color:#fef9c3;">ЗАЧЁТ</span>' : '',
+        bounty ? `<span class="af-tag" style="background:#b45309;color:#fef9c3;">📋 ЗАКАЗ ${bounty.rewardPerFish}₽</span>` : '',
         selFish.smoked ? '<span class="af-tag smoked">КОПЧЁНАЯ +35%</span>' : '',
         selLiveElig?.ok ? '<span class="af-tag">ЖИВЕЦ</span>' : '',
       ].filter(Boolean).join(' ');
-      headline.innerHTML = `
-        <div style="font-size:16px;font-weight:900;color:#111a08;text-shadow:0 1px 0 rgba(255,255,255,0.35);">
-          ${selSp?.name ?? selFish.speciesId} ${selFish.weightKg.toFixed(3)} кг
-          <span style="font-size:12px;font-weight:700;color:#253512;">(${selFish.lengthCm.toFixed(1)} см · ~${price} ₽)</span>
-          ${selFish.nickname ? `<span style="font-size:12px;color:#fef9c3;">«${selFish.nickname}»</span>` : ''}
-          ${badges}
-        </div>
-      `;
+      headline.innerHTML = `<div style="font-size:15px;font-weight:900;color:#111a08;text-shadow:0 1px 0 rgba(255,255,255,0.35);">${selSp?.name ?? selFish.speciesId} ${selFish.weightKg.toFixed(3)} кг <span style="font-size:12px;font-weight:700;color:#253512;">(${selFish.lengthCm.toFixed(1)} см · ~${val.finalPrice} ₽)</span> ${selFish.nickname ? `<span style="font-size:12px;color:#fef9c3;">«${selFish.nickname}»</span>` : ''} ${badges}</div>`;
     } else {
       headline.innerHTML = '<div style="font-size:13px;font-weight:800;color:#1e2b0d;">Нет выбранной рыбы</div>';
     }
@@ -127,11 +123,9 @@ export function openKeepnetModal(params: {
       row.className = fish.id === selectedFishId ? 'rr-list-item selected' : 'rr-list-item';
       const star = fish.isTrophy ? '★ ' : '';
       const smk = fish.smoked ? ' 🔥' : '';
-      row.innerHTML = `<span>${star}${sp?.name ?? fish.speciesId}${smk}</span><span>${fish.weightKg.toFixed(3)} кг</span>`;
-      row.onclick = () => {
-        selectedFishId = fish.id;
-        render();
-      };
+      const bnt = findMatchingBountyForFish(fish, state.player.simDay, state.bountyProgress) ? ' 📋' : '';
+      row.innerHTML = `<span>${star}${sp?.name ?? fish.speciesId}${smk}${bnt}</span><span>${fish.weightKg.toFixed(3)} кг</span>`;
+      row.onclick = () => { selectedFishId = fish.id; render(); };
       listbox.appendChild(row);
     }
     if (reversed.length === 0) {
@@ -142,6 +136,9 @@ export function openKeepnetModal(params: {
     rightCol.style.cssText = 'display:flex;flex-direction:column;justify-content:space-between;gap:8px;';
 
     const totalKg = state.keepnet.reduce((acc, f) => acc + f.weightKg, 0);
+    const nonBountyFish = state.keepnet.filter((f) => !findMatchingBountyForFish(f, state.player.simDay, state.bountyProgress));
+    const nonBountyVal = nonBountyFish.reduce((acc, f) => acc + getFishSellPrice(f, catalogs), 0);
+    const bountyCount = state.keepnet.length - nonBountyFish.length;
     const totalVal = state.keepnet.reduce((acc, f) => acc + getFishSellPrice(f, catalogs), 0);
 
     const statsPanel = document.createElement('div');
@@ -246,15 +243,19 @@ export function openKeepnetModal(params: {
     footerRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px 12px;';
     const sellAllBtn = document.createElement('button');
     sellAllBtn.className = 'af-wood-btn';
-    sellAllBtn.disabled = busy || state.keepnet.length === 0;
-    sellAllBtn.textContent = `Продать всё (${totalVal} ₽)`;
+    sellAllBtn.disabled = busy || nonBountyFish.length === 0;
+    sellAllBtn.textContent = bountyCount > 0
+      ? `Продать обычную (${nonBountyVal} ₽, 📋${bountyCount} сохр.)`
+      : `Продать всё (${totalVal} ₽)`;
     sellAllBtn.onclick = async () => {
       if (busy) return;
       busy = true;
       render();
-      const res = await economy.sellAllFish(state);
+      const res = await economy.sellAllFish(state, { skipBountyMatches: true });
       busy = false;
-      statusMsg = res.ok ? `Продано ${res.count} шт на сумму +${res.earned} ₽!` : formatEconomyErrorRu(res.reason);
+      statusMsg = res.ok
+        ? `Продано ${res.count} шт (+${res.earned} ₽)${res.skippedBountyCount > 0 ? `. Сохранено для Доски объявлений: ${res.skippedBountyCount} шт!` : '!'}`
+        : formatEconomyErrorRu(res.reason);
       onChange();
       render();
     };

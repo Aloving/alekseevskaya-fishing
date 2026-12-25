@@ -9,6 +9,10 @@ export type ServerItemCategory =
   | 'leader'
   | 'hook'
   | 'tool'
+  | 'float'
+  | 'feeder_weight'
+  | 'bite_alarm'
+  | 'feeder_gum'
   | 'bait'
   | 'groundbait'
   | 'food'
@@ -46,6 +50,7 @@ export interface ServerEconomyState {
   cabinUpgrades: Record<string, boolean>;
   inventory: ServerInventoryItem[];
   keepnet: ServerKeepnetFish[];
+  bountyProgress?: Record<string, Record<string, number>>;
 }
 
 export type EconomyTxType =
@@ -53,6 +58,7 @@ export type EconomyTxType =
   | 'cabin_upgrade'
   | 'sell_fish'
   | 'sell_all'
+  | 'fulfill_bounty'
   | 'smoke_fish'
   | 'live_bait'
   | 'release_fish'

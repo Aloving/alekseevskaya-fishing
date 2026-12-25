@@ -6,44 +6,27 @@
       "id": "rod_bamboo_free",
       "name": "Простая ореховая / бамбуковая удочка 3.5 м",
       "type": "float",
+      "supportedRigs": ["float", "feeder"],
       "maxLoadKg": 3.0,
       "lengthMeters": 3.5,
       "castRangeMeters": 11.5,
       "durability": 1.0,
+      "action": "stiff_bamboo",
+      "shockAbsorption": 0.04,
+      "sensitivity": 0.78,
+      "castAccuracy": 0.84,
+      "wearResistance": 0.7,
       "price": 0,
       "image": "./assets/shop/rod_bamboo_old.jpg"
     },
     "guaranteedItems": [
-      {
-        "category": "line",
-        "id": "line_klinskaya_018",
-        "qty": 1
-      },
-      {
-        "category": "hook",
-        "id": "hook_simple_10",
-        "qty": 3
-      },
-      {
-        "category": "bait",
-        "id": "bread",
-        "qty": 15
-      },
-      {
-        "category": "bait",
-        "id": "worm",
-        "qty": 15
-      },
-      {
-        "category": "groundbait",
-        "id": "gb_breadcrumbs",
-        "qty": 1
-      },
-      {
-        "category": "food",
-        "id": "food_bread_tea",
-        "qty": 1
-      }
+      { "category": "line", "id": "line_klinskaya_018", "qty": 1 },
+      { "category": "float", "id": "float_quill", "qty": 1 },
+      { "category": "hook", "id": "hook_simple_10", "qty": 3 },
+      { "category": "bait", "id": "bread", "qty": 15 },
+      { "category": "bait", "id": "worm", "qty": 15 },
+      { "category": "groundbait", "id": "gb_breadcrumbs", "qty": 1 },
+      { "category": "food", "id": "food_bread_tea", "qty": 1 }
     ]
   },
   "rods": [
@@ -51,60 +34,240 @@
       "id": "rod_bamboo_old",
       "name": "Бамбуковая двухколенка 3.6 м",
       "type": "float",
+      "supportedRigs": ["float", "feeder"],
       "maxLoadKg": 3.5,
       "lengthMeters": 3.6,
       "castRangeMeters": 13.5,
+      "action": "stiff_bamboo",
+      "shockAbsorption": 0.05,
+      "sensitivity": 0.8,
+      "castAccuracy": 0.85,
+      "wearResistance": 0.72,
       "price": 120,
       "image": "./assets/shop/rod_bamboo_old.jpg"
     },
     {
-      "id": "rod_volzhanka_500",
-      "name": "Волжанка Теле 500",
+      "id": "rod_telescopic_400",
+      "name": "Складная телескопичка «Стеклопласт 400»",
       "type": "float",
+      "supportedRigs": ["float", "feeder"],
+      "maxLoadKg": 4.5,
+      "lengthMeters": 4.0,
+      "castRangeMeters": 15.5,
+      "action": "slow",
+      "shockAbsorption": 0.19,
+      "sensitivity": 0.96,
+      "castAccuracy": 0.92,
+      "wearResistance": 0.95,
+      "price": 380,
+      "image": "./assets/shop/rod_volzhanka_500.jpg"
+    },
+    {
+      "id": "rod_volzhanka_500",
+      "name": "Волжанка Теле 500 (композит)",
+      "type": "float",
+      "supportedRigs": ["float", "feeder"],
       "maxLoadKg": 5.5,
       "lengthMeters": 5.0,
-      "castRangeMeters": 17,
+      "castRangeMeters": 18,
+      "action": "medium",
+      "shockAbsorption": 0.27,
+      "sensitivity": 1.08,
+      "castAccuracy": 0.95,
+      "wearResistance": 1.08,
       "price": 850,
       "image": "./assets/shop/rod_volzhanka_500.jpg"
+    },
+    {
+      "id": "rod_bolognese_500",
+      "name": "Болонская «Дон-Река» 5.0 м",
+      "type": "float",
+      "supportedRigs": ["float"],
+      "maxLoadKg": 6.8,
+      "lengthMeters": 5.0,
+      "castRangeMeters": 22,
+      "action": "medium",
+      "shockAbsorption": 0.31,
+      "sensitivity": 1.16,
+      "castAccuracy": 0.97,
+      "wearResistance": 1.15,
+      "price": 1450,
+      "image": "./assets/shop/rod_match_600.jpg"
     },
     {
       "id": "rod_match_600",
       "name": "Матчевая 6.0 м (дальняя)",
       "type": "float",
-      "maxLoadKg": 7.5,
+      "supportedRigs": ["float"],
+      "maxLoadKg": 8.0,
       "lengthMeters": 6.0,
-      "castRangeMeters": 26,
+      "castRangeMeters": 28,
+      "action": "fast",
+      "shockAbsorption": 0.34,
+      "sensitivity": 1.22,
+      "castAccuracy": 0.99,
+      "wearResistance": 1.22,
       "price": 1850,
       "image": "./assets/shop/rod_match_600.jpg"
+    },
+    {
+      "id": "rod_carbon_sport_650",
+      "name": "Карбон «Спорт-Матч» 6.5 м",
+      "type": "float",
+      "supportedRigs": ["float"],
+      "maxLoadKg": 10.0,
+      "lengthMeters": 6.5,
+      "castRangeMeters": 33,
+      "action": "fast",
+      "shockAbsorption": 0.4,
+      "sensitivity": 1.32,
+      "castAccuracy": 1.0,
+      "wearResistance": 1.35,
+      "price": 3100,
+      "image": "./assets/shop/rod_match_600.jpg"
+    },
+    {
+      "id": "rod_picker_270",
+      "name": "Пикер «Хопёр» 2.7 м (до 40 г)",
+      "type": "feeder",
+      "supportedRigs": ["feeder"],
+      "maxLoadKg": 7.0,
+      "lengthMeters": 2.7,
+      "castRangeMeters": 32,
+      "action": "medium",
+      "shockAbsorption": 0.28,
+      "sensitivity": 1.24,
+      "castAccuracy": 0.96,
+      "wearResistance": 1.1,
+      "price": 1150,
+      "image": "./assets/shop/rod_mikado_feeder_360.jpg"
     },
     {
       "id": "rod_mikado_feeder_360",
       "name": "Микадо Фидер 3.6 м (до 90 г)",
       "type": "feeder",
-      "maxLoadKg": 10.5,
+      "supportedRigs": ["feeder"],
+      "maxLoadKg": 11.0,
       "lengthMeters": 3.6,
-      "castRangeMeters": 45,
+      "castRangeMeters": 46,
+      "action": "medium",
+      "shockAbsorption": 0.32,
+      "sensitivity": 1.2,
+      "castAccuracy": 0.97,
+      "wearResistance": 1.2,
       "price": 2400,
+      "image": "./assets/shop/rod_mikado_feeder_360.jpg"
+    },
+    {
+      "id": "rod_river_feeder_420",
+      "name": "Экстра-Хэви Фидер «Бузулук 420»",
+      "type": "feeder",
+      "supportedRigs": ["feeder"],
+      "maxLoadKg": 15.0,
+      "lengthMeters": 4.2,
+      "castRangeMeters": 58,
+      "action": "fast",
+      "shockAbsorption": 0.35,
+      "sensitivity": 1.24,
+      "castAccuracy": 0.99,
+      "wearResistance": 1.32,
+      "price": 4600,
       "image": "./assets/shop/rod_mikado_feeder_360.jpg"
     },
     {
       "id": "rod_carp_heavy_390",
       "name": "Карповое удилище 3.9 м",
       "type": "feeder",
-      "maxLoadKg": 18.0,
+      "supportedRigs": ["feeder"],
+      "maxLoadKg": 19.0,
       "lengthMeters": 3.9,
-      "castRangeMeters": 60,
+      "castRangeMeters": 64,
+      "action": "slow",
+      "shockAbsorption": 0.39,
+      "sensitivity": 1.12,
+      "castAccuracy": 0.98,
+      "wearResistance": 1.38,
       "price": 5200,
       "image": "./assets/shop/rod_carp_heavy_390.jpg"
+    },
+    {
+      "id": "rod_carp_ataman_390",
+      "name": "Карповое «Атаман Про» 3.9 м",
+      "type": "feeder",
+      "supportedRigs": ["feeder"],
+      "maxLoadKg": 26.0,
+      "lengthMeters": 3.9,
+      "castRangeMeters": 72,
+      "action": "slow",
+      "shockAbsorption": 0.44,
+      "sensitivity": 1.2,
+      "castAccuracy": 1.0,
+      "wearResistance": 1.5,
+      "price": 9500,
+      "image": "./assets/shop/rod_carp_heavy_390.jpg"
+    },
+    {
+      "id": "rod_spin_ul_210",
+      "name": "Ультралайт «Перекат» 2.1 м (1–8 г)",
+      "type": "spin",
+      "supportedRigs": ["spin"],
+      "maxLoadKg": 5.0,
+      "lengthMeters": 2.1,
+      "castRangeMeters": 30,
+      "action": "medium",
+      "shockAbsorption": 0.3,
+      "sensitivity": 1.3,
+      "castAccuracy": 0.98,
+      "wearResistance": 1.1,
+      "price": 1250,
+      "image": "./assets/shop/rod_spin_local_240.jpg"
     },
     {
       "id": "rod_spin_local_240",
       "name": "Спиннинг «Волга» 2.4 м (5–25 г)",
       "type": "spin",
-      "maxLoadKg": 8.5,
+      "supportedRigs": ["spin"],
+      "maxLoadKg": 9.0,
       "lengthMeters": 2.4,
       "castRangeMeters": 42,
+      "action": "fast",
+      "shockAbsorption": 0.31,
+      "sensitivity": 1.2,
+      "castAccuracy": 0.97,
+      "wearResistance": 1.18,
       "price": 1950,
+      "image": "./assets/shop/rod_spin_local_240.jpg"
+    },
+    {
+      "id": "rod_spin_pike_270",
+      "name": "Спиннинг «Щукарь-Твич» 2.7 м (10–35 г)",
+      "type": "spin",
+      "supportedRigs": ["spin"],
+      "maxLoadKg": 13.5,
+      "lengthMeters": 2.7,
+      "castRangeMeters": 50,
+      "action": "fast",
+      "shockAbsorption": 0.34,
+      "sensitivity": 1.25,
+      "castAccuracy": 0.98,
+      "wearResistance": 1.3,
+      "price": 3400,
+      "image": "./assets/shop/rod_spin_local_240.jpg"
+    },
+    {
+      "id": "rod_spin_zander_260",
+      "name": "Карбон джиг «Судак-Про» 2.6 м",
+      "type": "spin",
+      "supportedRigs": ["spin"],
+      "maxLoadKg": 17.0,
+      "lengthMeters": 2.6,
+      "castRangeMeters": 58,
+      "action": "fast",
+      "shockAbsorption": 0.4,
+      "sensitivity": 1.36,
+      "castAccuracy": 1.0,
+      "wearResistance": 1.42,
+      "price": 5600,
       "image": "./assets/shop/rod_spin_local_240.jpg"
     }
   ],
@@ -114,41 +277,105 @@
       "name": "Инерционная «Невская»",
       "dragPowerKg": 2.5,
       "retrieveSpeedMps": 0.95,
+      "dragSmoothness": 0.56,
       "price": 250,
       "image": "./assets/shop/reel_nevskaya.jpg"
+    },
+    {
+      "id": "reel_dolphin_1000",
+      "name": "Безынерционная «Дельфин 1000»",
+      "dragPowerKg": 3.8,
+      "retrieveSpeedMps": 1.2,
+      "dragSmoothness": 0.74,
+      "price": 440,
+      "image": "./assets/shop/reel_cobra_240.jpg"
     },
     {
       "id": "reel_cobra_240",
       "name": "Кобра CB-240",
       "dragPowerKg": 5.5,
       "retrieveSpeedMps": 1.4,
+      "dragSmoothness": 0.8,
       "price": 680,
+      "image": "./assets/shop/reel_cobra_240.jpg"
+    },
+    {
+      "id": "reel_volgar_2500",
+      "name": "Волгарь 2500 (6 подшипников)",
+      "dragPowerKg": 7.8,
+      "retrieveSpeedMps": 1.55,
+      "dragSmoothness": 0.86,
+      "price": 1250,
       "image": "./assets/shop/reel_cobra_240.jpg"
     },
     {
       "id": "reel_feeder_4000",
       "name": "Силовая фидерная 4000",
-      "dragPowerKg": 11.0,
+      "dragPowerKg": 11.5,
       "retrieveSpeedMps": 1.65,
+      "dragSmoothness": 0.88,
       "price": 2300,
+      "image": "./assets/shop/reel_feeder_4000.jpg"
+    },
+    {
+      "id": "reel_spin_pro_3000",
+      "name": "Спиннинговая «Шторм 3000»",
+      "dragPowerKg": 12.5,
+      "retrieveSpeedMps": 1.95,
+      "dragSmoothness": 0.92,
+      "price": 2900,
       "image": "./assets/shop/reel_feeder_4000.jpg"
     },
     {
       "id": "reel_carp_6000",
       "name": "Карповая с байтраннером 6000",
-      "dragPowerKg": 16.5,
+      "dragPowerKg": 17.5,
       "retrieveSpeedMps": 1.8,
+      "dragSmoothness": 0.92,
       "price": 4600,
+      "image": "./assets/shop/reel_carp_6000.jpg"
+    },
+    {
+      "id": "reel_tournament_5000",
+      "name": "Турнирная Карбон 5000",
+      "dragPowerKg": 21.0,
+      "retrieveSpeedMps": 2.05,
+      "dragSmoothness": 0.96,
+      "price": 6400,
+      "image": "./assets/shop/reel_carp_6000.jpg"
+    },
+    {
+      "id": "reel_kazak_master_8000",
+      "name": "Казак-Мастер 8000 (топ)",
+      "dragPowerKg": 26.5,
+      "retrieveSpeedMps": 2.15,
+      "dragSmoothness": 0.98,
+      "price": 8600,
       "image": "./assets/shop/reel_carp_6000.jpg"
     }
   ],
   "lines": [
+    {
+      "id": "line_fluoro_014",
+      "name": "Флюорокарбон «Невидимка» 0.14 мм",
+      "breakLoadKg": 1.5,
+      "diameterMm": 0.14,
+      "lengthMeters": 100,
+      "material": "fluoro",
+      "stretch": 0.08,
+      "visibilityMult": 0.55,
+      "price": 130,
+      "image": "./assets/shop/line_mono.jpg"
+    },
     {
       "id": "line_klinskaya_016",
       "name": "Клинская 0.16 мм (деликатная)",
       "breakLoadKg": 1.7,
       "diameterMm": 0.16,
       "lengthMeters": 100,
+      "material": "mono",
+      "stretch": 0.15,
+      "visibilityMult": 1.0,
       "price": 55,
       "image": "./assets/shop/line_mono.jpg"
     },
@@ -158,6 +385,9 @@
       "breakLoadKg": 2.1,
       "diameterMm": 0.18,
       "lengthMeters": 100,
+      "material": "mono",
+      "stretch": 0.15,
+      "visibilityMult": 1.0,
       "price": 65,
       "image": "./assets/shop/line_mono.jpg"
     },
@@ -167,7 +397,22 @@
       "breakLoadKg": 4.2,
       "diameterMm": 0.22,
       "lengthMeters": 100,
+      "material": "mono",
+      "stretch": 0.14,
+      "visibilityMult": 1.0,
       "price": 95,
+      "image": "./assets/shop/line_mono.jpg"
+    },
+    {
+      "id": "line_mono_025",
+      "name": "Монофил «Фидер-Про» 0.25 мм",
+      "breakLoadKg": 5.8,
+      "diameterMm": 0.25,
+      "lengthMeters": 150,
+      "material": "mono",
+      "stretch": 0.13,
+      "visibilityMult": 0.95,
+      "price": 145,
       "image": "./assets/shop/line_mono.jpg"
     },
     {
@@ -176,36 +421,92 @@
       "breakLoadKg": 7.8,
       "diameterMm": 0.28,
       "lengthMeters": 150,
+      "material": "mono",
+      "stretch": 0.14,
+      "visibilityMult": 1.0,
       "price": 190,
       "image": "./assets/shop/line_mono.jpg"
     },
     {
+      "id": "line_braid_014",
+      "name": "Плетёнка 0.14 мм (лайт / пикер)",
+      "breakLoadKg": 9.5,
+      "diameterMm": 0.14,
+      "lengthMeters": 150,
+      "material": "braid",
+      "stretch": 0.01,
+      "visibilityMult": 1.05,
+      "price": 460,
+      "image": "./assets/shop/line_braid.jpg"
+    },
+    {
       "id": "line_braid_018",
       "name": "Плетёнка 0.18 мм (для джига/фидера)",
-      "breakLoadKg": 13.5,
+      "breakLoadKg": 14.0,
       "diameterMm": 0.18,
       "lengthMeters": 150,
+      "material": "braid",
+      "stretch": 0.01,
+      "visibilityMult": 1.08,
       "price": 620,
+      "image": "./assets/shop/line_braid.jpg"
+    },
+    {
+      "id": "line_braid_024",
+      "name": "Плетёнка Карп-Хэви 0.24 мм",
+      "breakLoadKg": 22.0,
+      "diameterMm": 0.24,
+      "lengthMeters": 200,
+      "material": "braid",
+      "stretch": 0.01,
+      "visibilityMult": 1.12,
+      "price": 980,
       "image": "./assets/shop/line_braid.jpg"
     }
   ],
   "leaders": [
     {
+      "id": "leader_fluoro_012",
+      "name": "Поводок флюор 0.12 мм (1.1 кг, невидим)",
+      "breakLoadKg": 1.1,
+      "diameterMm": 0.12,
+      "antiBiteOff": false,
+      "material": "fluoro",
+      "visibilityMult": 0.5,
+      "price": 45,
+      "image": "./assets/shop/leader_mono.jpg"
+    },
+    {
       "id": "leader_fluoro_014",
-      "name": "Поводок флюорокарбон 0.14 мм (1.5 кг)",
-      "breakLoadKg": 1.5,
+      "name": "Поводок флюорокарбон 0.14 мм (1.6 кг)",
+      "breakLoadKg": 1.6,
       "diameterMm": 0.14,
       "antiBiteOff": false,
-      "price": 40,
+      "material": "fluoro",
+      "visibilityMult": 0.55,
+      "price": 55,
       "image": "./assets/shop/leader_mono.jpg"
     },
     {
       "id": "leader_mono_020",
-      "name": "Поводок 0.20 мм (3.4 кг)",
-      "breakLoadKg": 3.4,
+      "name": "Поводок 0.20 мм (3.5 кг)",
+      "breakLoadKg": 3.5,
       "diameterMm": 0.2,
       "antiBiteOff": false,
-      "price": 55,
+      "material": "mono",
+      "visibilityMult": 0.95,
+      "price": 60,
+      "image": "./assets/shop/leader_mono.jpg"
+    },
+    {
+      "id": "leader_fluoro_024",
+      "name": "Поводок флюор 0.24 мм (5.6 кг)",
+      "breakLoadKg": 5.6,
+      "diameterMm": 0.24,
+      "antiBiteOff": false,
+      "material": "fluoro",
+      "visibilityMult": 0.62,
+      "price": 95,
       "image": "./assets/shop/leader_mono.jpg"
     },
     {
@@ -214,17 +515,50 @@
       "breakLoadKg": 12.0,
       "diameterMm": 0.3,
       "antiBiteOff": true,
+      "material": "steel",
+      "visibilityMult": 1.25,
       "price": 110,
+      "image": "./assets/shop/leader_steel.jpg"
+    },
+    {
+      "id": "leader_titanium_18",
+      "name": "Титановый поводок «Антисрез» (18 кг)",
+      "breakLoadKg": 18.0,
+      "diameterMm": 0.22,
+      "antiBiteOff": true,
+      "material": "titanium",
+      "visibilityMult": 0.82,
+      "price": 260,
       "image": "./assets/shop/leader_steel.jpg"
     }
   ],
   "hooksAndTools": [
+    {
+      "id": "hook_sport_14",
+      "name": "Спортивный крючок №14 (уклейка/плотва)",
+      "size": 14,
+      "weedless": false,
+      "hookupBonus": 0.05,
+      "escapeReduction": 0.1,
+      "price": 35,
+      "image": "./assets/shop/hook_pack.jpg"
+    },
     {
       "id": "hook_simple_10",
       "name": "Крючок №10 (уклейка/плотва/пескарь)",
       "size": 10,
       "weedless": false,
       "price": 25,
+      "image": "./assets/shop/hook_pack.jpg"
+    },
+    {
+      "id": "hook_feeder_8",
+      "name": "Кованый фидерный №8 (краснопёрка/подлещик)",
+      "size": 8,
+      "weedless": false,
+      "hookupBonus": 0.06,
+      "escapeReduction": 0.18,
+      "price": 55,
       "image": "./assets/shop/hook_pack.jpg"
     },
     {
@@ -236,16 +570,38 @@
       "image": "./assets/shop/hook_pack.jpg"
     },
     {
+      "id": "hook_forged_4",
+      "name": "Кованый №4 (крупный лещ/линь/язь)",
+      "size": 4,
+      "weedless": false,
+      "hookupBonus": 0.08,
+      "escapeReduction": 0.25,
+      "price": 85,
+      "image": "./assets/shop/hook_pack.jpg"
+    },
+    {
       "id": "hook_carp_2",
       "name": "Карповый крючок №2",
       "size": 2,
       "weedless": false,
+      "hookupBonus": 0.04,
+      "escapeReduction": 0.15,
       "price": 65,
       "image": "./assets/shop/hook_pack.jpg"
     },
     {
+      "id": "hook_carp_pro_1",
+      "name": "Карповый тефлон №1 «Трофей»",
+      "size": 1,
+      "weedless": false,
+      "hookupBonus": 0.1,
+      "escapeReduction": 0.35,
+      "price": 140,
+      "image": "./assets/shop/hook_pack.jpg"
+    },
+    {
       "id": "hook_offset_weedless",
-      "name": "Офсетный крючок-незацепляйка",
+      "name": "Офсетный крючок-незацепляйка №4",
       "size": 4,
       "weedless": true,
       "snagFactor": 0.35,
@@ -275,6 +631,218 @@
       "showsSnags": true,
       "price": 4200,
       "image": "./assets/shop/tool_echo_pro.jpg"
+    }
+  ],
+  "floats": [
+    {
+      "id": "float_quill",
+      "name": "Гусиное перо (базовый)",
+      "visualStyle": "quill",
+      "windStability": 0.25,
+      "nightVisibility": 0.25,
+      "biteWindowBonusSec": 0,
+      "shynessReduction": 0.05,
+      "castRangeBonus": 0,
+      "currentBonus": 0,
+      "desc": "Классический лёгкий поплавок. Простой и надёжный на тихой воде, но боится ветра и плохо виден ночью.",
+      "price": 25
+    },
+    {
+      "id": "float_classic",
+      "name": "Поплавок «Классика» 2.5 г",
+      "visualStyle": "classic",
+      "windStability": 0.55,
+      "nightVisibility": 0.45,
+      "biteWindowBonusSec": 0.4,
+      "shynessReduction": 0.08,
+      "castRangeBonus": 0.05,
+      "currentBonus": 0.04,
+      "desc": "Яркая красно-белая антенна, уверенно держит мелкую рябь и продлевает окно подсечки (+0.4 с).",
+      "price": 80
+    },
+    {
+      "id": "float_needle_sport",
+      "name": "Спортивная «Игла» 1.5 г",
+      "visualStyle": "needle",
+      "windStability": 0.65,
+      "nightVisibility": 0.5,
+      "biteWindowBonusSec": 0.55,
+      "shynessReduction": 0.25,
+      "castRangeBonus": 0.04,
+      "currentBonus": 0.05,
+      "desc": "Сверхчуткий тонкий поплавок: снижает осторожность плотвы, краснопёрки и леща на 25%!",
+      "price": 210
+    },
+    {
+      "id": "float_glow_night",
+      "name": "Светлячок «Ночной дозор»",
+      "visualStyle": "glow",
+      "windStability": 0.65,
+      "nightVisibility": 1.0,
+      "biteWindowBonusSec": 0.85,
+      "shynessReduction": 0.12,
+      "castRangeBonus": 0.06,
+      "currentBonus": 0.05,
+      "desc": "Фосфорная неоновая антенна ярко светится в сумерках и ночью — незаменим для ночного леща и судака.",
+      "price": 310
+    },
+    {
+      "id": "float_bolognese_river",
+      "name": "Речной килевой «Болоньез» 4 г",
+      "visualStyle": "bolognese",
+      "windStability": 0.85,
+      "nightVisibility": 0.6,
+      "biteWindowBonusSec": 0.65,
+      "shynessReduction": 0.15,
+      "castRangeBonus": 0.1,
+      "currentBonus": 0.16,
+      "desc": "Каплевидное тело и длинный киль: стабильно держит речное течение (+16% клёв на течении) и режет ветер.",
+      "price": 390
+    },
+    {
+      "id": "float_waggler_match",
+      "name": "Матчевый дальнобойный «Ваглер» 8 г",
+      "visualStyle": "waggler",
+      "windStability": 0.95,
+      "nightVisibility": 0.7,
+      "biteWindowBonusSec": 0.75,
+      "shynessReduction": 0.18,
+      "castRangeBonus": 0.22,
+      "currentBonus": 0.1,
+      "desc": "Огруженный дальнобойный поплавок: +22% к дальности заброса и почти полный иммунитет к ветру!",
+      "price": 520
+    }
+  ],
+  "feederWeights": [
+    {
+      "id": "sinker_spoon_30",
+      "name": "Грузило «Ложка» 30 г",
+      "weightGrams": 30,
+      "isCage": false,
+      "allowsMethod": false,
+      "castRangeBonus": 0.04,
+      "currentHoldBonus": 0.05,
+      "chumBonusMult": 1.0,
+      "trophyBias": 0,
+      "visualStyle": "spoon",
+      "desc": "Простое донное грузило без прикормки. Превращает даже обычную телескопичку в донку!",
+      "price": 45
+    },
+    {
+      "id": "feeder_spring_40",
+      "name": "Кормушка-пружина «Арбуз» 40 г",
+      "weightGrams": 40,
+      "isCage": true,
+      "allowsMethod": false,
+      "castRangeBonus": 0.08,
+      "currentHoldBonus": 0.08,
+      "chumBonusMult": 1.15,
+      "trophyBias": 0.04,
+      "visualStyle": "spring",
+      "desc": "При каждом забросе автоматически доставляет прикормку в точку крючка (если смесь выбрана в рюкзаке).",
+      "price": 120
+    },
+    {
+      "id": "feeder_cage_60",
+      "name": "Фидерная клетка 60 г",
+      "weightGrams": 60,
+      "isCage": true,
+      "allowsMethod": false,
+      "castRangeBonus": 0.12,
+      "currentHoldBonus": 0.18,
+      "chumBonusMult": 1.28,
+      "trophyBias": 0.07,
+      "visualStyle": "cage",
+      "desc": "Речная сетчатая кормушка: надёжно держит течение и создаёт мощный кормовой стол на бровке.",
+      "price": 240
+    },
+    {
+      "id": "feeder_bullet_80",
+      "name": "Кормушка-пуля 80 г (дальняя)",
+      "weightGrams": 80,
+      "isCage": true,
+      "allowsMethod": false,
+      "castRangeBonus": 0.2,
+      "currentHoldBonus": 0.2,
+      "chumBonusMult": 1.24,
+      "trophyBias": 0.08,
+      "visualStyle": "bullet",
+      "desc": "Аэродинамическая «пуля»: +20% к дальности заброса против ветра до самых дальних ям.",
+      "price": 440
+    },
+    {
+      "id": "feeder_flat_70",
+      "name": "Флэт-метод кормушка 70 г",
+      "weightGrams": 70,
+      "isCage": true,
+      "allowsMethod": true,
+      "castRangeBonus": 0.16,
+      "currentHoldBonus": 0.14,
+      "chumBonusMult": 1.35,
+      "trophyBias": 0.14,
+      "visualStyle": "flat",
+      "desc": "Открывает монтаж «Метод-флэт»! Отсекает мелочь и притягивает трофейного карпа, леща и линя.",
+      "price": 560
+    }
+  ],
+  "biteAlarms": [
+    {
+      "id": "alarm_bell_single",
+      "name": "Колокольчик одинарный",
+      "soundStyle": "single_bell",
+      "alertsOnNibble": false,
+      "nightGlow": false,
+      "biteWindowBonusSec": 0.3,
+      "desc": "Классический латунный колокольчик на прищепке — звонит при уверенной поклёвке.",
+      "price": 60
+    },
+    {
+      "id": "alarm_bell_twin",
+      "name": "Двойной бубенчик на пружине",
+      "soundStyle": "twin_bell",
+      "alertsOnNibble": true,
+      "nightGlow": false,
+      "biteWindowBonusSec": 0.55,
+      "desc": "Звенит уже при осторожных тычках, помогая не пропустить поклёвку на соседнем слоте.",
+      "price": 150
+    },
+    {
+      "id": "alarm_bell_glow",
+      "name": "Бубенчик со светлячком (ночной)",
+      "soundStyle": "twin_bell",
+      "alertsOnNibble": true,
+      "nightGlow": true,
+      "biteWindowBonusSec": 0.8,
+      "desc": "Двойной бубенчик с яркой ночной подсветкой вершинки — отлично виден на ночной донке.",
+      "price": 270
+    },
+    {
+      "id": "alarm_electronic_led",
+      "name": "Электронный сигнализатор + свингер LED",
+      "soundStyle": "electronic",
+      "alertsOnNibble": true,
+      "nightGlow": true,
+      "biteWindowBonusSec": 1.25,
+      "desc": "Мгновенный электронный сигнал + LED-индикатор и +1.25 с к окну подсечки при ловле на 3 донки!",
+      "price": 690
+    }
+  ],
+  "feederGums": [
+    {
+      "id": "gum_basic_06",
+      "name": "Фидергам 0.6 мм (вставка)",
+      "shockAbsorptionBonus": 0.16,
+      "escapeReduction": 0.15,
+      "desc": "Резиновый амортизатор перед поводком: гасит рывки при ловле на нерастяжимую плетёнку.",
+      "price": 190
+    },
+    {
+      "id": "gum_pro_08",
+      "name": "Фидергам Pro 0.8 мм (карп/лещ)",
+      "shockAbsorptionBonus": 0.26,
+      "escapeReduction": 0.28,
+      "desc": "Усиленный спортивный фидергам: бережёт тонкие поводки и резко снижает сходы у берега.",
+      "price": 360
     }
   ],
   "baits": [
@@ -416,30 +984,183 @@
       "image": "./assets/baits/bleak_live.jpg"
     },
     {
+      "id": "lure_twister_5",
+      "name": "Силикон: Твистер 5 см (джиг)",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 5,
+      "lureSubType": "silicone",
+      "runningDepthMeters": 2.4,
+      "castRangeMult": 0.95,
+      "snagFactor": 0.85,
+      "speciesBonus": { "perch": 1.25, "pike": 1.05, "zander": 1.1, "burbot": 1.05 },
+      "desc": "Лёгкий джиговый твистер — отлично собирает окуня, некрупную щуку и судака на бровках.",
+      "price": 90,
+      "image": "./assets/baits/jig_silicone.jpg"
+    },
+    {
       "id": "jig_silicone",
-      "name": "Виброхвост силиконовый (джиг)",
+      "name": "Силикон: Виброхвост 9 см (джиг)",
       "category": "lure",
       "isOrganic": false,
       "packQty": 3,
+      "lureSubType": "silicone",
+      "runningDepthMeters": 3.8,
+      "castRangeMult": 1.02,
+      "snagFactor": 0.9,
+      "speciesBonus": { "zander": 1.22, "pike": 1.15, "perch": 1.05, "catfish": 1.2, "burbot": 1.15 },
+      "desc": "Классический джиг по ямам и свалам: главный выбор на судака и крупную щуку.",
       "price": 160,
       "image": "./assets/baits/jig_silicone.jpg"
     },
     {
-      "id": "spoon_metal",
-      "name": "Колебалка «Атом» 18 г",
+      "id": "lure_mandula",
+      "name": "Силикон/Поролон: Мандула «Билайн»",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 2,
+      "lureSubType": "silicone",
+      "runningDepthMeters": 4.6,
+      "castRangeMult": 1.14,
+      "snagFactor": 0.78,
+      "speciesBonus": { "zander": 1.35, "pike": 1.1, "perch": 1.0, "burbot": 1.22, "catfish": 1.18 },
+      "desc": "Дальнобойная донная приманка на ночного и глубинного судака в ямах.",
+      "price": 220,
+      "image": "./assets/baits/jig_silicone.jpg"
+    },
+    {
+      "id": "lure_spinner_mepps",
+      "name": "Металл: Вертушка №2 (латунь)",
       "category": "lure",
       "isOrganic": false,
       "packQty": 1,
+      "lureSubType": "metal",
+      "runningDepthMeters": 1.3,
+      "castRangeMult": 0.98,
+      "snagFactor": 0.85,
+      "speciesBonus": { "perch": 1.32, "chub": 1.25, "ide": 1.15, "pike": 1.0 },
+      "desc": "Универсальная вращающаяся блесна для средних слоёв: окунь, голавль, язь и травянка.",
+      "price": 150,
+      "image": "./assets/baits/spoon_metal.jpg"
+    },
+    {
+      "id": "spoon_metal",
+      "name": "Металл: Колебалка «Атом» 18 г",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "lureSubType": "metal",
+      "runningDepthMeters": 2.2,
+      "castRangeMult": 1.1,
+      "snagFactor": 0.95,
+      "speciesBonus": { "pike": 1.25, "zander": 1.05, "perch": 1.0, "catfish": 1.12 },
+      "desc": "Легендарная щучья колебалка с широкой игрой вдоль бровок и камыша.",
       "price": 190,
       "image": "./assets/baits/spoon_metal.jpg"
     },
     {
-      "id": "wobbler_crank",
-      "name": "Кренк на голавля 42 мм",
+      "id": "lure_weedless_spoon",
+      "name": "Металл: Незацепляйка «Травянка»",
       "category": "lure",
       "isOrganic": false,
       "packQty": 1,
+      "lureSubType": "metal",
+      "runningDepthMeters": 1.5,
+      "castRangeMult": 1.05,
+      "snagFactor": 0.32,
+      "speciesBonus": { "pike": 1.22, "perch": 1.1 },
+      "desc": "Защитный усик снижает риск зацепа в коряжнике и зарослях на 68%!",
+      "price": 270,
+      "image": "./assets/baits/spoon_metal.jpg"
+    },
+    {
+      "id": "lure_kastmaster",
+      "name": "Металл: Кастмастер 21 г (дальний)",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "lureSubType": "metal",
+      "runningDepthMeters": 2.6,
+      "castRangeMult": 1.22,
+      "snagFactor": 0.82,
+      "speciesBonus": { "zander": 1.2, "chub": 1.25, "perch": 1.22, "ide": 1.1 },
+      "desc": "Сверхдальний заброс (+22%) на перекаты и речные струи.",
+      "price": 310,
+      "image": "./assets/baits/spoon_metal.jpg"
+    },
+    {
+      "id": "wobbler_crank",
+      "name": "Воблер: Кренк на голавля 42 мм",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "lureSubType": "wobbler",
+      "runningDepthMeters": 0.9,
+      "castRangeMult": 0.95,
+      "snagFactor": 0.75,
+      "speciesBonus": { "chub": 1.38, "ide": 1.22, "perch": 1.18 },
+      "desc": "Активный пузатый кренк для перекатов и нависших кустов: голавль, язь, окунь.",
       "price": 320,
+      "image": "./assets/baits/wobbler_crank.jpg"
+    },
+    {
+      "id": "lure_popper",
+      "name": "Воблер: Поппер поверхностный 65 мм",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "lureSubType": "wobbler",
+      "runningDepthMeters": 0.35,
+      "castRangeMult": 1.0,
+      "snagFactor": 0.25,
+      "speciesBonus": { "pike": 1.24, "perch": 1.28, "chub": 1.2 },
+      "desc": "Поверхностная приманка без зацепов: зрелищные выходы щуки и окуня на зорьках!",
+      "price": 370,
+      "image": "./assets/baits/wobbler_crank.jpg"
+    },
+    {
+      "id": "lure_minnow_110",
+      "name": "Воблер: Минноу 110 мм (твичинг)",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "lureSubType": "wobbler",
+      "runningDepthMeters": 1.8,
+      "castRangeMult": 1.06,
+      "snagFactor": 0.85,
+      "speciesBonus": { "pike": 1.38, "zander": 1.22 },
+      "desc": "Рывковый воблер-убийца трофейной щуки и вечернего судака.",
+      "price": 450,
+      "image": "./assets/baits/wobbler_crank.jpg"
+    },
+    {
+      "id": "lure_rattlin_vib",
+      "name": "Воблер: Раттлин / Виб 75 мм",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "lureSubType": "wobbler",
+      "runningDepthMeters": 4.2,
+      "castRangeMult": 1.15,
+      "snagFactor": 0.9,
+      "speciesBonus": { "zander": 1.36, "perch": 1.25, "pike": 1.15, "catfish": 1.22, "burbot": 1.15 },
+      "desc": "Тонущий шумовой раттлин для глубоких ям и сильного течения.",
+      "price": 490,
+      "image": "./assets/baits/wobbler_crank.jpg"
+    },
+    {
+      "id": "lure_deep_crank",
+      "name": "Воблер: Дип-кренк глубинный (4.5 м)",
+      "category": "lure",
+      "isOrganic": false,
+      "packQty": 1,
+      "lureSubType": "wobbler",
+      "runningDepthMeters": 4.4,
+      "castRangeMult": 1.08,
+      "snagFactor": 0.88,
+      "speciesBonus": { "zander": 1.32, "pike": 1.32, "catfish": 1.32, "burbot": 1.12 },
+      "desc": "Глубоководный кренк с крупной лопастью: обходит бровки и выманивает трофейного хищника.",
+      "price": 540,
       "image": "./assets/baits/wobbler_crank.jpg"
     }
   ],
@@ -450,12 +1171,7 @@
       "radiusNorm": 0.06,
       "durationGameHours": 2.5,
       "baseBonus": 0.35,
-      "targetSpecies": [
-        "roach",
-        "rudd",
-        "crucian",
-        "bleak"
-      ],
+      "targetSpecies": ["roach", "rudd", "crucian", "bleak"],
       "price": 45,
       "image": "./assets/shop/groundbait_pack.jpg"
     },
@@ -465,11 +1181,7 @@
       "radiusNorm": 0.075,
       "durationGameHours": 4.0,
       "baseBonus": 0.75,
-      "targetSpecies": [
-        "bream",
-        "silver_bream",
-        "ide"
-      ],
+      "targetSpecies": ["bream", "silver_bream", "ide"],
       "price": 135,
       "image": "./assets/shop/groundbait_pack.jpg"
     },
@@ -479,11 +1191,7 @@
       "radiusNorm": 0.065,
       "durationGameHours": 3.5,
       "baseBonus": 0.7,
-      "targetSpecies": [
-        "crucian",
-        "tench",
-        "rudd"
-      ],
+      "targetSpecies": ["crucian", "tench", "rudd"],
       "price": 120,
       "image": "./assets/shop/groundbait_pack.jpg"
     },
@@ -493,11 +1201,7 @@
       "radiusNorm": 0.085,
       "durationGameHours": 5.0,
       "baseBonus": 0.85,
-      "targetSpecies": [
-        "carp",
-        "ide",
-        "bream"
-      ],
+      "targetSpecies": ["carp", "ide", "bream"],
       "price": 190,
       "image": "./assets/shop/groundbait_pack.jpg"
     }
@@ -509,12 +1213,7 @@
       "bonusAdd": 0.12,
       "radiusAdd": 0.008,
       "durationAddHours": 0.5,
-      "targetSpecies": [
-        "crucian",
-        "roach",
-        "tench",
-        "rudd"
-      ]
+      "targetSpecies": ["crucian", "roach", "tench", "rudd"]
     },
     {
       "id": "flavor_garlic",
@@ -522,12 +1221,7 @@
       "bonusAdd": 0.14,
       "radiusAdd": 0.01,
       "durationAddHours": 0.5,
-      "targetSpecies": [
-        "bream",
-        "silver_bream",
-        "crucian",
-        "carp"
-      ]
+      "targetSpecies": ["bream", "silver_bream", "crucian", "carp"]
     },
     {
       "id": "flavor_vanilla_honey",
@@ -535,12 +1229,7 @@
       "bonusAdd": 0.15,
       "radiusAdd": 0.01,
       "durationAddHours": 0.5,
-      "targetSpecies": [
-        "carp",
-        "ide",
-        "bream",
-        "rudd"
-      ]
+      "targetSpecies": ["carp", "ide", "bream", "rudd"]
     },
     {
       "id": "flavor_dill",
@@ -548,12 +1237,7 @@
       "bonusAdd": 0.11,
       "radiusAdd": 0.006,
       "durationAddHours": 0.75,
-      "targetSpecies": [
-        "tench",
-        "crucian",
-        "chub",
-        "roach"
-      ]
+      "targetSpecies": ["tench", "crucian", "chub", "roach"]
     },
     {
       "id": "flavor_hemp",
@@ -561,12 +1245,7 @@
       "bonusAdd": 0.13,
       "radiusAdd": 0.012,
       "durationAddHours": 0.5,
-      "targetSpecies": [
-        "roach",
-        "bream",
-        "silver_bream",
-        "bleak"
-      ]
+      "targetSpecies": ["roach", "bream", "silver_bream", "bleak"]
     }
   ],
   "campingAndFood": [

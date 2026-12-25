@@ -5,6 +5,7 @@ import { getTrackedBaitFearMultiplier, lengthFromWeightKg } from '../ecosystem';
 import { clamp, rngRange, rngWeightedPick, type RngFn } from '../rng';
 import type {
   BiteSignature,
+  DistanceSizeProfile,
   HookedFish,
   RodRuntimeState,
   SpeciesDef,
@@ -50,6 +51,36 @@ export interface FishCandidate {
 export interface CandidatePickOptions {
   readonly hookSize?: number;
   readonly maxSafeWeightKg?: number;
+  readonly shoreDistanceNorm?: number;
+  readonly distanceSizeProfile?: DistanceSizeProfile;
+}
+
+function distanceWeightScale(
+  shoreDistanceNorm: number | undefined,
+  profile: DistanceSizeProfile | undefined,
+): number {
+  if (!profile || shoreDistanceNorm === undefined) return 1;
+  const t = clamp(shoreDistanceNorm, 0, 1);
+  return profile.nearWeightMult + (profile.farWeightMult - profile.nearWeightMult) * t;
+}
+
+function distanceCohortFactor(
+  weightKg: number,
+  species: SpeciesDef,
+  shoreDistanceNorm: number | undefined,
+  profile: DistanceSizeProfile | undefined,
+): number {
+  if (!profile || shoreDistanceNorm === undefined) return 1;
+  const t = clamp(shoreDistanceNorm, 0, 1);
+  const rel = clamp(
+    (weightKg - species.minWeightKg) / Math.max(0.05, species.trophyWeightKg - species.minWeightKg),
+    0,
+    1.2,
+  );
+  // Near shore (t ~ 0) favors small fish (rel ~ 0); far water (t ~ 1) favors large fish (rel ~ 1).
+  const nearBias = 1.65 - 1.25 * clamp(rel, 0, 1);
+  const farBias = 0.45 + 1.35 * clamp(rel, 0, 1.2);
+  return Math.max(0.15, nearBias + (farBias - nearBias) * t);
 }
 
 function hookSizeWeightFactor(weightKg: number, hookSize: number | undefined): number {
@@ -79,6 +110,9 @@ export function pickCandidateFishForSpecies(
   const candidates: { item: FishCandidate; weight: number }[] = [];
   const hookSize = options?.hookSize;
   const maxSafe = options?.maxSafeWeightKg;
+  const shoreDist = options?.shoreDistanceNorm;
+  const distProfile = options?.distanceSizeProfile;
+  const distScale = distanceWeightScale(shoreDist, distProfile);
 
   for (const tf of eco.trackedFish) {
     if (!tf.alive || tf.speciesId !== species.id) continue;
@@ -88,7 +122,8 @@ export function pickCandidateFishForSpecies(
       getTrackedBaitFearMultiplier(tf, baitCategory) *
       (1.2 - tf.caution * 0.45) *
       2.2 *
-      hookSizeWeightFactor(tf.weightKg, hookSize);
+      hookSizeWeightFactor(tf.weightKg, hookSize) *
+      distanceCohortFactor(tf.weightKg, species, shoreDist, distProfile);
     if (w > 0.02) {
       candidates.push({
         item: {
@@ -107,7 +142,7 @@ export function pickCandidateFishForSpecies(
     if (c.speciesId !== species.id || c.count <= 0) continue;
     const shelterBoost = inSnagShelter ? 1 + shelterTrophyBonus : 1;
     let weightKg = clamp(
-      Math.round(c.avgWeightKg * rngRange(rng, 0.72, 1.38) * shelterBoost * 1000) / 1000,
+      Math.round(c.avgWeightKg * rngRange(rng, 0.72, 1.38) * shelterBoost * distScale * 1000) / 1000,
       species.minWeightKg,
       species.maxWeightKg,
     );
@@ -115,7 +150,9 @@ export function pickCandidateFishForSpecies(
       weightKg = Math.round(rngRange(rng, species.minWeightKg, maxSafe) * 1000) / 1000;
     }
     const baseWeight = Math.min(8, 1 + Math.log10(c.count + 1) * 1.8);
-    const sizeMult = hookSizeWeightFactor(weightKg, hookSize);
+    const sizeMult =
+      hookSizeWeightFactor(weightKg, hookSize) *
+      distanceCohortFactor(c.avgWeightKg, species, shoreDist, distProfile);
     const safeMult = maxSafe !== undefined && weightKg > maxSafe ? 0.15 : 1;
     candidates.push({
       item: {
