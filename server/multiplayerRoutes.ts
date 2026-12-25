@@ -3,6 +3,7 @@
  * registered-only chat, network activity log, and shared waterbody fish pools.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { buildAdminHotspotsReport } from './adminHotspots';
 import { hashPassword, validatePassword, validateUsername } from './authCrypto';
 import {
   cloneServerEconomy,
@@ -485,6 +486,17 @@ export async function handleMultiplayerRoute(
     }
     const report = await mpStore.getAdminEcosystemReport();
     sendJson(res, 200, { ok: true, ...report });
+    return true;
+  }
+
+  if (method === 'GET' && pathname === '/api/admin/hotspots') {
+    if (!checkAdminAuth(req, url)) {
+      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      return true;
+    }
+    const ecoReport = await mpStore.getAdminEcosystemReport();
+    const hotspots = buildAdminHotspotsReport(ecoReport);
+    sendJson(res, 200, { ok: true, ...hotspots });
     return true;
   }
 

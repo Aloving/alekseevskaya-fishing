@@ -93,16 +93,20 @@ export function renderFishVisual(
 ): string {
   const fallbackSvg = renderFishSvg(speciesId, width);
   if (species?.image) {
-    const loadedCls = isAssetPreloaded(species.image) ? ' is-loaded' : '';
+    const loaded = isAssetPreloaded(species.image);
+    const loadedCls = loaded ? ' is-loaded' : '';
+    const decoding = loaded ? 'sync' : 'async';
     const alt = species.name.replace(/"/g, '&quot;');
     return `<div class="af-art-frame af-art-frame--fish${loadedCls}">
       <div class="af-art-placeholder" aria-hidden="true">${fallbackSvg}</div>
       <img
         src="${species.image}"
+        data-af-asset="${species.image}"
         alt="${alt}"
         class="af-art-photo af-fish-img"
-        decoding="async"
+        decoding="${decoding}"
         onload="this.parentElement&&this.parentElement.classList.add('is-loaded')"
+        onerror="this.parentElement&&this.parentElement.classList.add('is-error')"
       />
     </div>`;
   }

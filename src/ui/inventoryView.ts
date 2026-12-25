@@ -7,6 +7,7 @@
  */
 import { computeRigStrengths } from '../core/inventory';
 import type { GameCatalogs, GameState } from '../core/types';
+import { hydrateArtFrames, preloadTackleAssets } from '../renderer/assetPreloader';
 import { buildGroundbaitPanel, type GroundbaitDraftState } from './groundbaitPanel';
 import { renderGroundbaitCupsIconSvg } from './inventoryArt';
 import { buildInventoryMiscView } from './inventoryMiscView';
@@ -189,12 +190,14 @@ export function openInventoryModal(params: {
     rightBox.append(chumBtn, btnStack);
     footer.append(statusEl, rightBox);
     shell.appendChild(footer);
+    hydrateArtFrames(shell);
   }
 
   backdrop.onclick = (e) => {
     if (e.target === backdrop) close();
   };
 
+  preloadTackleAssets(state, catalogs, 'high');
   render();
   return () => backdrop.remove();
 }

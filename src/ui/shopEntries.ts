@@ -55,6 +55,7 @@ const ACTION_RU: Record<RodAction, string> = {
 };
 
 const RIG_RU = { float: 'Поплавок', feeder: 'Донка/Фидер', spin: 'Спиннинг' } as const;
+const BAIT_SIZE_RU = { small: 'Мелкая', medium: 'Средняя', large: 'Крупная', xlarge: 'Трофейная' } as const;
 
 export function getShopEntriesForTab(
   tab: ShopTab,
@@ -177,17 +178,20 @@ export function getShopEntriesForTab(
     case 'baits':
       return s.baits
         .filter((b) => b.category !== 'lure')
-        .map((b) => ({
-          id: b.id,
-          category: 'bait',
-          name: `${b.name} (×${b.packQty})`,
-          price: b.price,
-          spec: b.shelfLifeGameHours ? `${b.category} · ×${b.packQty} · ⏳ ${b.shelfLifeGameHours} ч` : `${b.category} · ×${b.packQty}`,
-          desc: b.shelfLifeGameHours
-            ? `Живец — хранится ${b.shelfLifeGameHours} игровых ч., затем портится. Также можно сделать из мелкой рыбы в садке.`
-            : 'Натуральная наживка — расходуется при забросе.',
-          image: b.image,
-        }));
+        .map((b) => {
+          const sz = b.baitSize ? ` · ${BAIT_SIZE_RU[b.baitSize]}` : '';
+          return {
+            id: b.id,
+            category: 'bait',
+            name: `${b.name} (×${b.packQty})`,
+            price: b.price,
+            spec: b.shelfLifeGameHours ? `${b.category}${sz} · ⏳ ${b.shelfLifeGameHours} ч` : `${b.category}${sz} · ×${b.packQty}`,
+            desc: b.shelfLifeGameHours
+              ? `Живец — хранится ${b.shelfLifeGameHours} игровых ч., затем портится. Также можно сделать из мелкой рыбы в садке.`
+              : (b.desc ?? 'Натуральная наживка — расходуется при забросе.'),
+            image: b.image,
+          };
+        });
     case 'lures':
       return s.baits
         .filter((b) => b.category === 'lure')

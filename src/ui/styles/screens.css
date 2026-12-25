@@ -146,6 +146,22 @@
   text-shadow: 0 1px 3px #000;
 }
 
+.af-pill-ico,
+.af-pill-ico-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.af-profile-badge {
+  display: inline-flex;
+  align-items: center;
+  color: #86efac;
+  font-size: 12px;
+  line-height: 1;
+}
+
 .af-menu-arc {
   position: relative;
   flex: 1;
@@ -157,29 +173,72 @@
 
 .af-wood-tile {
   position: absolute;
-  width: 96px;
-  height: 82px;
+  width: 102px;
+  height: 102px;
+  padding: 5px 5px 4px;
   transform: translate(-50%, -50%);
   background:
-    repeating-linear-gradient(3deg, rgba(255, 224, 175, 0.07) 0px, rgba(255, 224, 175, 0.07) 2px, transparent 2px, transparent 6px),
-    linear-gradient(180deg, #7c4d26 0%, #4e2d13 55%, #311a08 100%);
-  border: 2px solid #b58448;
-  border-radius: 5px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 230, 185, 0.35);
+    repeating-linear-gradient(3deg, rgba(255, 224, 175, 0.06) 0px, rgba(255, 224, 175, 0.06) 2px, transparent 2px, transparent 6px),
+    linear-gradient(180deg, #7c4d26 0%, #4e2d13 55%, #2b1607 100%);
+  border: 2px solid #b9894c;
+  border-radius: 7px;
+  box-shadow: 0 9px 22px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 232, 190, 0.36);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 4px;
   color: #fef3c7;
-  transition: transform 0.14s, filter 0.14s;
+  transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.af-wood-tile:hover { transform: translate(-50%, -50%) scale(1.08); filter: brightness(1.12); border-color: #fde047; }
+.af-wood-tile:hover,
+.af-wood-tile:focus-visible {
+  transform: translate(-50%, -50%) scale(1.07);
+  filter: brightness(1.1);
+  border-color: #fde047;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.78), 0 0 12px rgba(250, 204, 21, 0.28), inset 0 1px 0 rgba(255, 243, 210, 0.45);
+  outline: none;
+}
+
 .af-wood-tile.locked { filter: grayscale(0.75) brightness(0.72); cursor: not-allowed; }
-.af-wood-tile-ico { font-size: 34px; line-height: 1; }
-.af-wood-tile-lbl { font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+
+.af-wood-tile-ico {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 44%, #492b14 0%, #361f0e 66%, #281508 100%);
+  border: 1px solid rgba(255, 222, 168, 0.24);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.af-wood-tile-svg {
+  width: 64px;
+  height: 64px;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28));
+  user-select: none;
+  pointer-events: none;
+}
+
+.af-wood-tile-lbl {
+  font-size: 11px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #fef3c7;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+}
 
 .af-menu-banner {
   background: linear-gradient(90deg, rgba(186, 214, 240, 0.86), rgba(241, 245, 249, 0.82));

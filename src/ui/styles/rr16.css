@@ -337,7 +337,7 @@
   background: #f5eddc;
 }
 
-/* Layered instant SVG placeholder + smooth photo fade-in */
+/* Photo showcase frame: instant render when cached, clean neutral surface while loading, SVG fallback only on error */
 .af-art-frame {
   position: relative;
   display: flex;
@@ -361,6 +361,13 @@
   background: #f7f1e3;
 }
 
+.af-art-frame--fill {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  background: #f7f1e3;
+}
+
 .af-art-placeholder {
   position: absolute;
   inset: 0;
@@ -368,7 +375,7 @@
   align-items: center;
   justify-content: center;
   opacity: 0.92;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.16s ease;
   animation: af-art-pulse 1.3s ease-in-out infinite;
 }
 
@@ -378,13 +385,32 @@
   pointer-events: none;
 }
 
+.af-art-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.af-art-frame.is-error .af-art-fallback {
+  opacity: 1;
+}
+
+.af-art-frame.is-error .af-art-photo {
+  opacity: 0;
+}
+
 .af-art-photo {
   position: absolute;
   inset: 0;
+  margin: auto;
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.14s ease;
 }
 
 .af-art-frame.is-loaded .af-art-photo {

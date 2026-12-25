@@ -17,6 +17,7 @@ import type { FeederMountType, GameCatalogs, GameState, RigEffectiveStrengths, R
 import { renderVerticalRodSvg } from './inventoryArt';
 import type { CalloutColumnState } from './inventoryCallouts';
 import { findOtherSlotHolding } from './inventoryHelpers';
+import { renderPhotoArtFrame } from './shopArt';
 
 const FEEDER_MOUNT_LABELS: ReadonlyArray<{ id: FeederMountType; label: string; tip: string }> = [
   { id: 'sliding', label: 'Скользящая', tip: 'Универсальная классическая донка' },
@@ -108,9 +109,14 @@ export function buildInventoryRodColumn(params: {
   rodWhite.className = 'rr-inv-rod-white';
   if (rodItem && rodDef) {
     const typeRu = rigType === 'float' ? 'Поплавок' : rigType === 'feeder' ? 'Донка/Фидер' : 'Спиннинг';
-    const rodAlt = rodDef.name.replace(/"/g, '&quot;');
     const rodVisual = rodDef.image
-      ? `<img src="${rodDef.image}" alt="${rodAlt}" class="rr-inv-rod-img" loading="lazy" />`
+      ? renderPhotoArtFrame({
+          src: rodDef.image,
+          alt: rodDef.name,
+          frameClass: 'af-art-frame--fill',
+          imgClass: 'rr-inv-rod-img',
+          fallbackSvg: renderVerticalRodSvg(rodItem.itemId),
+        })
       : renderVerticalRodSvg(rodItem.itemId);
     rodWhite.innerHTML = `${rodVisual}<span class="rr-inv-rod-badge">${typeRu} · ${strengths?.castRangeMeters ?? rodDef.castRangeMeters} м</span>`;
   } else {
@@ -185,7 +191,7 @@ export function buildInventoryRodColumn(params: {
     );
   } else {
     const spLbl = document.createElement('span');
-    spLbl.style.cssText = 'font-size:10px;color:#bbf7d0;';
+    spLbl.style.cssText = 'font-size:10px;color:#bbf7d0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     spLbl.textContent = 'Спиннинг · проводка';
     tuneRow.appendChild(spLbl);
   }
@@ -196,7 +202,7 @@ export function buildInventoryRodColumn(params: {
   if (onOpenTackleTune) {
     const tuneBtn = document.createElement('button');
     tuneBtn.className = 'rr-inv-step-btn';
-    tuneBtn.style.width = '22px';
+    tuneBtn.style.width = '20px';
     tuneBtn.title = 'Тонкая настройка спуска и скорости катушки';
     tuneBtn.textContent = '🎯';
     tuneBtn.onclick = onOpenTackleTune;

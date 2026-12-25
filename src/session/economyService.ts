@@ -4,8 +4,8 @@
  * executes on the backend and reconciles local GameState to the server's authoritative snapshot.
  * Never falls back to unverified client-side money/item minting when the server rejects or is unreachable.
  */
-import { getSimHours } from '../core/inventory';
-import type { GameState, ItemCategory, KeepnetFish } from '../core/types';
+import { equipGrantedStarterRod, getSimHours } from '../core/inventory';
+import type { DailyStarterKitId, GameState, ItemCategory, KeepnetFish } from '../core/types';
 import {
   applyAuthoritativeEconomy,
   EconomyApiClient,
@@ -148,19 +148,26 @@ export class EconomyService {
 
   async claimDailyKit(
     state: GameState,
-  ): Promise<{ readonly ok: true; readonly grantedRod: boolean; readonly summary: string } | { readonly ok: false; readonly reason: string }> {
-    const res = await this.api.claimDailyKit(this.ctx.getSessionId(), state.player.simDay, this.ctx.getCredentials());
+    kitId?: DailyStarterKitId,
+  ): Promise<
+    | { readonly ok: true; readonly kitId: DailyStarterKitId; readonly grantedRod: boolean; readonly summary: string }
+    | { readonly ok: false; readonly reason: string }
+  > {
+    const res = await this.api.claimDailyKit(
+      this.ctx.getSessionId(),
+      state.player.simDay,
+      this.ctx.getCredentials(),
+      kitId,
+    );
     this.reconcile(state, res.economy);
     if (!res.ok) return { ok: false, reason: res.error };
-    // Auto-equip granted free rod into slot 0 if slot 0 has no rod
-    if (res.grantedRod && !state.rigSlots[0].rodInstanceId) {
-      const freeRod = state.inventory.find((i) => i.category === 'rod' && i.itemId === 'rod_bamboo_free');
-      if (freeRod) {
-        state.rigSlots[0].rodInstanceId = freeRod.instanceId;
+    const resolvedKitId: DailyStarterKitId = res.kitId ?? kitId ?? 'float';
+    if (res.grantedRod && res.grantedRodItemId) {
+      if (equipGrantedStarterRod(state, res.grantedRodItemId, resolvedKitId)) {
         this.ctx.saveLocalState(state);
       }
     }
-    return { ok: true, grantedRod: res.grantedRod, summary: res.summary };
+    return { ok: true, kitId: resolvedKitId, grantedRod: res.grantedRod, summary: res.summary };
   }
 
   async registerCatch(
@@ -178,7 +185,8 @@ export function formatEconomyErrorRu(reason: string): string {
   switch (reason) {
     case 'NOT_ENOUGH_MONEY': return 'Недостаточно монет на серверном счёте!';
     case 'ALREADY_OWNED': return 'Этот предмет или улучшение уже куплено.';
-    case 'COOLDOWN_ACTIVE': return 'Бесплатный набор сегодня уже получен.';
+    case 'COOLDOWN_ACTIVE': return 'Бесплатный набор сегодня уже получен (доступен 1 набор в день).';
+    case 'INVALID_KIT': return 'Выбран неизвестный базовый набор.';
     case 'FISH_NOT_FOUND': return 'Рыба не найдена в серверном садке.';
     case 'SMOKER_REQUIRED': return 'Сначала постройте коптильню в домике.';
     case 'ALREADY_SMOKED': return 'Эта рыба уже закопчена.';

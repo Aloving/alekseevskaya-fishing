@@ -113,6 +113,8 @@ export function throwSelectedGroundbait(
     durationGameHours: mix.durationGameHours,
     baseBonus: mix.baseBonus,
     targetSpecies: [...mix.targetSpecies],
+    flavorId: mix.flavorId,
+    additiveBaitId: mix.additiveBaitId,
   });
 
   const msg =

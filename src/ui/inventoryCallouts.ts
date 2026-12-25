@@ -28,6 +28,7 @@ import {
   type TackleBoxCategory,
 } from './inventoryHelpers';
 import { renderRigPartSvg } from './rigPartsArt';
+import { renderPhotoArtFrame } from './shopArt';
 
 export interface CalloutColumnState {
   viewedSlot: 0 | 1 | 2;
@@ -152,7 +153,10 @@ export function buildRigCalloutsColumn(params: {
     const reelDef = reelItem ? findReelDef(catalogs.shop, reelItem.itemId) : null;
     if (reelItem && reelDef) {
       const vis = reelDef.image
-        ? `<img src="${reelDef.image}" alt="${reelDef.name.replace(/"/g, '&quot;')}" class="rr-inv-callout-img" loading="lazy" />`
+        ? renderPhotoArtFrame({
+            src: reelDef.image, alt: reelDef.name, frameClass: 'af-art-frame--fill',
+            imgClass: 'rr-inv-callout-img', fallbackSvg: renderSmallReelSvg(reelItem.itemId),
+          })
         : renderSmallReelSvg(reelItem.itemId);
       if (reelDef.image) inner.style.padding = '0';
       inner.innerHTML = `${vis}<div class="rr-inv-callout-cap">${reelDef.dragPowerKg}кг · ${Math.round(reelItem.durability * 100)}%</div>`;
@@ -254,7 +258,10 @@ export function buildRigCalloutsColumn(params: {
     const hkDef = hkItem ? findHookOrToolDef(catalogs.shop, hkItem.itemId) : null;
     if (hkItem && hkDef) {
       const vis = hkDef.image
-        ? `<img src="${hkDef.image}" alt="${hkDef.name.replace(/"/g, '&quot;')}" class="rr-inv-callout-img" loading="lazy" />`
+        ? renderPhotoArtFrame({
+            src: hkDef.image, alt: hkDef.name, frameClass: 'af-art-frame--fill',
+            imgClass: 'rr-inv-callout-img', fallbackSvg: renderSmallHookSvg(hkItem.itemId),
+          })
         : renderSmallHookSvg(hkItem.itemId);
       if (hkDef.image) hkBox.inner.style.padding = '0';
       hkBox.inner.innerHTML = `${vis}<div class="rr-inv-callout-cap">№${hkDef.size ?? '?'} ×${hkItem.quantity}</div>`;

@@ -5,6 +5,7 @@
  */
 import { eatFood, getNeedsDebuffs } from '../core/camping';
 import type { GameCatalogs, GameState } from '../core/types';
+import { hydrateArtFrames } from '../renderer/assetPreloader';
 import { renderShopItemArt } from './shopArt';
 
 export function openProvisionsModal(params: {
@@ -151,6 +152,7 @@ export function openProvisionsModal(params: {
 
     footer.append(shopBtn, bpBtn);
     body.appendChild(footer);
+    hydrateArtFrames(body);
   }
 
   function close(): void {

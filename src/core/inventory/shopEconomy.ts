@@ -192,34 +192,4 @@ export function convertFishToLiveBait(
   return { ok: true, baitId: elig.baitId, baitName: findBaitDef(catalogs.shop, elig.baitId)?.name ?? elig.baitId };
 }
 
-export function claimDailyStarterKit(
-  state: GameState,
-  shop: ShopCatalog,
-): { ok: true; grantedRod: boolean; summary: string } | { ok: false; reason: 'COOLDOWN_ACTIVE' } {
-  if (state.player.lastDailyKitDay >= state.player.simDay) {
-    return { ok: false, reason: 'COOLDOWN_ACTIVE' };
-  }
-
-  state.player.lastDailyKitDay = state.player.simDay;
-  let grantedRod = false;
-  const hasWorkingRod = state.inventory.some(
-    (i) => i.category === 'rod' && i.quantity > 0 && i.durability > 0.05,
-  );
-  if (!hasWorkingRod) {
-    const freeRod = addInventoryItem(state, 'rod', shop.dailyStarterKit.grantRodIfNoneWorking.id, 1, 'backpack');
-    state.rigSlots[0].rodInstanceId = freeRod.instanceId;
-    grantedRod = true;
-  }
-
-  for (const entry of shop.dailyStarterKit.guaranteedItems) {
-    addInventoryItem(state, entry.category, entry.id, entry.qty, 'backpack');
-  }
-
-  return {
-    ok: true,
-    grantedRod,
-    summary: grantedRod
-      ? 'Выдана бесплатная удочка 3.5 м + леска, крючки, хлеб, черви, сухари и чай!'
-      : 'Выдан ежедневный набор: леска Клинская 0.18, крючки №10 ×3, хлеб ×15, червь ×15, сухари и чай!',
-  };
-}
+export { claimDailyStarterKit } from './starterKitOps';

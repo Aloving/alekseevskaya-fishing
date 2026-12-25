@@ -19,6 +19,7 @@ import { formatSimClock } from '../core/worldMap';
 import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
 import type { UpdatesSnapshot } from '../session/updatesClient';
 import { buildWeeklyBountyBoard } from './bountyBoardPanel';
+import { buildRumorBoardPanel } from './rumorBoardPanel';
 import { buildCabinUpdatesCard } from './updatesModal';
 
 export function openCampingCabinModal(params: {
@@ -96,6 +97,12 @@ export function openCampingCabinModal(params: {
         state, catalogs, economy, canDeliver: isAtCabin, busy,
         setBusy: (v) => { busy = v; }, onStatus: (msg) => { statusMsg = msg; },
         onChange, onRedraw: render,
+      }),
+    );
+    const curNode = catalogs.region.nodes.find((n) => n.id === state.player.currentNodeId);
+    body.appendChild(
+      buildRumorBoardPanel({
+        state, catalogs, currentWaterbodyId: curNode?.waterbodyId ?? null,
       }),
     );
 

@@ -46,18 +46,41 @@ interface ServerCabinUpgradeDef extends ServerShopItemBase {
   readonly ownedByDefault?: boolean;
 }
 
-interface ServerDailyStarterKit {
-  readonly grantRodIfNoneWorking: { readonly id: string; readonly name: string };
-  readonly guaranteedItems: ReadonlyArray<{
-    readonly category: ServerItemCategory;
+interface ServerRodDef extends ServerShopItemBase {
+  readonly type?: 'float' | 'feeder' | 'spin';
+}
+
+interface ServerDailyStarterKitItemEntry {
+  readonly category: ServerItemCategory;
+  readonly id: string;
+  readonly qty: number;
+}
+
+interface ServerDailyStarterKitPreset {
+  readonly id: string;
+  readonly name: string;
+  readonly grantRodIfNoneWorking: {
     readonly id: string;
-    readonly qty: number;
-  }>;
+    readonly name: string;
+    readonly type?: 'float' | 'feeder' | 'spin';
+  };
+  readonly guaranteedItems: readonly ServerDailyStarterKitItemEntry[];
+}
+
+interface ServerDailyStarterKit {
+  readonly defaultKitId?: string;
+  readonly grantRodIfNoneWorking: {
+    readonly id: string;
+    readonly name: string;
+    readonly type?: 'float' | 'feeder' | 'spin';
+  };
+  readonly guaranteedItems: readonly ServerDailyStarterKitItemEntry[];
+  readonly kits?: readonly ServerDailyStarterKitPreset[];
 }
 
 export interface ServerShopCatalog {
   readonly dailyStarterKit: ServerDailyStarterKit;
-  readonly rods: readonly ServerShopItemBase[];
+  readonly rods: readonly ServerRodDef[];
   readonly reels: readonly ServerShopItemBase[];
   readonly lines: readonly ServerShopItemBase[];
   readonly leaders: readonly ServerShopItemBase[];
@@ -708,33 +731,124 @@ export function applyServerReleaseFish(
   return { ok: true, released: true, economy: cloneServerEconomy(eco) };
 }
 
+function resolveServerStarterKitPreset(
+  shop: ServerShopCatalog,
+  kitId?: string,
+): ServerDailyStarterKitPreset | null {
+  const presets: readonly ServerDailyStarterKitPreset[] =
+    shop.dailyStarterKit.kits && shop.dailyStarterKit.kits.length > 0
+      ? shop.dailyStarterKit.kits
+      : [
+          {
+            id: 'float',
+            name: 'Набор поплавочника',
+            grantRodIfNoneWorking: shop.dailyStarterKit.grantRodIfNoneWorking,
+            guaranteedItems: shop.dailyStarterKit.guaranteedItems,
+          },
+        ];
+  const resolvedId = kitId ?? shop.dailyStarterKit.defaultKitId ?? presets[0]?.id ?? 'float';
+  return presets.find((k) => k.id === resolvedId) ?? null;
+}
+
+function findServerRodType(
+  shop: ServerShopCatalog,
+  itemId: string,
+): 'float' | 'feeder' | 'spin' | undefined {
+  if (shop.dailyStarterKit.kits) {
+    for (const kit of shop.dailyStarterKit.kits) {
+      if (kit.grantRodIfNoneWorking.id === itemId) return kit.grantRodIfNoneWorking.type;
+    }
+  }
+  if (shop.dailyStarterKit.grantRodIfNoneWorking.id === itemId) {
+    return shop.dailyStarterKit.grantRodIfNoneWorking.type;
+  }
+  return shop.rods.find((r) => r.id === itemId)?.type;
+}
+
+function getServerItemName(
+  shop: ServerShopCatalog,
+  category: ServerItemCategory,
+  itemId: string,
+): string {
+  switch (category) {
+    case 'rod':
+      return shop.rods.find((r) => r.id === itemId)?.name ?? itemId;
+    case 'reel':
+      return shop.reels.find((r) => r.id === itemId)?.name ?? itemId;
+    case 'line':
+      return shop.lines.find((l) => l.id === itemId)?.name ?? itemId;
+    case 'leader':
+      return shop.leaders.find((l) => l.id === itemId)?.name ?? itemId;
+    case 'hook':
+    case 'tool':
+      return shop.hooksAndTools.find((h) => h.id === itemId)?.name ?? itemId;
+    case 'float':
+      return shop.floats?.find((f) => f.id === itemId)?.name ?? itemId;
+    case 'feeder_weight':
+      return shop.feederWeights?.find((w) => w.id === itemId)?.name ?? itemId;
+    case 'bite_alarm':
+      return shop.biteAlarms?.find((a) => a.id === itemId)?.name ?? itemId;
+    case 'feeder_gum':
+      return shop.feederGums?.find((g) => g.id === itemId)?.name ?? itemId;
+    case 'bait':
+      return shop.baits.find((b) => b.id === itemId)?.name ?? itemId;
+    case 'groundbait':
+      return shop.groundbaits.find((g) => g.id === itemId)?.name ?? itemId;
+    case 'food':
+    case 'camp':
+      return shop.campingAndFood.find((f) => f.id === itemId)?.name ?? itemId;
+  }
+}
+
 export function applyServerClaimDailyKit(
   eco: ServerEconomyState,
   simDay: number,
+  kitId?: string,
   catalogs = loadServerEconomyCatalogs(),
-): EconomyOpResult<{ readonly grantedRod: boolean; readonly summary: string }> {
+): EconomyOpResult<{
+  readonly kitId: string;
+  readonly grantedRod: boolean;
+  readonly grantedRodItemId: string | null;
+  readonly summary: string;
+}> {
+  const kit = resolveServerStarterKitPreset(catalogs.shop, kitId);
+  if (!kit) {
+    return { ok: false, error: 'INVALID_KIT', economy: cloneServerEconomy(eco) };
+  }
   const safeDay = Number.isFinite(simDay) ? Math.max(1, Math.min(100_000, Math.floor(simDay))) : 1;
   if (eco.lastDailyKitDay >= safeDay) {
     return { ok: false, error: 'COOLDOWN_ACTIVE', economy: cloneServerEconomy(eco) };
   }
   eco.lastDailyKitDay = safeDay;
   let grantedRod = false;
-  const hasWorkingRod = eco.inventory.some(
-    (i) => i.category === 'rod' && i.quantity > 0 && i.durability > 0.05,
-  );
+  let grantedRodItemId: string | null = null;
+  const targetType = kit.grantRodIfNoneWorking.type;
+  const hasWorkingRod = eco.inventory.some((i) => {
+    if (i.category !== 'rod' || i.quantity <= 0 || i.durability <= 0.05) return false;
+    if (!targetType) return true;
+    return findServerRodType(catalogs.shop, i.itemId) === targetType;
+  });
   if (!hasWorkingRod) {
-    addServerItem(eco, 'rod', catalogs.shop.dailyStarterKit.grantRodIfNoneWorking.id, 1, 'backpack');
+    addServerItem(eco, 'rod', kit.grantRodIfNoneWorking.id, 1, 'backpack');
     grantedRod = true;
+    grantedRodItemId = kit.grantRodIfNoneWorking.id;
   }
-  for (const entry of catalogs.shop.dailyStarterKit.guaranteedItems) {
+  for (const entry of kit.guaranteedItems) {
     addServerItem(eco, entry.category, entry.id, entry.qty, 'backpack');
   }
+  const parts = kit.guaranteedItems.map((entry) => {
+    const label = getServerItemName(catalogs.shop, entry.category, entry.id);
+    return entry.qty > 1 ? `${label} ×${entry.qty}` : label;
+  });
+  const summary = grantedRod
+    ? `Выдан ${kit.name}: ${kit.grantRodIfNoneWorking.name} + ${parts.join(', ')}!`
+    : `Выдан ${kit.name}: ${parts.join(', ')}!`;
   return {
     ok: true,
+    kitId: kit.id,
     grantedRod,
-    summary: grantedRod
-      ? 'Выдана бесплатная удочка 3.5 м + леска, крючки, хлеб, черви, сухари и чай!'
-      : 'Выдан ежедневный набор: леска Клинская 0.18, крючки №10 ×3, хлеб ×15, червь ×15, сухари и чай!',
+    grantedRodItemId,
+    summary,
     economy: cloneServerEconomy(eco),
   };
 }

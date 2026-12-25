@@ -3,7 +3,7 @@
  * and deterministic client-state reconciler that snaps local wallet/inventory/upgrades/keepnet
  * to the backend's source of truth.
  */
-import type { GameState, InventoryItem, ItemCategory, KeepnetFish } from '../core/types';
+import type { DailyStarterKitId, GameState, InventoryItem, ItemCategory, KeepnetFish } from '../core/types';
 import type { FetchLike } from './sessionApiClient';
 
 export interface AuthoritativeEconomySnapshot {
@@ -233,8 +233,16 @@ export class EconomyApiClient {
     sessionId: string,
     simDay: number,
     creds: EconomyAuthCredentials,
-  ): Promise<EconomyApiResponse<{ readonly grantedRod: boolean; readonly summary: string }>> {
-    return this.post(sessionId, 'daily-kit', { simDay }, creds);
+    kitId?: DailyStarterKitId,
+  ): Promise<
+    EconomyApiResponse<{
+      readonly kitId?: DailyStarterKitId;
+      readonly grantedRod: boolean;
+      readonly grantedRodItemId?: string | null;
+      readonly summary: string;
+    }>
+  > {
+    return this.post(sessionId, 'daily-kit', kitId ? { simDay, kitId } : { simDay }, creds);
   }
 
   async registerCatch(

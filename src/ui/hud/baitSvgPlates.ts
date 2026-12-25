@@ -133,8 +133,8 @@ function wormPlate(large: boolean): string {
   `);
 }
 
-function larvaPlate(isBloodworm: boolean): string {
-  if (isBloodworm) {
+function larvaPlate(kind: 'maggot' | 'bloodworm' | 'bark_beetle'): string {
+  if (kind === 'bloodworm') {
     return wcPlate('bloodworm', `
       <g fill="none" stroke-linecap="round">
         <path d="M28 66 C38 42, 60 40, 74 56 C84 68, 94 58, 92 44" stroke="${INK}" stroke-width="5.6"/>
@@ -147,15 +147,14 @@ function larvaPlate(isBloodworm: boolean): string {
       </g>
     `);
   }
+  if (kind === 'bark_beetle') {
+    const grubs: readonly [number, number, number][] = [[44, 52, -28], [72, 46, 26], [62, 68, -8], [38, 70, 38]];
+    return wcPlate('barkbeetle', grubs.map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-15 4 C-14 -9, 8 -10, 14 2 C10 8, -8 9, -15 4 Z" fill="#f7eed2" stroke="${INK}" stroke-width="1.45"/><path d="M-8 -4 V6 M-2 -5 V6 M4 -4 V5" stroke="#c9b489" stroke-width="1.1"/><circle cx="13" cy="1" r="3.4" fill="#a86228" stroke="${INK}" stroke-width="1.2"/></g>`).join(''));
+  }
   const grubs: readonly [number, number, number][] = [
     [42, 46, -24], [70, 42, 22], [58, 58, 6], [78, 66, -26], [38, 68, 30], [56, 76, -12],
   ];
-  return wcPlate('maggot', grubs.map(([x, y, r]) => `
-    <g transform="translate(${x} ${y}) rotate(${r})">
-      <ellipse cx="0" cy="0" rx="15" ry="5.5" fill="#f7f1db" stroke="${INK}" stroke-width="1.35"/>
-      <path d="M-8 -4 V4 M-2 -5 V5 M4 -5 V5 M9 -4 V4" stroke="#c8b992" stroke-width="0.9"/>
-      <circle cx="13" cy="0" r="1.2" fill="${INK}"/>
-    </g>`).join(''));
+  return wcPlate('maggot', grubs.map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse cx="0" cy="0" rx="15" ry="5.5" fill="#f7f1db" stroke="${INK}" stroke-width="1.35"/><path d="M-8 -4 V4 M-2 -5 V5 M4 -5 V5 M9 -4 V4" stroke="#c8b992" stroke-width="0.9"/><circle cx="13" cy="0" r="1.2" fill="${INK}"/></g>`).join(''));
 }
 
 function insectPlate(isBeetle: boolean): string {
@@ -261,8 +260,9 @@ export function renderWatercolorBaitSvg(baitId: string, category?: string): stri
     case 'corn': return cornPlate();
     case 'worm': return wormPlate(false);
     case 'nightcrawler': return wormPlate(true);
-    case 'maggot': return larvaPlate(false);
-    case 'bloodworm': return larvaPlate(true);
+    case 'maggot': return larvaPlate('maggot');
+    case 'bloodworm': return larvaPlate('bloodworm');
+    case 'bark_beetle_larva': return larvaPlate('bark_beetle');
     case 'grasshopper': return insectPlate(false);
     case 'may_beetle': return insectPlate(true);
     case 'boilie_sweet': return boiliePlate();
@@ -274,7 +274,7 @@ export function renderWatercolorBaitSvg(baitId: string, category?: string): stri
       return lurePlate(baitId);
     default:
       if (category === 'worm') return wormPlate(false);
-      if (category === 'larva') return larvaPlate(false);
+      if (category === 'larva') return larvaPlate('maggot');
       if (category === 'insect') return insectPlate(false);
       if (category === 'boilie') return boiliePlate();
       if (category === 'live_bait') return liveBaitPlate(true);

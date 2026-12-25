@@ -1,7 +1,7 @@
 /**
  * Region map, world nodes, bathymetry features, 3D snags, and waterbody config types.
  */
-import type { SubstrateType, WaterbodyVisualTheme } from './catalog.types';
+import type { SubstrateType, WaterbodyVisualTheme, WeatherCondition } from './catalog.types';
 
 export interface BottomFeature {
   readonly id: string;
@@ -58,6 +58,25 @@ export interface SpeciesZone {
   readonly speciesBoosts: Readonly<Record<string, number>>;
 }
 
+export interface NicheKeyDef {
+  readonly id: string;
+  readonly title: string;
+  readonly speciesId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly hookDepthRange: readonly [number, number];
+  readonly preferredBaits: readonly string[];
+  readonly synergyFlavors?: readonly string[];
+  readonly timeWindow?: readonly [number, number];
+  readonly weatherConditions?: readonly WeatherCondition[];
+  readonly rateMultiplier: number;
+  readonly trophyBiasBonus: number;
+  readonly rumorText: string;
+  readonly rumorSource: string;
+}
+
 export interface DistanceSizeProfile {
   readonly nearWeightMult: number;
   readonly farWeightMult: number;
@@ -88,6 +107,7 @@ export interface WaterbodyConfig {
   readonly features: readonly BottomFeature[];
   readonly snags: readonly Snag3D[];
   readonly speciesZones?: readonly SpeciesZone[];
+  readonly nicheKeys?: readonly NicheKeyDef[];
   readonly distanceSizeProfile?: DistanceSizeProfile;
   readonly initialSpeciesMix: Readonly<Record<string, number>>;
   readonly starterTrophies: readonly StarterTrophySpec[];

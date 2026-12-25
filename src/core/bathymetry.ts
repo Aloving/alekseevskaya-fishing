@@ -111,6 +111,7 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
     features: config.features,
     snags: config.snags,
     speciesZones: config.speciesZones ?? [],
+    nicheKeys: config.nicheKeys ?? [],
     distanceSizeProfile: config.distanceSizeProfile,
     currentStrength: config.currentStrength,
   };
@@ -213,6 +214,11 @@ export function sampleBathymetry(
   }
 
   const zoneSpeciesMultipliers = computeSpeciesZoneMultipliers(baked.speciesZones, cx, cy);
+  const activeNicheKeys = baked.nicheKeys?.filter((k) => {
+    const dx = (cx - k.x) / Math.max(0.01, k.rx);
+    const dy = (cy - k.y) / Math.max(0.01, k.ry);
+    return Math.hypot(dx, dy) < 1;
+  });
 
   return {
     x: cx,
@@ -227,6 +233,7 @@ export function sampleBathymetry(
     inShelter,
     shelterBonus,
     zoneSpeciesMultipliers,
+    activeNicheKeys: activeNicheKeys && activeNicheKeys.length > 0 ? activeNicheKeys : undefined,
     tactileLog: buildTactileLog(substrate, dropOff, nearSnag, nearSnag !== null && minDist <= nearSnag.radiusNorm),
   };
 }

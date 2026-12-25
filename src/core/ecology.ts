@@ -10,16 +10,23 @@ import {
   getBaitMultiplier,
   getNightBlend,
 } from './ecologyModifiers';
+import {
+  computeBaitSizeRateMultiplier,
+  evaluateChumSynergy,
+  evaluateNicheKeysAtSpot,
+} from './nicheKeys';
 import { clamp } from './rng';
 import type {
   BaitDef,
   BathymetrySample,
+  GroundbaitFlavorDef,
   SpeciesDef,
   WaterbodyEcosystem,
   WeatherState,
 } from './types';
 
 export * from './ecologyModifiers';
+export * from './nicheKeys';
 
 export function computePredatorActivityAtSpot(
   eco: WaterbodyEcosystem,
@@ -86,6 +93,9 @@ export interface SpeciesSpotRate {
   readonly substrateMult: number;
   readonly chumMult: number;
   readonly activityMult: number;
+  readonly nicheMult?: number;
+  readonly trophyBiasBonus?: number;
+  readonly matchedNicheKeyId?: string | null;
 }
 
 export interface RigEcologyModifiers {
@@ -108,6 +118,7 @@ export function evaluateSpotSpeciesRates(params: {
   currentStrength: number;
   weather: WeatherState;
   rigModifiers?: RigEcologyModifiers;
+  groundbaitFlavors?: readonly GroundbaitFlavorDef[];
 }): { rates: SpeciesSpotRate[]; predatorActivity: number } {
   const {
     eco,
@@ -122,6 +133,7 @@ export function evaluateSpotSpeciesRates(params: {
     currentStrength,
     weather,
     rigModifiers,
+    groundbaitFlavors,
   } = params;
 
   const predatorActivity = computePredatorActivityAtSpot(eco, speciesMap, sample, simHour, weather);
@@ -160,7 +172,28 @@ export function evaluateSpotSpeciesRates(params: {
     const weatherMult = computeWeatherAndPressureMultiplier(sp, weather);
     const predatorFearMult = computePredatorFearMultiplier(sp, predatorActivity, sample.coverBonus);
     const chumRaw = computeChumBonus(sp.id, sample.x, sample.y, eco.chumPatches, currentSimHours);
-    const chumMult = 1 + chumRaw * (rigModifiers?.chumBonusMult ?? 1);
+    const chumSynergy = evaluateChumSynergy({
+      speciesId: sp.id,
+      baitId: bait.id,
+      x: sample.x,
+      y: sample.y,
+      patches: eco.chumPatches,
+      currentSimHours,
+      flavors: groundbaitFlavors,
+    });
+    const chumMult = (1 + chumRaw * (rigModifiers?.chumBonusMult ?? 1)) * chumSynergy.rateMult;
+    const nicheEval = evaluateNicheKeysAtSpot({
+      activeKeys: sample.activeNicheKeys,
+      speciesId: sp.id,
+      x: sample.x,
+      y: sample.y,
+      hookDepthMeters,
+      baitId: bait.id,
+      simHour,
+      weatherCondition: weather.condition,
+      activeFlavorIds: chumSynergy.activeFlavorIds,
+    });
+    const baitSizeMult = computeBaitSizeRateMultiplier(sp, bait);
     const currentBonus = currentStrength > 0.25 ? 1 + (rigModifiers?.currentBonus ?? 0) * clamp(currentStrength, 0, 1) : 1;
     const currentMult = clamp(1 + (sp.likesCurrent - 0.85) * (currentStrength - 0.35) * 0.65, 0.55, 1.4) * currentBonus;
     const dropOffBonus = sample.dropOff > 0.12 ? clamp(1 + sample.dropOff * 0.9, 1, 1.38) : 1;
@@ -178,6 +211,7 @@ export function evaluateSpotSpeciesRates(params: {
         0,
         sp.baseRatePerMin *
           baitMult *
+          baitSizeMult *
           lureSpecBonus *
           depthMult *
           substrateMult *
@@ -185,6 +219,7 @@ export function evaluateSpotSpeciesRates(params: {
           weatherMult *
           predatorFearMult *
           chumMult *
+          nicheEval.rateMult *
           currentMult *
           dropOffBonus *
           shelterMult *
@@ -198,6 +233,9 @@ export function evaluateSpotSpeciesRates(params: {
       substrateMult,
       chumMult,
       activityMult,
+      nicheMult: nicheEval.rateMult,
+      trophyBiasBonus: chumSynergy.trophyBiasAdd + nicheEval.trophyBiasAdd,
+      matchedNicheKeyId: nicheEval.matchedKeyId,
     });
   }
 

@@ -3,7 +3,7 @@
  * Keeps map medallions crisp and 100% independent of OS emoji font coverage.
  */
 
-/** Draws a solid flood-protection sand dam (сплошная песчаная плотина от паводков) centered at (x, y). */
+/** Draws an unmistakable Chiganak dam with upper reservoir, twin spillways, and foam splash. */
 export function drawSandDamIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
   const s = size / 24;
   ctx.save();
@@ -12,71 +12,83 @@ export function drawSandDamIcon(ctx: CanvasRenderingContext2D, x: number, y: num
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // High lake/flood water held back behind the levee
+  // High reservoir water held back behind the dam
   ctx.beginPath();
-  ctx.roundRect(2.6, 4.2, 18.8, 7.0, 2.4);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(5.0, 6.7);
-  ctx.quadraticCurveTo(8.5, 5.9, 12.0, 6.7);
-  ctx.quadraticCurveTo(15.5, 7.5, 19.0, 6.7);
-  ctx.strokeStyle = '#e0f2fe';
-  ctx.lineWidth = 1.15;
-  ctx.stroke();
+  ctx.roundRect(2.6, 2.6, 18.8, 6.4, 2.4);
+  ctx.fillStyle = '#0ea5e9'; ctx.fill();
+  ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 0.9; ctx.stroke();
 
-  // Solid, unbroken sand dam embankment + sunlit crest + lower shade
   ctx.beginPath();
-  ctx.moveTo(1.8, 18.8); ctx.lineTo(4.7, 9.1); ctx.lineTo(19.3, 9.1); ctx.lineTo(22.2, 18.8);
+  ctx.moveTo(5.0, 5.0);
+  ctx.quadraticCurveTo(8.5, 4.1, 12.0, 5.0);
+  ctx.quadraticCurveTo(15.5, 5.9, 19.0, 5.0);
+  ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.2; ctx.stroke();
+
+  // Lower river pool below the dam
+  ctx.beginPath();
+  ctx.roundRect(1.8, 16.4, 20.4, 5.4, 2.6);
+  ctx.fillStyle = '#0ea5e9'; ctx.fill();
+  ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 0.9; ctx.stroke();
+
+  // Solid trapezoidal dam wall + lower slope shading + sunlit crest
+  ctx.beginPath();
+  ctx.moveTo(2.0, 17.6); ctx.lineTo(3.8, 7.4); ctx.lineTo(20.2, 7.4); ctx.lineTo(22.0, 17.6);
   ctx.closePath();
-  ctx.fillStyle = '#f59e0b';
-  ctx.fill();
+  ctx.fillStyle = '#f59e0b'; ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(4.7, 9.1); ctx.lineTo(19.3, 9.1); ctx.lineTo(20.0, 11.4); ctx.lineTo(4.0, 11.4);
+  ctx.moveTo(2.4, 15.2); ctx.lineTo(21.6, 15.2); ctx.lineTo(22.0, 17.6); ctx.lineTo(2.0, 17.6);
   ctx.closePath();
-  ctx.fillStyle = '#fde68a';
-  ctx.fill();
+  ctx.fillStyle = 'rgba(217, 119, 6, 0.45)'; ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(5.4, 10.2); ctx.lineTo(18.6, 10.2);
-  ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 0.9; ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(2.6, 15.8); ctx.lineTo(21.4, 15.8); ctx.lineTo(22.2, 18.8); ctx.lineTo(1.8, 18.8);
+  ctx.moveTo(3.4, 7.4); ctx.lineTo(20.6, 7.4); ctx.lineTo(21.0, 9.8); ctx.lineTo(3.0, 9.8);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(217, 119, 6, 0.55)';
-  ctx.fill();
+  ctx.fillStyle = '#fde68a'; ctx.fill();
+  ctx.strokeStyle = '#92400e'; ctx.lineWidth = 0.9; ctx.stroke();
 
   ctx.beginPath();
-  ctx.moveTo(4.2, 13.6); ctx.lineTo(19.8, 13.6);
-  ctx.strokeStyle = 'rgba(180, 83, 9, 0.5)'; ctx.lineWidth = 0.85; ctx.stroke();
+  ctx.moveTo(4.4, 8.5); ctx.lineTo(19.6, 8.5);
+  ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 0.85; ctx.stroke();
 
-  ctx.fillStyle = '#92400e';
-  const grains: readonly [number, number, number][] = [
-    [7.0, 13.0, 0.8], [11.8, 15.2, 0.8], [16.8, 13.2, 0.8], [9.2, 16.5, 0.7], [15.0, 16.4, 0.7],
+  // Twin spillway cascades pouring down the face of the dam
+  const chutes: readonly [number, number, number, number][] = [
+    [6.6, 10.4, 11.1, 5.9],
+    [13.6, 17.4, 18.1, 12.9],
   ];
-  for (const [gx, gy, gr] of grains) {
-    ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+  for (const [tl, tr, br, bl] of chutes) {
+    ctx.beginPath();
+    ctx.moveTo(tl, 9.8); ctx.lineTo(tr, 9.8); ctx.lineTo(br, 17.8); ctx.lineTo(bl, 17.8);
+    ctx.closePath();
+    ctx.fillStyle = '#38bdf8'; ctx.fill();
+    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 0.75; ctx.stroke();
   }
 
   ctx.beginPath();
-  ctx.moveTo(1.8, 18.8); ctx.lineTo(4.7, 9.1); ctx.lineTo(19.3, 9.1); ctx.lineTo(22.2, 18.8);
-  ctx.closePath();
-  ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.15; ctx.stroke();
+  ctx.moveTo(7.9, 10.6); ctx.lineTo(7.6, 17.0);
+  ctx.moveTo(9.2, 11.4); ctx.lineTo(9.5, 17.0);
+  ctx.moveTo(14.8, 10.6); ctx.lineTo(14.5, 17.0);
+  ctx.moveTo(16.1, 11.4); ctx.lineTo(16.4, 17.0);
+  ctx.strokeStyle = '#f0f9ff'; ctx.lineWidth = 1.15; ctx.stroke();
 
-  // Protected green bank/meadow at the foot of the flood dam
+  // Crisp outer silhouette of the dam shoulders
   ctx.beginPath();
-  ctx.roundRect(2.2, 18.2, 19.6, 2.9, 1.4);
-  ctx.fillStyle = '#22c55e'; ctx.fill();
-  ctx.strokeStyle = '#15803d'; ctx.lineWidth = 0.85; ctx.stroke();
+  ctx.moveTo(2.0, 17.6); ctx.lineTo(3.8, 7.4); ctx.lineTo(20.2, 7.4); ctx.lineTo(22.0, 17.6);
+  ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.15; ctx.stroke();
+
+  // Frothy white splashdown clouds & lower river glint
+  const foam: readonly [number, number, number][] = [
+    [6.7, 17.8, 1.55], [9.5, 18.1, 1.65], [14.5, 18.1, 1.65], [17.3, 17.8, 1.55],
+  ];
+  ctx.fillStyle = '#f0f9ff';
+  for (const [fx, fy, fr] of foam) {
+    ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.fill();
+  }
 
   ctx.beginPath();
-  ctx.moveTo(6.2, 18.2); ctx.lineTo(5.6, 16.7);
-  ctx.moveTo(6.6, 18.2); ctx.lineTo(7.2, 16.9);
-  ctx.moveTo(17.4, 18.2); ctx.lineTo(16.8, 16.8);
-  ctx.moveTo(17.8, 18.2); ctx.lineTo(18.5, 16.9);
-  ctx.strokeStyle = '#15803d'; ctx.lineWidth = 1.0; ctx.stroke();
+  ctx.moveTo(4.6, 20.1);
+  ctx.quadraticCurveTo(12.0, 19.3, 19.4, 20.1);
+  ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.1; ctx.stroke();
   ctx.restore();
 }
 
@@ -148,7 +160,7 @@ export function drawTreeOverWaterIcon(ctx: CanvasRenderingContext2D, x: number, 
   ctx.restore();
 }
 
-/** Draws a miniature of Chiganak Oxbow: calm backwater, far-bank reed wall & left foreground reeds. */
+/** Draws Chiganak Oxbow's golden-yellow reeds and cattails rising from calm blue water. */
 export function drawOxbowReedsIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
   const s = size / 24;
   ctx.save();
@@ -157,71 +169,71 @@ export function drawOxbowReedsIcon(ctx: CanvasRenderingContext2D, x: number, y: 
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
+  // Water pill at the base (matches Tree Over Water family)
   ctx.beginPath();
-  ctx.roundRect(2.4, 3.0, 19.2, 18.0, 4.6);
-  ctx.fillStyle = '#bae6fd';
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
+  ctx.roundRect(1.8, 16.8, 20.4, 5.2, 2.6);
+  ctx.fillStyle = '#0ea5e9'; ctx.fill();
+  ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 0.9; ctx.stroke();
 
-  // Far horizon tree line
-  ctx.beginPath();
-  ctx.moveTo(2.0, 9.5);
-  ctx.quadraticCurveTo(5.0, 6.2, 7.8, 7.8);
-  ctx.quadraticCurveTo(10.6, 5.6, 13.8, 7.3);
-  ctx.quadraticCurveTo(16.8, 5.8, 19.5, 7.4);
-  ctx.quadraticCurveTo(21.2, 6.8, 22.4, 9.5);
-  ctx.closePath();
-  ctx.fillStyle = '#166534';
-  ctx.fill();
+  // Fanning golden-yellow reed blades (outlined in ochre so they pop on light and dark medallions)
+  const drawBlade = (
+    x0: number, y0: number, cx1: number, cy1: number, tx: number, ty: number,
+    cx2: number, cy2: number, x1: number, y1: number, fill: string, sw: number,
+  ) => {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx1, cy1, tx, ty);
+    ctx.quadraticCurveTo(cx2, cy2, x1, y1);
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = '#a16207'; ctx.lineWidth = sw; ctx.stroke();
+  };
+  drawBlade(9.2, 17.4, 6.4, 13.0, 2.2, 9.4, 7.0, 11.2, 10.8, 17.4, '#facc15', 0.85);
+  drawBlade(14.8, 17.4, 17.6, 13.0, 21.8, 9.8, 17.0, 11.4, 13.2, 17.4, '#facc15', 0.85);
+  drawBlade(10.0, 17.4, 8.2, 11.6, 5.2, 5.4, 9.2, 9.8, 11.4, 17.4, '#fde047', 0.8);
+  drawBlade(14.0, 17.4, 15.8, 11.8, 18.8, 6.0, 14.8, 10.2, 12.6, 17.4, '#fde047', 0.8);
 
-  // Far steppe bank + dense far-shore reed wall (как на локации Старица Чиганак)
-  ctx.fillStyle = '#84cc16';
-  ctx.fillRect(2.0, 8.8, 20.4, 2.8);
-  ctx.fillStyle = '#15803d';
-  ctx.fillRect(2.0, 10.1, 20.4, 2.0);
-  ctx.beginPath();
-  for (let rx = 3.2; rx <= 20.8; rx += 2.2) {
-    ctx.moveTo(rx, 11.8);
-    ctx.lineTo(rx + 0.5, 8.6 + (Math.round(rx) % 2) * 0.8);
+  // Three golden reed stalks supporting the cattail heads
+  const stalks: readonly [number, number, number, number, string, number, number][] = [
+    [10.6, 17.4, 7.4, 6.2, '#facc15', 2.1, 1.1],
+    [12.0, 17.4, 12.0, 2.6, '#fde047', 2.3, 1.2],
+    [13.4, 17.4, 16.6, 6.8, '#facc15', 2.1, 1.1],
+  ];
+  for (const [x0, y0, x1, y1, color, ow, iw] of stalks) {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    ctx.strokeStyle = '#a16207'; ctx.lineWidth = ow; ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = iw; ctx.stroke();
   }
-  ctx.strokeStyle = '#22c55e';
-  ctx.lineWidth = 1.05;
-  ctx.stroke();
 
-  // Calm wide oxbow water + soft reflections
-  ctx.fillStyle = '#0ea5e9';
-  ctx.fillRect(2.0, 11.7, 20.4, 9.6);
-  ctx.fillStyle = '#0284c7';
-  ctx.fillRect(2.0, 11.7, 20.4, 2.4);
-  ctx.beginPath();
-  ctx.moveTo(11.4, 14.3); ctx.lineTo(18.6, 14.3);
-  ctx.moveTo(13.2, 16.5); ctx.lineTo(19.6, 16.5);
-  ctx.moveTo(11.8, 18.6); ctx.lineTo(16.8, 18.6);
-  ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 0.95; ctx.stroke();
-
-  // Iconic left-foreground reed clump + cattails dipping into the backwater
-  ctx.beginPath();
-  ctx.moveTo(3.4, 21.2); ctx.quadraticCurveTo(4.2, 15.2, 3.8, 12.2);
-  ctx.moveTo(5.1, 21.2); ctx.quadraticCurveTo(6.0, 15.5, 6.7, 12.4);
-  ctx.moveTo(6.6, 21.2); ctx.quadraticCurveTo(8.0, 16.2, 9.6, 13.6);
-  ctx.moveTo(4.4, 21.2); ctx.quadraticCurveTo(7.0, 17.5, 10.2, 16.2);
-  ctx.strokeStyle = '#15803d'; ctx.lineWidth = 1.5; ctx.stroke();
+  // Flanking tilted cattails + tall central cattail with sunlit amber highlight
+  const drawSideCattail = (x0: number, y0: number, x1: number, y1: number, gx0: number, gy0: number, gx1: number, gy1: number) => {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    ctx.strokeStyle = '#451a03'; ctx.lineWidth = 3.7; ctx.stroke();
+    ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx1, gy1);
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 0.8; ctx.stroke();
+  };
+  drawSideCattail(8.5, 11.2, 7.6, 7.9, 8.1, 10.5, 7.5, 8.4);
 
   ctx.beginPath();
-  ctx.moveTo(4.1, 21.2); ctx.quadraticCurveTo(4.9, 16.2, 5.4, 13.4);
-  ctx.moveTo(5.8, 21.2); ctx.quadraticCurveTo(7.2, 16.8, 8.6, 14.4);
-  ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 1.0; ctx.stroke();
-
-  // Two tiny cattail heads on the reeds
+  ctx.roundRect(10.35, 4.6, 3.3, 6.4, 1.65);
+  ctx.fillStyle = '#92400e'; ctx.fill();
+  ctx.strokeStyle = '#451a03'; ctx.lineWidth = 0.85; ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(6.5, 13.5); ctx.lineTo(6.8, 12.2);
-  ctx.moveTo(8.9, 14.6); ctx.lineTo(9.5, 13.5);
-  ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.7; ctx.stroke();
-  ctx.restore();
+  ctx.roundRect(11.1, 5.5, 0.95, 4.5, 0.48);
+  ctx.fillStyle = '#f59e0b'; ctx.fill();
+
+  drawSideCattail(15.6, 11.5, 16.4, 8.4, 15.9, 10.8, 16.4, 8.9);
+
+  // Water surface collar & crisp wave highlight
+  ctx.beginPath();
+  ctx.moveTo(6.0, 17.2); ctx.quadraticCurveTo(12.0, 16.4, 18.0, 17.2);
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.2; ctx.stroke();
 
   ctx.beginPath();
-  ctx.roundRect(2.4, 3.0, 19.2, 18.0, 4.6);
-  ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.0; ctx.stroke();
+  ctx.moveTo(4.6, 19.2);
+  ctx.quadraticCurveTo(8.3, 18.2, 12.0, 19.2);
+  ctx.quadraticCurveTo(15.7, 20.2, 19.4, 19.2);
+  ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.3; ctx.stroke();
   ctx.restore();
 }

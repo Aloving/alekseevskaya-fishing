@@ -8,6 +8,24 @@ import { isAssetPreloaded } from '../renderer/assetPreloader';
 import { renderBaitVisualByMeta } from './hud/baitPlateArt';
 import { renderRigPartSvg } from './rigPartsArt';
 
+export function renderPhotoArtFrame(params: {
+  readonly src: string;
+  readonly alt: string;
+  readonly frameClass: string;
+  readonly imgClass: string;
+  readonly fallbackSvg: string;
+}): string {
+  const { src, alt, frameClass, imgClass, fallbackSvg } = params;
+  const loaded = isAssetPreloaded(src);
+  const safeAlt = alt.replace(/"/g, '&quot;');
+  const loadedCls = loaded ? ' is-loaded' : '';
+  const decoding = loaded ? 'sync' : 'async';
+  return `<div class="af-art-frame ${frameClass}${loadedCls}">` +
+    `<div class="af-art-fallback" aria-hidden="true">${fallbackSvg}</div>` +
+    `<img class="af-art-photo ${imgClass}" src="${src}" data-af-asset="${src}" alt="${safeAlt}" decoding="${decoding}" onload="this.parentElement&&this.parentElement.classList.add('is-loaded')" onerror="this.parentElement&&this.parentElement.classList.add('is-error')" />` +
+    `</div>`;
+}
+
 export function renderShopItemArt(
   category: ItemCategory,
   itemId: string,
@@ -20,12 +38,13 @@ export function renderShopItemArt(
 
   const fallbackSvg = renderShopItemSvg(category, itemId);
   if (image) {
-    const loadedCls = isAssetPreloaded(image) ? ' is-loaded' : '';
-    const alt = (name ?? itemId).replace(/"/g, '&quot;');
-    return `<div class="af-art-frame af-art-frame--shop${loadedCls}">` +
-      `<div class="af-art-placeholder" aria-hidden="true">${fallbackSvg}</div>` +
-      `<img class="af-art-photo af-shop-art-img" src="${image}" alt="${alt}" decoding="async" onload="this.parentElement&&this.parentElement.classList.add('is-loaded')" />` +
-      `</div>`;
+    return renderPhotoArtFrame({
+      src: image,
+      alt: name ?? itemId,
+      frameClass: 'af-art-frame--shop',
+      imgClass: 'af-shop-art-img',
+      fallbackSvg,
+    });
   }
 
   return fallbackSvg;

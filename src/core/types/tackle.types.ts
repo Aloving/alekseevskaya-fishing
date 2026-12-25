@@ -6,6 +6,8 @@ export type RodAction = 'stiff_bamboo' | 'slow' | 'medium' | 'fast';
 export type FeederMountType = 'sliding' | 'paternoster' | 'inline' | 'method';
 export type LureSubType = 'silicone' | 'metal' | 'wobbler';
 
+export type BaitSize = 'small' | 'medium' | 'large' | 'xlarge';
+
 export type BaitCategory =
   | 'dough'
   | 'worm'
@@ -154,6 +156,7 @@ export interface BaitDef {
   readonly name: string;
   readonly image?: string;
   readonly category: BaitCategory;
+  readonly baitSize?: BaitSize;
   readonly isOrganic: boolean;
   readonly packQty: number;
   readonly shelfLifeGameHours?: number;
@@ -162,6 +165,8 @@ export interface BaitDef {
   readonly castRangeMult?: number;
   readonly snagFactor?: number;
   readonly speciesBonus?: Readonly<Record<string, number>>;
+  readonly trophyBias?: number;
+  readonly speciesTrophyBias?: Readonly<Record<string, number>>;
   readonly desc?: string;
   readonly price: number;
 }
@@ -184,6 +189,9 @@ export interface GroundbaitFlavorDef {
   readonly radiusAdd: number;
   readonly durationAddHours: number;
   readonly targetSpecies: readonly string[];
+  readonly synergyBaits?: readonly string[];
+  readonly trophyBiasAdd?: number;
+  readonly desc?: string;
 }
 
 export interface FoodOrCampDef {
@@ -208,15 +216,30 @@ export interface CabinUpgradeDef {
   readonly ownedByDefault?: boolean;
 }
 
-export interface DailyStarterKitDef {
-  readonly cooldownMode: string;
+export type DailyStarterKitId = 'float' | 'feeder';
+
+export interface DailyStarterKitItemEntry {
+  readonly category: ItemCategory;
+  readonly id: string;
+  readonly qty: number;
+}
+
+export interface DailyStarterKitPresetDef {
+  readonly id: DailyStarterKitId;
+  readonly name: string;
+  readonly shortLabel: string;
   readonly description: string;
   readonly grantRodIfNoneWorking: RodDef;
-  readonly guaranteedItems: readonly {
-    readonly category: ItemCategory;
-    readonly id: string;
-    readonly qty: number;
-  }[];
+  readonly guaranteedItems: readonly DailyStarterKitItemEntry[];
+}
+
+export interface DailyStarterKitDef {
+  readonly cooldownMode: string;
+  readonly defaultKitId?: DailyStarterKitId;
+  readonly description: string;
+  readonly grantRodIfNoneWorking: RodDef;
+  readonly guaranteedItems: readonly DailyStarterKitItemEntry[];
+  readonly kits?: readonly DailyStarterKitPresetDef[];
 }
 
 export interface ShopCatalog {

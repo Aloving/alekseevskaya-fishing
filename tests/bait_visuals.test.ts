@@ -33,6 +33,13 @@ describe('Visuals & Data-Driven Assets', () => {
       catalogs.shop.dailyStarterKit.grantRodIfNoneWorking.image,
       'dailyStarterKit:rod',
     );
+    expect(catalogs.shop.dailyStarterKit.kits?.length).toBe(2);
+    for (const kit of catalogs.shop.dailyStarterKit.kits ?? []) {
+      assertPublicAssetExists(
+        kit.grantRodIfNoneWorking.image,
+        `dailyStarterKit:${kit.id}:rod`,
+      );
+    }
     for (const rod of catalogs.shop.rods) {
       assertPublicAssetExists(rod.image, `rod:${rod.id}`);
       expect(renderShopItemArt('rod', rod.id, rod.image, rod.name)).toContain(rod.image!);

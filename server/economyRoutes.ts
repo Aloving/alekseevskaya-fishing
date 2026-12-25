@@ -412,8 +412,14 @@ export async function handleEconomyRoute(
 
   if (action === 'daily-kit') {
     const simDay = Number(body['simDay'] ?? 1);
+    const rawKitId = body['kitId'];
+    if (rawKitId !== undefined && typeof rawKitId !== 'string') {
+      sendJson(res, 400, { ok: false, error: 'INVALID_KIT' });
+      return true;
+    }
+    const kitId = typeof rawKitId === 'string' && rawKitId.trim() ? rawKitId.trim() : undefined;
     const result = await store.runEconomyMutation(sessionId, (eco) => {
-      const r = applyServerClaimDailyKit(eco, simDay);
+      const r = applyServerClaimDailyKit(eco, simDay, kitId);
       return r.ok
         ? {
             result: r,
@@ -421,7 +427,7 @@ export async function handleEconomyRoute(
               txType: 'daily_kit',
               moneyDelta: 0,
               moneyAfter: r.economy.money,
-              details: { simDay, grantedRod: r.grantedRod },
+              details: { simDay, kitId: r.kitId, grantedRod: r.grantedRod },
             },
           }
         : { result: r };

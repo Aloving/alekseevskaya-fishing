@@ -375,12 +375,30 @@ describe('Economy Security Audit & Anti-Tamper Enforcement', () => {
     expect(dupUpg.ok).toBe(false);
     if (!dupUpg.ok) expect(dupUpg.reason).toBe('ALREADY_OWNED');
 
-    // 5. Daily starter kit enforced server-side
-    const kit1 = await manager.economy.claimDailyKit(state);
+    // 5. Daily starter kit (float or feeder) enforced server-side with shared 1/day cooldown
+    const kit1 = await manager.economy.claimDailyKit(state, 'feeder');
     expect(kit1.ok).toBe(true);
-    const kit2 = await manager.economy.claimDailyKit(state);
+    if (kit1.ok) {
+      expect(kit1.kitId).toBe('feeder');
+      expect(kit1.grantedRod).toBe(true);
+    }
+    expect(state.inventory.some((i) => i.category === 'rod' && i.itemId === 'rod_feeder_free')).toBe(true);
+    expect(state.inventory.some((i) => i.category === 'feeder_weight' && i.itemId === 'feeder_spring_40')).toBe(true);
+    expect(state.rigSlots[1].rodInstanceId).toBeTruthy();
+    expect(state.rigSlots[1].rigMode).toBe('feeder');
+
+    const kit2 = await manager.economy.claimDailyKit(state, 'float');
     expect(kit2.ok).toBe(false);
     if (!kit2.ok) expect(kit2.reason).toBe('COOLDOWN_ACTIVE');
+
+    // Next day: can choose float kit
+    state.player.simDay += 1;
+    const kit3 = await manager.economy.claimDailyKit(state, 'float');
+    expect(kit3.ok).toBe(true);
+    if (kit3.ok) {
+      expect(kit3.kitId).toBe('float');
+      expect(kit3.grantedRod).toBe(false);
+    }
   });
 
   it('fails closed on /api/admin/sessions/:id/grant when ADMIN_TOKEN is unset and requires valid token when set', async () => {

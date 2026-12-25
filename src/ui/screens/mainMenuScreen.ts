@@ -7,6 +7,15 @@ import type { GameState } from '../../core/types';
 import type { SessionStatusSnapshot } from '../../session/sessionManager';
 import type { UpdatesSnapshot } from '../../session/updatesClient';
 import { renderCossacksCaricatureSvg } from '../cossacksArt';
+import {
+  MENU_HOOK_SVG,
+  MENU_ICON_ADMIN_SVG,
+  MENU_ICON_PROFILE_SVG,
+  MENU_ICON_UPDATES_SVG,
+  MENU_ICON_WALLET_SVG,
+  MENU_TILE_ICONS,
+  type MenuTileIconKey,
+} from './mainMenuIcons';
 
 export interface MainMenuCallbacks {
   readonly onOpenMap: () => void;
@@ -23,7 +32,7 @@ export interface MainMenuCallbacks {
 }
 
 interface MenuTileDef {
-  readonly icon: string;
+  readonly iconKey: MenuTileIconKey;
   readonly label: string;
   readonly hint: string;
   readonly xPct: number;
@@ -35,12 +44,6 @@ interface MenuTileDef {
   readonly action?: () => void;
 }
 
-const HOOK_SVG = `<svg viewBox="0 0 64 78" width="54" height="64" fill="none">
-  <path d="M40 10 C40 36, 40 52, 26 56 C14 59, 10 46, 17 38 L22 43" stroke="#facc15" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="40" cy="8" r="4.5" stroke="#facc15" stroke-width="3.5"/>
-  <path d="M30 22 C44 26, 48 42, 34 52 C24 60, 14 54, 16 42" stroke="#eab308" stroke-width="2.2" opacity="0.65"/>
-</svg>`;
-
 export class MainMenuScreen {
   readonly element: HTMLElement;
   private readonly walletAmt: HTMLElement;
@@ -48,6 +51,7 @@ export class MainMenuScreen {
   private readonly updatesDotEl: HTMLElement;
   private readonly profileBtn: HTMLButtonElement;
   private readonly profileNameEl: HTMLElement;
+  private readonly profileBadgeEl: HTMLElement;
   private readonly syncDotEl: HTMLElement;
   private readonly hintLabel: HTMLElement;
   private readonly tileEntries: Array<{ def: MenuTileDef; el: HTMLButtonElement }> = [];
@@ -65,7 +69,7 @@ export class MainMenuScreen {
     const brand = document.createElement('div');
     brand.className = 'af-menu-brand';
     brand.innerHTML = `
-      ${HOOK_SVG}
+      ${MENU_HOOK_SVG}
       <div>
         <h1 class="af-menu-title">АЛЕКСЕЕВСКАЯ<br/><span>РЫБАЛКА</span></h1>
       </div>
@@ -78,9 +82,10 @@ export class MainMenuScreen {
     this.updatesBtn = document.createElement('button');
     this.updatesBtn.type = 'button';
     this.updatesBtn.className = 'af-updates-pill';
+    this.updatesBtn.innerHTML = `${MENU_ICON_UPDATES_SVG}<span>Обновления</span>`;
     this.updatesDotEl = document.createElement('span');
     this.updatesDotEl.className = 'af-unread-dot';
-    this.updatesBtn.append(document.createTextNode('📋 Обновления'), this.updatesDotEl);
+    this.updatesBtn.append(this.updatesDotEl);
     const showUpdatesHint = () => {
       this.hintLabel.textContent = 'Доска обновлений клуба: патчи, баланс и события от администрации';
     };
@@ -90,10 +95,13 @@ export class MainMenuScreen {
 
     this.profileBtn = document.createElement('button');
     this.profileBtn.className = 'af-profile-pill';
+    this.profileBtn.innerHTML = MENU_ICON_PROFILE_SVG;
     this.syncDotEl = document.createElement('span');
     this.syncDotEl.className = 'af-sync-dot';
     this.profileNameEl = document.createElement('span');
-    this.profileBtn.append(document.createTextNode('👤 '), this.profileNameEl, this.syncDotEl);
+    this.profileBadgeEl = document.createElement('span');
+    this.profileBadgeEl.className = 'af-profile-badge';
+    this.profileBtn.append(this.profileNameEl, this.profileBadgeEl, this.syncDotEl);
     const showProfileHint = () => {
       const s = this.latestSession;
       this.hintLabel.textContent = s
@@ -107,7 +115,10 @@ export class MainMenuScreen {
     const wallet = document.createElement('div');
     wallet.className = 'af-wallet-pill';
     this.walletAmt = document.createElement('span');
-    wallet.append(this.walletAmt, document.createTextNode(' 👛'));
+    const walletIco = document.createElement('span');
+    walletIco.className = 'af-pill-ico-wrap';
+    walletIco.innerHTML = MENU_ICON_WALLET_SVG;
+    wallet.append(this.walletAmt, walletIco);
     topRight.append(this.updatesBtn, this.profileBtn, wallet);
     top.append(brand, topRight);
 
@@ -115,14 +126,14 @@ export class MainMenuScreen {
     arc.className = 'af-menu-arc';
 
     const tiles: readonly MenuTileDef[] = [
-      { icon: '🧭', label: 'Водоёмы', hint: 'Карта станицы Алексеевской и выбор водоёма', xPct: 50, yPct: 16, guestXPct: 50, guestYPct: 16, action: cb.onOpenMap },
-      { icon: '🐟', label: 'Трофеи', hint: 'Садок, личные рекорды и 14 видов рыб', xPct: 24, yPct: 30, guestXPct: 22, guestYPct: 29, action: cb.onOpenTrophies },
-      { icon: '🏡', label: 'База', hint: 'Рыболовный клуб: магазин, продажа и домик', xPct: 76, yPct: 30, guestXPct: 78, guestYPct: 29, action: cb.onOpenBase },
-      { icon: '🎒', label: 'Рюкзак', hint: 'Снасти, сборка удилищ, еда и вода', xPct: 14, yPct: 54, guestXPct: 15, guestYPct: 58, action: cb.onOpenBackpack },
-      { icon: '🧪', label: 'Экосистема', hint: 'Редактор карт дна и песочница (админ)', xPct: 86, yPct: 54, adminOnly: true, action: cb.onOpenSandbox },
-      { icon: '👤', label: 'Игрок / Сеть', hint: 'Ник, вход, профиль и доступ к чату', xPct: 25, yPct: 77, guestXPct: 34, guestYPct: 81, action: cb.onOpenPlayerMenu ?? cb.onOpenSettings },
+      { iconKey: 'waterbodies', label: 'Водоёмы', hint: 'Карта станицы Алексеевской и выбор водоёма', xPct: 50, yPct: 16, guestXPct: 50, guestYPct: 16, action: cb.onOpenMap },
+      { iconKey: 'trophies', label: 'Трофеи', hint: 'Садок, личные рекорды и 14 видов рыб', xPct: 24, yPct: 30, guestXPct: 22, guestYPct: 29, action: cb.onOpenTrophies },
+      { iconKey: 'base', label: 'База', hint: 'Рыболовный клуб: магазин, продажа и домик', xPct: 76, yPct: 30, guestXPct: 78, guestYPct: 29, action: cb.onOpenBase },
+      { iconKey: 'backpack', label: 'Рюкзак', hint: 'Снасти, сборка удилищ, еда и вода', xPct: 14, yPct: 54, guestXPct: 15, guestYPct: 58, action: cb.onOpenBackpack },
+      { iconKey: 'ecosystem', label: 'Экосистема', hint: 'Редактор карт дна и песочница (админ)', xPct: 86, yPct: 54, adminOnly: true, action: cb.onOpenSandbox },
+      { iconKey: 'player', label: 'Игрок / Сеть', hint: 'Ник, вход, профиль и доступ к чату', xPct: 25, yPct: 77, guestXPct: 34, guestYPct: 81, action: cb.onOpenPlayerMenu ?? cb.onOpenSettings },
       {
-        icon: '💾',
+        iconKey: 'save',
         label: 'Сохранить',
         hint: 'Сохранить прогресс локально и в облако',
         xPct: 75,
@@ -131,22 +142,34 @@ export class MainMenuScreen {
         guestYPct: 58,
         action: () => {
           cb.onSaveGame();
-          this.hintLabel.textContent = '💾 Прогресс сохранён!';
+          this.hintLabel.textContent = '✓ Прогресс сохранён!';
         },
       },
-      { icon: '🎣', label: cb.onExit ? 'Выход' : 'На рыбалку', hint: cb.onExit ? 'Вернуться к глобусу Lemon Boards' : 'Сразу на берег выбранного водоёма', xPct: 50, yPct: 83, guestXPct: 66, guestYPct: 81, action: cb.onExit ?? cb.onContinueFishing },
+      {
+        iconKey: cb.onExit ? 'exit' : 'fishing',
+        label: cb.onExit ? 'Выход' : 'На рыбалку',
+        hint: cb.onExit ? 'Вернуться к глобусу Lemon Boards' : 'Сразу на берег выбранного водоёма',
+        xPct: 50,
+        yPct: 83,
+        guestXPct: 66,
+        guestYPct: 81,
+        action: cb.onExit ?? cb.onContinueFishing,
+      },
     ];
 
     for (const t of tiles) {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = t.locked ? 'af-wood-tile locked' : 'af-wood-tile';
-      btn.innerHTML = `<span class="af-wood-tile-ico">${t.icon}</span><span class="af-wood-tile-lbl">${t.label}</span>`;
+      btn.innerHTML =
+        `<span class="af-wood-tile-ico">${MENU_TILE_ICONS[t.iconKey]}</span>` +
+        `<span class="af-wood-tile-lbl">${t.label}</span>`;
       const showTileHint = () => { this.hintLabel.textContent = t.hint; };
       btn.onmouseenter = showTileHint;
       btn.onfocus = showTileHint;
       btn.onclick = () => {
         if (t.locked) {
-          this.hintLabel.textContent = '🔒 Сетевая игра пока недоступна';
+          this.hintLabel.textContent = 'Сетевая игра пока недоступна';
           return;
         }
         t.action?.();
@@ -210,8 +233,12 @@ export class MainMenuScreen {
     this.walletAmt.textContent = `${state.player.money} ₽`;
     const isAdmin = Boolean(session?.isAdmin);
     this.applyTileLayout(isAdmin);
-    const badge = isAdmin ? ' 👑' : session?.isRegistered ? ' ✓' : '';
-    this.profileNameEl.textContent = `${state.player.name || session?.playerName || 'Рыбак'}${badge}`;
+    this.profileNameEl.textContent = state.player.name || session?.playerName || 'Рыбак';
+    if (isAdmin) {
+      this.profileBadgeEl.innerHTML = MENU_ICON_ADMIN_SVG;
+    } else {
+      this.profileBadgeEl.textContent = session?.isRegistered ? '✓' : '';
+    }
     if (typeof onlineCount === 'number') {
       this.profileBtn.title = `Онлайн на сервере: ${onlineCount} · Нажмите для меню игрока`;
     }

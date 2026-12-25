@@ -63,7 +63,7 @@ describe('map view helpers', () => {
     const oxbowIcon = getNodeListIconHtml(oxbow);
     expect(oxbowIcon).toContain('<svg');
     expect(oxbowIcon).toContain('#0ea5e9');
-    expect(oxbowIcon).toContain('#15803d');
+    expect(oxbowIcon).toContain('#facc15');
 
     const os1Icon = getNodeListIconHtml(ostroluchka1);
     expect(os1Icon).toContain('<svg');

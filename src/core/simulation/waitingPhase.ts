@@ -2,7 +2,7 @@
  * Waiting-phase bite generation for a single cast rod slot (Single Responsibility).
  */
 import { sampleBathymetry } from '../bathymetry';
-import { evaluateSpotSpeciesRates } from '../ecology';
+import { evaluateSpotSpeciesRates, getBaitSizeTrophyBias } from '../ecology';
 import {
   computeRigStrengths,
   findBaitDef,
@@ -63,6 +63,7 @@ export function stepWaitingSlot(params: {
     currentSimHours,
     currentStrength: baked.currentStrength,
     weather: state.weather,
+    groundbaitFlavors: catalogs.shop.groundbaitFlavors,
     rigModifiers: {
       lineVisibilityMult: strengths.lineVisibilityMult,
       shynessReduction: (strengths.floatDef?.shynessReduction ?? 0) + mountShyness,
@@ -119,15 +120,21 @@ export function stepWaitingSlot(params: {
   const sp = pickedId ? catalogs.speciesMap[pickedId] : null;
   if (!sp) return events;
 
+  const pickedRate = rates.find((r) => r.speciesId === sp.id);
   const methodBias =
     strengths.rigType === 'feeder'
       ? (strengths.feederWeightDef?.trophyBias ?? 0) + (strengths.feederMount === 'method' ? 0.14 : 0)
       : 0;
+  const baitTrophyBias =
+    getBaitSizeTrophyBias(baitDef) +
+    (baitDef.trophyBias ?? 0) +
+    (baitDef.speciesTrophyBias?.[sp.id] ?? 0) +
+    (pickedRate?.trophyBiasBonus ?? 0);
   const cand = pickCandidateFishForSpecies(
     eco, sp, baitDef.category, rs.castX, rs.castY,
     sample.inShelter || methodBias > 0,
     (sample.nearSnag?.trophyWeightBonus ?? 0) + methodBias,
-    rng, { hookSize: hookDef?.size, maxSafeWeightKg },
+    rng, { hookSize: hookDef?.size, maxSafeWeightKg, baitTrophyBias },
   );
   if (!cand) return events;
 

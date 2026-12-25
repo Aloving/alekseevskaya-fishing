@@ -5,6 +5,7 @@ import type {
   BaitCategory,
   BottomFeature,
   DistanceSizeProfile,
+  NicheKeyDef,
   Snag3D,
   SpeciesZone,
   SubstrateType,
@@ -35,6 +36,7 @@ export interface BakedBathymetry {
   readonly features: readonly BottomFeature[];
   readonly snags: readonly Snag3D[];
   readonly speciesZones: readonly SpeciesZone[];
+  readonly nicheKeys?: readonly NicheKeyDef[];
   readonly distanceSizeProfile?: DistanceSizeProfile;
   readonly currentStrength: number;
 }
@@ -52,6 +54,7 @@ export interface BathymetrySample {
   readonly inShelter: boolean;
   readonly shelterBonus: number;
   readonly zoneSpeciesMultipliers?: Readonly<Record<string, number>>;
+  readonly activeNicheKeys?: readonly NicheKeyDef[];
   readonly tactileLog: string;
 }
 
@@ -87,6 +90,8 @@ export interface ChumPatch {
   durationGameHours: number;
   baseBonus: number;
   targetSpecies: readonly string[];
+  flavorId?: string | null;
+  additiveBaitId?: string | null;
 }
 
 export interface CohortState {

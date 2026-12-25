@@ -1,7 +1,8 @@
 {
   "dailyStarterKit": {
     "cooldownMode": "once_per_day",
-    "description": "Бесплатный базовый запас рыбака (1 раз в день). Исключает софт-лок при обрыве всех снастей.",
+    "defaultKitId": "float",
+    "description": "Бесплатный базовый запас рыбака (1 раз в день — на выбор набор поплавочника или фидериста). Исключает софт-лок при обрыве всех снастей.",
     "grantRodIfNoneWorking": {
       "id": "rod_bamboo_free",
       "name": "Простая ореховая / бамбуковая удочка 3.5 м",
@@ -27,6 +28,73 @@
       { "category": "bait", "id": "worm", "qty": 15 },
       { "category": "groundbait", "id": "gb_breadcrumbs", "qty": 1 },
       { "category": "food", "id": "food_bread_tea", "qty": 1 }
+    ],
+    "kits": [
+      {
+        "id": "float",
+        "name": "Набор поплавочника",
+        "shortLabel": "Поплавочник",
+        "description": "Классический базовый комплект для поплавочной ловли у берега и камыша.",
+        "grantRodIfNoneWorking": {
+          "id": "rod_bamboo_free",
+          "name": "Простая ореховая / бамбуковая удочка 3.5 м",
+          "type": "float",
+          "supportedRigs": ["float", "feeder"],
+          "maxLoadKg": 3.0,
+          "lengthMeters": 3.5,
+          "castRangeMeters": 11.5,
+          "durability": 1.0,
+          "action": "stiff_bamboo",
+          "shockAbsorption": 0.04,
+          "sensitivity": 0.78,
+          "castAccuracy": 0.84,
+          "wearResistance": 0.7,
+          "price": 0,
+          "image": "./assets/shop/rod_bamboo_old.jpg"
+        },
+        "guaranteedItems": [
+          { "category": "line", "id": "line_klinskaya_018", "qty": 1 },
+          { "category": "float", "id": "float_quill", "qty": 1 },
+          { "category": "hook", "id": "hook_simple_10", "qty": 3 },
+          { "category": "bait", "id": "bread", "qty": 15 },
+          { "category": "bait", "id": "worm", "qty": 15 },
+          { "category": "groundbait", "id": "gb_breadcrumbs", "qty": 1 },
+          { "category": "food", "id": "food_bread_tea", "qty": 1 }
+        ]
+      },
+      {
+        "id": "feeder",
+        "name": "Набор фидериста",
+        "shortLabel": "Фидерист",
+        "description": "Базовый донный комплект с кормушкой, колокольчиком и фидерными крючками для ловли со дна.",
+        "grantRodIfNoneWorking": {
+          "id": "rod_feeder_free",
+          "name": "Простая донка-фидер 3.0 м (базовая)",
+          "type": "feeder",
+          "supportedRigs": ["feeder"],
+          "maxLoadKg": 5.2,
+          "lengthMeters": 3.0,
+          "castRangeMeters": 24.0,
+          "durability": 1.0,
+          "action": "slow",
+          "shockAbsorption": 0.12,
+          "sensitivity": 0.88,
+          "castAccuracy": 0.86,
+          "wearResistance": 0.75,
+          "price": 0,
+          "image": "./assets/shop/rod_mikado_feeder_360.jpg"
+        },
+        "guaranteedItems": [
+          { "category": "line", "id": "line_klinskaya_022", "qty": 1 },
+          { "category": "feeder_weight", "id": "feeder_spring_40", "qty": 1 },
+          { "category": "bite_alarm", "id": "alarm_bell_single", "qty": 1 },
+          { "category": "hook", "id": "hook_feeder_8", "qty": 2 },
+          { "category": "bait", "id": "maggot", "qty": 15 },
+          { "category": "bait", "id": "pearl_barley", "qty": 15 },
+          { "category": "groundbait", "id": "gb_breadcrumbs", "qty": 1 },
+          { "category": "food", "id": "food_bread_tea", "qty": 1 }
+        ]
+      }
     ]
   },
   "rods": [
@@ -850,6 +918,7 @@
       "id": "bread",
       "name": "Хлебный мякиш",
       "category": "dough",
+      "baitSize": "small",
       "isOrganic": true,
       "packQty": 30,
       "price": 20,
@@ -860,6 +929,7 @@
       "name": "Перловка запаренная",
       "image": "./assets/baits/pearl_barley.jpg",
       "category": "dough",
+      "baitSize": "small",
       "isOrganic": true,
       "packQty": 30,
       "price": 30
@@ -868,6 +938,7 @@
       "id": "mastyrka",
       "name": "Мастырка гороховая",
       "category": "dough",
+      "baitSize": "medium",
       "isOrganic": true,
       "packQty": 25,
       "price": 45,
@@ -878,8 +949,14 @@
       "name": "Творожное тесто (на линя)",
       "image": "./assets/baits/curd_dough.jpg",
       "category": "dough",
+      "baitSize": "medium",
       "isOrganic": true,
       "packQty": 20,
+      "speciesTrophyBias": {
+        "tench": 0.16,
+        "crucian": 0.08
+      },
+      "desc": "Нежная творожная насадка с лёгким молочным запахом: отлично собирает крупного линя и карася у кувшинок.",
       "price": 60
     },
     {
@@ -887,16 +964,28 @@
       "name": "Горох пареный",
       "image": "./assets/baits/pea.jpg",
       "category": "dough",
+      "baitSize": "large",
       "isOrganic": true,
       "packQty": 25,
+      "speciesTrophyBias": {
+        "ide": 0.14,
+        "bream": 0.12,
+        "carp": 0.12
+      },
+      "desc": "Крупная пареная горошина отсекает уклейку и мелочь — целенаправленно ждёт язя, леща и сазана.",
       "price": 40
     },
     {
       "id": "corn",
       "name": "Кукуруза сладкая",
       "category": "dough",
+      "baitSize": "medium",
       "isOrganic": true,
       "packQty": 30,
+      "speciesTrophyBias": {
+        "carp": 0.14,
+        "ide": 0.08
+      },
       "price": 55,
       "image": "./assets/baits/corn.jpg"
     },
@@ -904,8 +993,10 @@
       "id": "worm",
       "name": "Червь навозный",
       "category": "worm",
+      "baitSize": "medium",
       "isOrganic": true,
       "packQty": 30,
+      "desc": "Классическая универсальная наживка: клюёт почти любая рыба, но частый прилов мелочи и окуня.",
       "price": 40,
       "image": "./assets/baits/worm.jpg"
     },
@@ -913,8 +1004,15 @@
       "id": "nightcrawler",
       "name": "Выползок крупный",
       "category": "worm",
+      "baitSize": "xlarge",
       "isOrganic": true,
       "packQty": 15,
+      "speciesTrophyBias": {
+        "catfish": 0.22,
+        "burbot": 0.18,
+        "bream": 0.1
+      },
+      "desc": "Толстый ночной выползок: мелочи не по зубам, зато в омутах его жадно берет крупный сом и налим.",
       "price": 85,
       "image": "./assets/baits/nightcrawler.jpg"
     },
@@ -922,6 +1020,7 @@
       "id": "maggot",
       "name": "Опарыш",
       "category": "larva",
+      "baitSize": "small",
       "isOrganic": true,
       "packQty": 40,
       "price": 45,
@@ -931,17 +1030,40 @@
       "id": "bloodworm",
       "name": "Мотыль",
       "category": "larva",
+      "baitSize": "small",
       "isOrganic": true,
       "packQty": 40,
       "price": 65,
       "image": "./assets/baits/bloodworm.jpg"
     },
     {
+      "id": "bark_beetle_larva",
+      "name": "Личинка короеда",
+      "category": "larva",
+      "baitSize": "large",
+      "isOrganic": true,
+      "packQty": 25,
+      "trophyBias": 0.06,
+      "speciesTrophyBias": {
+        "rudd": 0.26,
+        "ide": 0.1,
+        "chub": 0.08
+      },
+      "desc": "Жирная белая личинка из-под коры старых ив и сосен. Отсекает мелкий прилов и особенно любима крупной осторожной белой рыбой.",
+      "price": 75,
+      "image": "./assets/baits/bark_beetle_larva.jpg"
+    },
+    {
       "id": "grasshopper",
       "name": "Кузнечик",
       "category": "insect",
+      "baitSize": "medium",
       "isOrganic": true,
       "packQty": 20,
+      "speciesTrophyBias": {
+        "chub": 0.12,
+        "rudd": 0.1
+      },
       "price": 75,
       "image": "./assets/baits/grasshopper.jpg"
     },
@@ -949,8 +1071,14 @@
       "id": "may_beetle",
       "name": "Майский жук",
       "category": "insect",
+      "baitSize": "large",
       "isOrganic": true,
       "packQty": 15,
+      "speciesTrophyBias": {
+        "chub": 0.24,
+        "ide": 0.14
+      },
+      "desc": "Крупный майский хрущ: мелочь не трогает, зато с переката и из-под кустов на него выходит матёрый голавль и язь.",
       "price": 95,
       "image": "./assets/baits/may_beetle.jpg"
     },
@@ -958,8 +1086,14 @@
       "id": "boilie_sweet",
       "name": "Бойл медовый / клубника 14 мм",
       "category": "boilie",
+      "baitSize": "xlarge",
       "isOrganic": true,
       "packQty": 20,
+      "speciesTrophyBias": {
+        "carp": 0.24,
+        "bream": 0.1
+      },
+      "desc": "Твёрдый 14-мм бойл: наглухо отсекает плотву и мелочь, работая прицельно на крупного карпа и сазана.",
       "price": 140,
       "image": "./assets/baits/boilie_sweet.jpg"
     },
@@ -968,18 +1102,29 @@
       "name": "Живец: Пескарь (или из садка)",
       "image": "./assets/baits/gudgeon_live.jpg",
       "category": "live_bait",
+      "baitSize": "xlarge",
       "isOrganic": true,
       "packQty": 10,
       "shelfLifeGameHours": 36,
+      "speciesTrophyBias": {
+        "zander": 0.18,
+        "catfish": 0.16,
+        "burbot": 0.14
+      },
       "price": 120
     },
     {
       "id": "bleak_live",
       "name": "Живец: Уклейка (или из садка)",
       "category": "live_bait",
+      "baitSize": "large",
       "isOrganic": true,
       "packQty": 10,
       "shelfLifeGameHours": 24,
+      "speciesTrophyBias": {
+        "zander": 0.12,
+        "pike": 0.14
+      },
       "price": 100,
       "image": "./assets/baits/bleak_live.jpg"
     },
@@ -1213,7 +1358,10 @@
       "bonusAdd": 0.12,
       "radiusAdd": 0.008,
       "durationAddHours": 0.5,
-      "targetSpecies": ["crucian", "roach", "tench", "rudd"]
+      "targetSpecies": ["crucian", "roach", "tench", "rudd"],
+      "synergyBaits": ["pearl_barley", "bread", "mastyrka"],
+      "trophyBiasAdd": 0.08,
+      "desc": "Классика поплавочника: раскрывает перловку и мастырку на карася и плотву."
     },
     {
       "id": "flavor_garlic",
@@ -1221,7 +1369,10 @@
       "bonusAdd": 0.14,
       "radiusAdd": 0.01,
       "durationAddHours": 0.5,
-      "targetSpecies": ["bream", "silver_bream", "crucian", "carp"]
+      "targetSpecies": ["bream", "silver_bream", "crucian", "carp"],
+      "synergyBaits": ["pea", "bloodworm", "worm", "mastyrka"],
+      "trophyBiasAdd": 0.12,
+      "desc": "Резкий речной аромат: собирает крупного леща и карася со дна."
     },
     {
       "id": "flavor_vanilla_honey",
@@ -1229,7 +1380,10 @@
       "bonusAdd": 0.15,
       "radiusAdd": 0.01,
       "durationAddHours": 0.5,
-      "targetSpecies": ["carp", "ide", "bream", "rudd"]
+      "targetSpecies": ["carp", "ide", "bream", "rudd"],
+      "synergyBaits": ["boilie_sweet", "corn", "bark_beetle_larva", "bread"],
+      "trophyBiasAdd": 0.12,
+      "desc": "Тёплый сладкий шлейф: усиливает клёв крупного карпа, язя и краснопёрки."
     },
     {
       "id": "flavor_dill",
@@ -1237,7 +1391,10 @@
       "bonusAdd": 0.11,
       "radiusAdd": 0.006,
       "durationAddHours": 0.75,
-      "targetSpecies": ["tench", "crucian", "chub", "roach"]
+      "targetSpecies": ["tench", "crucian", "chub", "roach"],
+      "synergyBaits": ["curd_dough", "worm", "maggot"],
+      "trophyBiasAdd": 0.11,
+      "desc": "Травяной букет для заросших окон: обожаем крупным линём и карасём."
     },
     {
       "id": "flavor_hemp",
@@ -1245,7 +1402,54 @@
       "bonusAdd": 0.13,
       "radiusAdd": 0.012,
       "durationAddHours": 0.5,
-      "targetSpecies": ["roach", "bream", "silver_bream", "bleak"]
+      "targetSpecies": ["roach", "bream", "silver_bream", "bleak"],
+      "synergyBaits": ["maggot", "bloodworm", "pearl_barley"],
+      "trophyBiasAdd": 0.09,
+      "desc": "Долго держит стаю плотвы и подлещика на закормленном столе."
+    },
+    {
+      "id": "flavor_coriander",
+      "name": "Кориандр (пряный)",
+      "bonusAdd": 0.15,
+      "radiusAdd": 0.01,
+      "durationAddHours": 0.6,
+      "targetSpecies": ["rudd", "roach", "bream", "ide"],
+      "synergyBaits": ["bark_beetle_larva", "maggot", "pearl_barley", "pea"],
+      "trophyBiasAdd": 0.15,
+      "desc": "Секретный фаворит поплавочников на крупную краснопёрку, леща и язя — особенно в паре с личинкой короеда."
+    },
+    {
+      "id": "flavor_sunflower_cake",
+      "name": "Жмых подсолнечный (макуха)",
+      "bonusAdd": 0.16,
+      "radiusAdd": 0.012,
+      "durationAddHours": 0.9,
+      "targetSpecies": ["carp", "crucian", "bream", "ide"],
+      "synergyBaits": ["corn", "pea", "mastyrka", "worm", "boilie_sweet"],
+      "trophyBiasAdd": 0.14,
+      "desc": "Густой запах жареной семечки: долго держит на точке трофейного карася-лаптя и сазана."
+    },
+    {
+      "id": "flavor_caramel_biscuit",
+      "name": "Карамель-бисквит",
+      "bonusAdd": 0.15,
+      "radiusAdd": 0.009,
+      "durationAddHours": 0.65,
+      "targetSpecies": ["carp", "bream", "rudd", "crucian"],
+      "synergyBaits": ["boilie_sweet", "corn", "bark_beetle_larva", "mastyrka"],
+      "trophyBiasAdd": 0.14,
+      "desc": "Сладкая кондитерская ароматика: подтягивает трофейного карпа и золотую краснопёрку."
+    },
+    {
+      "id": "flavor_fishmeal_krill",
+      "name": "Рыбная мука / Криль",
+      "bonusAdd": 0.14,
+      "radiusAdd": 0.011,
+      "durationAddHours": 0.8,
+      "targetSpecies": ["tench", "carp", "bream", "catfish", "burbot"],
+      "synergyBaits": ["nightcrawler", "worm", "curd_dough", "boilie_sweet"],
+      "trophyBiasAdd": 0.16,
+      "desc": "Мощный белковый аттрактант для донки: выманивает со дна трофейного сома, налима, линя и сазана."
     }
   ],
   "campingAndFood": [

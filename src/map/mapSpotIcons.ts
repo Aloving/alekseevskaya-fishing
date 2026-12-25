@@ -1,8 +1,8 @@
 /**
  * World-map spot icons for both Canvas 2D medallions and the HTML sidebar list.
  * Custom font-independent vector icons:
- * - chiganak: solid flood-protection sand dam (сплошная песчаная плотина от паводков)
- * - chiganak_oxbow: miniature of calm backwater and far-bank reeds (Старица Чиганак)
+ * - chiganak: unmistakable Chiganak dam with high reservoir and twin spillways (плотина Чиганака)
+ * - chiganak_oxbow: golden-yellow reeds and cattails rising from water (жёлтый камыш — Старица Чиганак)
  * - ostroluchka_1: leaning tree over water (дерево над водой — чистый узнаваемый силуэт)
  */
 import type { WorldNode } from '../core/types';
@@ -22,40 +22,47 @@ const SPOT_ICONS: Readonly<Record<string, string>> = {
 
 export const MAP_ICON_CHIGANAK_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
-  '<rect x="2.6" y="4.2" width="18.8" height="7.0" rx="2.4" fill="#38bdf8"/>' +
-  '<path d="M5.0 6.7 Q8.5 5.9 12.0 6.7 T19.0 6.7" fill="none" stroke="#e0f2fe" stroke-width="1.15" stroke-linecap="round"/>' +
-  '<path d="M1.8 18.8 L4.7 9.1 H19.3 L22.2 18.8 Z" fill="#f59e0b" stroke="#92400e" stroke-width="1.15" stroke-linejoin="round"/>' +
-  '<path d="M4.7 9.1 H19.3 L20.0 11.4 H4.0 Z" fill="#fde68a"/>' +
-  '<path d="M5.4 10.2 H18.6" stroke="#fef9c3" stroke-width="0.9" stroke-linecap="round"/>' +
-  '<path d="M2.6 15.8 H21.4 L22.2 18.8 H1.8 Z" fill="#d97706" opacity="0.55"/>' +
-  '<path d="M4.2 13.6 H19.8" stroke="#b45309" stroke-width="0.85" stroke-linecap="round" opacity="0.5"/>' +
-  '<circle cx="7.0" cy="13.0" r="0.8" fill="#92400e"/>' +
-  '<circle cx="11.8" cy="15.2" r="0.8" fill="#92400e"/>' +
-  '<circle cx="16.8" cy="13.2" r="0.8" fill="#92400e"/>' +
-  '<circle cx="9.2" cy="16.5" r="0.7" fill="#92400e"/>' +
-  '<circle cx="15.0" cy="16.4" r="0.7" fill="#92400e"/>' +
-  '<path d="M1.8 18.8 L4.7 9.1 H19.3 L22.2 18.8 Z" fill="none" stroke="#92400e" stroke-width="1.15" stroke-linejoin="round"/>' +
-  '<rect x="2.2" y="18.2" width="19.6" height="2.9" rx="1.4" fill="#22c55e" stroke="#15803d" stroke-width="0.85"/>' +
-  '<path d="M6.2 18.2 L5.6 16.7 M6.6 18.2 L7.2 16.9 M17.4 18.2 L16.8 16.8 M17.8 18.2 L18.5 16.9" stroke="#15803d" stroke-width="1.0" stroke-linecap="round"/>' +
+  '<rect x="2.6" y="2.6" width="18.8" height="6.4" rx="2.4" fill="#0ea5e9" stroke="#0369a1" stroke-width="0.9"/>' +
+  '<path d="M5.0 5.0 Q8.5 4.1 12.0 5.0 T19.0 5.0" fill="none" stroke="#e0f2fe" stroke-width="1.2" stroke-linecap="round"/>' +
+  '<rect x="1.8" y="16.4" width="20.4" height="5.4" rx="2.6" fill="#0ea5e9" stroke="#0369a1" stroke-width="0.9"/>' +
+  '<path d="M2.0 17.6 L3.8 7.4 H20.2 L22.0 17.6 Z" fill="#f59e0b" stroke="#78350f" stroke-width="1.15" stroke-linejoin="round"/>' +
+  '<path d="M2.4 15.2 H21.6 L22.0 17.6 H2.0 Z" fill="#d97706" opacity="0.45"/>' +
+  '<path d="M3.4 7.4 H20.6 L21.0 9.8 H3.0 Z" fill="#fde68a" stroke="#92400e" stroke-width="0.9" stroke-linejoin="round"/>' +
+  '<path d="M4.4 8.5 H19.6" stroke="#fef9c3" stroke-width="0.85" stroke-linecap="round"/>' +
+  '<path d="M6.6 9.8 H10.4 L11.1 17.8 H5.9 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="0.75"/>' +
+  '<path d="M13.6 9.8 H17.4 L18.1 17.8 H12.9 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="0.75"/>' +
+  '<path d="M7.9 10.6 L7.6 17.0 M9.2 11.4 L9.5 17.0 M14.8 10.6 L14.5 17.0 M16.1 11.4 L16.4 17.0" fill="none" stroke="#f0f9ff" stroke-width="1.15" stroke-linecap="round"/>' +
+  '<path d="M2.0 17.6 L3.8 7.4 H20.2 L22.0 17.6" fill="none" stroke="#78350f" stroke-width="1.15" stroke-linejoin="round"/>' +
+  '<circle cx="6.7" cy="17.8" r="1.55" fill="#f0f9ff"/>' +
+  '<circle cx="9.5" cy="18.1" r="1.65" fill="#f0f9ff"/>' +
+  '<circle cx="14.5" cy="18.1" r="1.65" fill="#f0f9ff"/>' +
+  '<circle cx="17.3" cy="17.8" r="1.55" fill="#f0f9ff"/>' +
+  '<path d="M4.6 20.1 Q12.0 19.3 19.4 20.1" fill="none" stroke="#bae6fd" stroke-width="1.1" stroke-linecap="round"/>' +
   '</svg>';
 
 export const MAP_ICON_OXBOW_SVG =
   '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
-  '<defs><clipPath id="af-oxbow-clip"><rect x="2.4" y="3.0" width="19.2" height="18.0" rx="4.6"/></clipPath></defs>' +
-  '<rect x="2.4" y="3.0" width="19.2" height="18.0" rx="4.6" fill="#bae6fd"/>' +
-  '<g clip-path="url(#af-oxbow-clip)">' +
-  '<path d="M2.0 9.5 Q5.0 6.2 7.8 7.8 Q10.6 5.6 13.8 7.3 Q16.8 5.8 19.5 7.4 Q21.2 6.8 22.4 9.5 Z" fill="#166534"/>' +
-  '<rect x="2.0" y="8.8" width="20.4" height="2.8" fill="#84cc16"/>' +
-  '<rect x="2.0" y="10.1" width="20.4" height="2.0" fill="#15803d"/>' +
-  '<path d="M3.2 11.8 L3.7 8.6 M5.4 11.8 L5.9 9.4 M7.6 11.8 L8.1 8.6 M9.8 11.8 L10.3 9.4 M12.0 11.8 L12.5 8.6 M14.2 11.8 L14.7 9.4 M16.4 11.8 L16.9 8.6 M18.6 11.8 L19.1 9.4 M20.8 11.8 L21.3 8.6" stroke="#22c55e" stroke-width="1.05" stroke-linecap="round"/>' +
-  '<rect x="2.0" y="11.7" width="20.4" height="9.6" fill="#0ea5e9"/>' +
-  '<rect x="2.0" y="11.7" width="20.4" height="2.4" fill="#0284c7"/>' +
-  '<path d="M11.4 14.3 H18.6 M13.2 16.5 H19.6 M11.8 18.6 H16.8" stroke="#bae6fd" stroke-width="0.95" stroke-linecap="round"/>' +
-  '<path d="M3.4 21.2 Q4.2 15.2 3.8 12.2 M5.1 21.2 Q6.0 15.5 6.7 12.4 M6.6 21.2 Q8.0 16.2 9.6 13.6 M4.4 21.2 Q7.0 17.5 10.2 16.2" fill="none" stroke="#15803d" stroke-width="1.5" stroke-linecap="round"/>' +
-  '<path d="M4.1 21.2 Q4.9 16.2 5.4 13.4 M5.8 21.2 Q7.2 16.8 8.6 14.4" fill="none" stroke="#4ade80" stroke-width="1.0" stroke-linecap="round"/>' +
-  '<path d="M6.5 13.5 L6.8 12.2 M8.9 14.6 L9.5 13.5" stroke="#78350f" stroke-width="1.7" stroke-linecap="round"/>' +
-  '</g>' +
-  '<rect x="2.4" y="3.0" width="19.2" height="18.0" rx="4.6" fill="none" stroke="#0369a1" stroke-width="1.0"/>' +
+  '<rect x="1.8" y="16.8" width="20.4" height="5.2" rx="2.6" fill="#0ea5e9" stroke="#0369a1" stroke-width="0.9"/>' +
+  '<path d="M9.2 17.4 Q6.4 13.0 2.2 9.4 Q7.0 11.2 10.8 17.4 Z" fill="#facc15" stroke="#a16207" stroke-width="0.85" stroke-linejoin="round"/>' +
+  '<path d="M14.8 17.4 Q17.6 13.0 21.8 9.8 Q17.0 11.4 13.2 17.4 Z" fill="#facc15" stroke="#a16207" stroke-width="0.85" stroke-linejoin="round"/>' +
+  '<path d="M10.0 17.4 Q8.2 11.6 5.2 5.4 Q9.2 9.8 11.4 17.4 Z" fill="#fde047" stroke="#a16207" stroke-width="0.8" stroke-linejoin="round"/>' +
+  '<path d="M14.0 17.4 Q15.8 11.8 18.8 6.0 Q14.8 10.2 12.6 17.4 Z" fill="#fde047" stroke="#a16207" stroke-width="0.8" stroke-linejoin="round"/>' +
+  '<path d="M10.6 17.4 L7.4 6.2" fill="none" stroke="#a16207" stroke-width="2.1" stroke-linecap="round"/>' +
+  '<path d="M10.6 17.4 L7.4 6.2" fill="none" stroke="#facc15" stroke-width="1.1" stroke-linecap="round"/>' +
+  '<path d="M12.0 17.4 L12.0 2.6" fill="none" stroke="#a16207" stroke-width="2.3" stroke-linecap="round"/>' +
+  '<path d="M12.0 17.4 L12.0 2.6" fill="none" stroke="#fde047" stroke-width="1.2" stroke-linecap="round"/>' +
+  '<path d="M13.4 17.4 L16.6 6.8" fill="none" stroke="#a16207" stroke-width="2.1" stroke-linecap="round"/>' +
+  '<path d="M13.4 17.4 L16.6 6.8" fill="none" stroke="#facc15" stroke-width="1.1" stroke-linecap="round"/>' +
+  '<path d="M8.5 11.2 L7.6 7.9" fill="none" stroke="#451a03" stroke-width="3.7" stroke-linecap="round"/>' +
+  '<path d="M8.5 11.2 L7.6 7.9" fill="none" stroke="#92400e" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<path d="M8.1 10.5 L7.5 8.4" fill="none" stroke="#f59e0b" stroke-width="0.8" stroke-linecap="round"/>' +
+  '<rect x="10.35" y="4.6" width="3.3" height="6.4" rx="1.65" fill="#92400e" stroke="#451a03" stroke-width="0.85"/>' +
+  '<rect x="11.1" y="5.5" width="0.95" height="4.5" rx="0.48" fill="#f59e0b"/>' +
+  '<path d="M15.6 11.5 L16.4 8.4" fill="none" stroke="#451a03" stroke-width="3.7" stroke-linecap="round"/>' +
+  '<path d="M15.6 11.5 L16.4 8.4" fill="none" stroke="#92400e" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<path d="M15.9 10.8 L16.4 8.9" fill="none" stroke="#f59e0b" stroke-width="0.8" stroke-linecap="round"/>' +
+  '<path d="M6.0 17.2 Q12.0 16.4 18.0 17.2" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-linecap="round"/>' +
+  '<path d="M4.6 19.2 Q8.3 18.2 12.0 19.2 T19.4 19.2" fill="none" stroke="#e0f2fe" stroke-width="1.3" stroke-linecap="round"/>' +
   '</svg>';
 
 export const MAP_ICON_OSTROLUCHKA1_SVG =

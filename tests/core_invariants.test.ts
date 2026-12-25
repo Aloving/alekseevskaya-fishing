@@ -16,7 +16,12 @@ import {
   getBaitMultiplier,
 } from '../src/core/ecology';
 import { createRng } from '../src/core/rng';
-import { computeEffectiveCastRange, evaluateCastTarget, stepFightPhysics } from '../src/core/simulation';
+import {
+  computeEffectiveCastRange,
+  evaluateCastTarget,
+  pickCandidateFishForSpecies,
+  stepFightPhysics,
+} from '../src/core/simulation';
 import type { HookedFish, WaterbodyConfig, WeatherState } from '../src/core/types';
 import { loadGameData } from '../src/data/catalogs';
 
@@ -124,6 +129,74 @@ describe('Core Invariants (T-01..T-10)', () => {
     expect(mMast).toBeLessThan(mMaggot);
   });
 
+  it('T-03b: Bark Beetle Larva (Личинка короеда) selectively targets strong/trophy Rudd over Worm', () => {
+    const state = createInitialGameState(catalogs, waterbodies, 77);
+    const wb = state.waterbodyConfigs['ostroluchka_1']!;
+    const eco = state.ecosystems['ostroluchka_1']!;
+    const baked = bakeBathymetry(wb);
+    const reedSample = sampleBathymetry(baked, 0.33, 0.36);
+
+    const larva = catalogs.shop.baits.find((b) => b.id === 'bark_beetle_larva')!;
+    const worm = catalogs.shop.baits.find((b) => b.id === 'worm')!;
+    const rudd = catalogs.speciesMap['rudd']!;
+    expect(larva).toBeDefined();
+    expect(larva.name).toBe('Личинка короеда');
+
+    const evalAt = (bait: typeof larva) =>
+      evaluateSpotSpeciesRates({
+        eco,
+        speciesCatalog: catalogs.species,
+        speciesMap: catalogs.speciesMap,
+        sample: reedSample,
+        hookDepthMeters: 0.8,
+        bait,
+        lineDiameterMm: 0.16,
+        simHour: 9,
+        currentSimHours: 9,
+        currentStrength: wb.currentStrength,
+        weather: calmWeather,
+      }).rates;
+
+    const larvaRates = evalAt(larva);
+    const wormRates = evalAt(worm);
+    const shareOf = (rates: typeof larvaRates, id: string) => {
+      const total = rates.reduce((s, r) => s + r.ratePerMin, 0);
+      return total > 0 ? (rates.find((r) => r.speciesId === id)?.ratePerMin ?? 0) / total : 0;
+    };
+
+    const larvaRuddRate = larvaRates.find((r) => r.speciesId === 'rudd')!.ratePerMin;
+    const wormRuddRate = wormRates.find((r) => r.speciesId === 'rudd')!.ratePerMin;
+    expect(larvaRuddRate).toBeGreaterThan(wormRuddRate * 2);
+    expect(shareOf(larvaRates, 'rudd')).toBeGreaterThan(shareOf(wormRates, 'rudd') * 2);
+    expect(shareOf(larvaRates, 'rudd')).toBeGreaterThan(0.5);
+
+    // Trophy size selectivity: bark_beetle_larva produces significantly heavier average rudd than worm
+    const baitBias = (larva.trophyBias ?? 0) + (larva.speciesTrophyBias?.['rudd'] ?? 0);
+    expect(baitBias).toBeGreaterThan(0.2);
+    const rngLarva = createRng(9001);
+    const rngWorm = createRng(9001);
+    let larvaSum = 0;
+    let wormSum = 0;
+    let larvaTrophies = 0;
+    let wormTrophies = 0;
+    for (let i = 0; i < 120; i++) {
+      const cL = pickCandidateFishForSpecies(eco, rudd, larva.category, 0.32, 0.35, false, 0, rngLarva, {
+        hookSize: 8,
+        baitTrophyBias: baitBias,
+      })!;
+      const cW = pickCandidateFishForSpecies(eco, rudd, worm.category, 0.32, 0.35, false, 0, rngWorm, {
+        hookSize: 8,
+        baitTrophyBias: 0,
+      })!;
+      larvaSum += cL.weightKg;
+      wormSum += cW.weightKg;
+      if (cL.weightKg >= rudd.trophyWeightKg) larvaTrophies++;
+      if (cW.weightKg >= rudd.trophyWeightKg) wormTrophies++;
+    }
+    expect(larvaSum / 120).toBeGreaterThan((wormSum / 120) * 1.25);
+    expect(larvaTrophies).toBeGreaterThan(wormTrophies);
+  });
+
   it('T-04: Predator Night Shift — Zander surges at night; Roach drops on open sand, preserved in reeds', () => {
     const state = createInitialGameState(catalogs, waterbodies, 42);
     const wb = state.waterbodyConfigs['ostroluchka_2']!;
@@ -206,20 +279,51 @@ describe('Core Invariants (T-01..T-10)', () => {
     );
   });
 
-  it('T-08: Daily Starter Kit — granted once per day, repeat returns COOLDOWN_ACTIVE', () => {
+  it('T-08: Daily Starter Kit — choose float or feeder once per day, shared cooldown blocks second kit', () => {
     const state = createInitialGameState(catalogs, waterbodies, 77);
-    const first = claimDailyStarterKit(state, catalogs.shop);
+    const slot0RodBefore = state.rigSlots[0].rodInstanceId;
+
+    // Day 1: claim float kit -> player already has working float rod, so consumables only
+    const first = claimDailyStarterKit(state, catalogs.shop, 'float');
     expect(first.ok).toBe(true);
-    const second = claimDailyStarterKit(state, catalogs.shop);
-    expect(second.ok).toBe(false);
-    if (!second.ok) {
-      expect(second.reason).toBe('COOLDOWN_ACTIVE');
+    if (first.ok) {
+      expect(first.kitId).toBe('float');
+      expect(first.grantedRod).toBe(false);
     }
 
-    // Next day resets cooldown
+    // Same day: neither float nor feeder kit can be claimed again
+    const repeatFloat = claimDailyStarterKit(state, catalogs.shop, 'float');
+    expect(repeatFloat.ok).toBe(false);
+    if (!repeatFloat.ok) expect(repeatFloat.reason).toBe('COOLDOWN_ACTIVE');
+
+    const repeatFeeder = claimDailyStarterKit(state, catalogs.shop, 'feeder');
+    expect(repeatFeeder.ok).toBe(false);
+    if (!repeatFeeder.ok) expect(repeatFeeder.reason).toBe('COOLDOWN_ACTIVE');
+
+    // Day 2: claim feeder kit -> grants free feeder rod (into empty slot 1) + feeder tackle
     state.player.simDay += 1;
-    const nextDay = claimDailyStarterKit(state, catalogs.shop);
-    expect(nextDay.ok).toBe(true);
+    const day2Feeder = claimDailyStarterKit(state, catalogs.shop, 'feeder');
+    expect(day2Feeder.ok).toBe(true);
+    if (day2Feeder.ok) {
+      expect(day2Feeder.kitId).toBe('feeder');
+      expect(day2Feeder.grantedRod).toBe(true);
+      expect(day2Feeder.grantedRodItemId).toBe('rod_feeder_free');
+    }
+    expect(state.rigSlots[0].rodInstanceId).toBe(slot0RodBefore);
+    expect(state.rigSlots[1].rodInstanceId).toBeTruthy();
+    expect(state.rigSlots[1].rigMode).toBe('feeder');
+    expect(state.inventory.some((i) => i.category === 'feeder_weight' && i.itemId === 'feeder_spring_40')).toBe(true);
+    expect(state.inventory.some((i) => i.category === 'bite_alarm' && i.itemId === 'alarm_bell_single')).toBe(true);
+
+    // Day 3: claiming feeder kit again does NOT grant a duplicate free feeder rod
+    state.player.simDay += 1;
+    const day3Feeder = claimDailyStarterKit(state, catalogs.shop, 'feeder');
+    expect(day3Feeder.ok).toBe(true);
+    if (day3Feeder.ok) {
+      expect(day3Feeder.grantedRod).toBe(false);
+    }
+    const freeFeederRods = state.inventory.filter((i) => i.category === 'rod' && i.itemId === 'rod_feeder_free');
+    expect(freeFeederRods.length).toBe(1);
   });
 
   it('T-09: Rest Efficiency — cabin restores to 100%, tent capped at <= 75%', () => {

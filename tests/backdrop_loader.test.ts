@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInitialGameState } from '../src/core/inventory';
 import { loadGameData } from '../src/data/catalogs';
 import {
+  hydrateArtFrames,
   isAssetPreloaded,
+  preloadTackleAssets,
   preloadWaterbodyContext,
   resetAssetPreloaderForTests,
 } from '../src/renderer/assetPreloader';
@@ -13,7 +15,9 @@ import {
   resetBackdropCacheForTests,
 } from '../src/renderer/backdropLoader';
 import { renderFishVisual } from '../src/ui/fishArt';
+import { renderBaitVisual } from '../src/ui/hud/baitPlateArt';
 import { LocationLoaderOverlay } from '../src/ui/hud/locationLoaderOverlay';
+import { renderShopItemArt } from '../src/ui/shopArt';
 
 interface FakeImgInstance {
   src: string;
@@ -218,5 +222,60 @@ describe('Waterbody Backdrop Preloader & Transition Spinner', () => {
 
     // Once preloaded, renderFishVisual marks the frame as already loaded (zero flicker)
     expect(renderFishVisual(crucian, 'crucian')).toContain('class="af-art-frame af-art-frame--fish is-loaded"');
+  });
+
+  it('preloads owned tackle without showing an SVG loading placeholder and hydrates cached DOM images synchronously', async () => {
+    const { catalogs, waterbodies } = loadGameData();
+    const state = createInitialGameState(catalogs, waterbodies, 123, 'spot_chiganak');
+    const rod = catalogs.shop.rods[0]!;
+    const bait = catalogs.shop.baits[0]!;
+
+    // Before preloading: tackle & bait frames render error-only fallback (no visible SVG loading placeholder)
+    const rodBefore = renderShopItemArt('rod', rod.id, rod.image, rod.name);
+    expect(rodBefore).not.toContain('af-art-placeholder');
+    expect(rodBefore).toContain('af-art-fallback');
+    expect(rodBefore).toContain(`data-af-asset="${rod.image!}"`);
+    expect(rodBefore).toContain('decoding="async"');
+
+    const baitBefore = renderBaitVisual(bait, 'dish');
+    expect(baitBefore).not.toContain('af-art-placeholder');
+    expect(baitBefore).toContain('af-art-fallback');
+    expect(baitBefore).toContain(`data-af-asset="${bait.image!}"`);
+
+    // Preload owned tackle assets and drain queue
+    preloadTackleAssets(state, catalogs, 'high');
+    await new Promise((r) => setTimeout(r, 40));
+    let cursor = 0;
+    while (cursor < createdImages.length) {
+      createdImages[cursor]!.onload?.();
+      cursor++;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+
+    const equippedRodInst = state.inventory.find((i) => i.instanceId === state.rigSlots[0].rodInstanceId);
+    const equippedRodDef = catalogs.shop.rods.find((r) => r.id === equippedRodInst?.itemId);
+    expect(equippedRodDef?.image).toBeTruthy();
+    expect(isAssetPreloaded(equippedRodDef!.image)).toBe(true);
+
+    // Once preloaded: frame starts loaded with synchronous decode (zero flicker / zero swap)
+    const rodAfter = renderShopItemArt('rod', equippedRodDef!.id, equippedRodDef!.image, equippedRodDef!.name);
+    expect(rodAfter).toContain('class="af-art-frame af-art-frame--shop is-loaded"');
+    expect(rodAfter).toContain('decoding="sync"');
+
+    // Synchronous DOM hydration marks already-complete cached images without waiting for async onload
+    const frameClasses = new Set<string>();
+    const fakeImg = {
+      complete: true,
+      naturalWidth: 256,
+      getAttribute: (k: string) => (k === 'data-af-asset' ? './assets/shop/reel_cobra_240.jpg' : null),
+      parentElement: { classList: { add: (c: string) => frameClasses.add(c) } },
+    };
+    const fakeRoot = {
+      querySelectorAll: () => [fakeImg],
+    } as unknown as ParentNode;
+    expect(isAssetPreloaded('./assets/shop/reel_cobra_240.jpg')).toBe(false);
+    hydrateArtFrames(fakeRoot);
+    expect(frameClasses.has('is-loaded')).toBe(true);
+    expect(isAssetPreloaded('./assets/shop/reel_cobra_240.jpg')).toBe(true);
   });
 });

@@ -200,6 +200,25 @@
         { "id": "ts_snag_pike", "label": "Щука у кромки поваленной коряги", "x": 0.49, "y": 0.44, "rx": 0.14, "ry": 0.22, "speciesBoosts": { "pike": 3.0, "crucian": 1.8 } },
         { "id": "ts_reeds_pike", "label": "Камышовый край (щука, карась)", "x": 0.14, "y": 0.22, "rx": 0.16, "ry": 0.18, "speciesBoosts": { "pike": 2.6, "crucian": 2.2, "roach": 1.8 } }
       ],
+      "nicheKeys": [
+        {
+          "id": "nk_tsaplino_crucian_pit",
+          "title": "Дальний свал карася-лаптя",
+          "speciesId": "crucian",
+          "x": 0.28,
+          "y": 0.18,
+          "rx": 0.16,
+          "ry": 0.13,
+          "hookDepthRange": [1.8, 3.2],
+          "preferredBaits": ["pearl_barley", "mastyrka", "worm"],
+          "synergyFlavors": ["flavor_sunflower_cake", "flavor_anise"],
+          "timeWindow": [4, 10],
+          "rateMultiplier": 1.65,
+          "trophyBiasBonus": 0.26,
+          "rumorText": "На Цаплино у берега одна мелочь теребит, а вот если добросить далеко в яму и положить перловку или мастырку на самое дно под жмых — на зорьке выходит настоящий «лапоть» за килограмм!",
+          "rumorSource": "Дед Матвей с восточного края"
+        }
+      ],
       "initialSpeciesMix": {
         "crucian": 0.44,
         "roach": 0.42,
@@ -253,6 +272,42 @@
         { "id": "bz_left_willow_edge", "label": "Затопленные ивы слева (щука, краснопёрка, плотва, окунь)", "x": 0.16, "y": 0.28, "rx": 0.17, "ry": 0.24, "speciesBoosts": { "pike": 2.6, "rudd": 2.6, "roach": 2.2, "perch": 2.2, "chub": 2.0 } },
         { "id": "bz_right_bank_edge", "label": "Правая затопленная бровка (плотва, окунь, пескарь, уклейка)", "x": 0.84, "y": 0.32, "rx": 0.17, "ry": 0.24, "speciesBoosts": { "roach": 2.3, "perch": 2.4, "rudd": 2.1, "gudgeon": 2.4, "bleak": 2.2, "catfish": 1.8 } }
       ],
+      "nicheKeys": [
+        {
+          "id": "nk_buzuluk_willow_rudd",
+          "title": "Затопленные ивы короеда",
+          "speciesId": "rudd",
+          "x": 0.16,
+          "y": 0.28,
+          "rx": 0.14,
+          "ry": 0.18,
+          "hookDepthRange": [0.45, 1.15],
+          "preferredBaits": ["bark_beetle_larva"],
+          "synergyFlavors": ["flavor_coriander", "flavor_vanilla_honey"],
+          "timeWindow": [6, 19],
+          "rateMultiplier": 1.85,
+          "trophyBiasBonus": 0.34,
+          "rumorText": "Под затопленными ивами слева у моста Бузулука с веток сыплется короед — там вполводы ходит золотая краснопёрка с ладонь и больше. На червя лезет окунь, а вот на личинку короеда да с прикормом на кориандре берёт строго крупняк!",
+          "rumorSource": "Рыбак у мостовой опоры"
+        },
+        {
+          "id": "nk_buzuluk_catfish_pit",
+          "title": "Сомовий омут под мостом",
+          "speciesId": "catfish",
+          "x": 0.62,
+          "y": 0.3,
+          "rx": 0.16,
+          "ry": 0.14,
+          "hookDepthRange": [3.1, 4.8],
+          "preferredBaits": ["nightcrawler", "gudgeon_live"],
+          "synergyFlavors": ["flavor_fishmeal_krill"],
+          "timeWindow": [21, 5],
+          "rateMultiplier": 1.75,
+          "trophyBiasBonus": 0.3,
+          "rumorText": "В глубоком омуте правее середины под мостом по ночам ворочается усатый хозяин. Бросай туда крупного выползка или живца-пескаря на самое дно, а если прикормить рыбной мукой — держи удилище крепче!",
+          "rumorSource": "Ночной доночник из станицы"
+        }
+      ],
       "initialSpeciesMix": {
         "perch": 0.13,
         "pike": 0.11,
@@ -271,7 +326,8 @@
         { "speciesId": "burbot", "weightKg": 3.8, "nickname": "Каменный налим Бузулука", "x": 0.38, "y": 0.24 },
         { "speciesId": "zander", "weightKg": 5.4, "nickname": "Мостовой судак", "x": 0.56, "y": 0.36 },
         { "speciesId": "pike", "weightKg": 6.4, "nickname": "Щука из-под ивы", "x": 0.22, "y": 0.33 },
-        { "speciesId": "chub", "weightKg": 2.4, "nickname": "Голавль с течения", "x": 0.35, "y": 0.22 }
+        { "speciesId": "chub", "weightKg": 2.4, "nickname": "Голавль с течения", "x": 0.35, "y": 0.22 },
+        { "speciesId": "rudd", "weightKg": 1.05, "nickname": "Ивовая краснопёрка", "x": 0.16, "y": 0.28 }
       ]
     },
     {
@@ -340,6 +396,24 @@
         { "id": "mk_roach_perch_shelf", "label": "Плотва и окунь (песчаный полив)", "x": 0.6, "y": 0.45, "rx": 0.2, "ry": 0.15, "speciesBoosts": { "roach": 2.5, "perch": 2.2, "crucian": 1.4 } },
         { "id": "mk_zander_pit", "label": "Судак и крупный окунь (яма с ракушечником)", "x": 0.72, "y": 0.24, "rx": 0.19, "ry": 0.15, "speciesBoosts": { "zander": 3.0, "perch": 2.3, "carp": 1.7 } },
         { "id": "mk_pike_right_reeds", "label": "Щука и окунь (правый камыш и дальняя бровка)", "x": 0.85, "y": 0.34, "rx": 0.15, "ry": 0.2, "speciesBoosts": { "pike": 2.7, "perch": 2.1, "roach": 1.5 } }
+      ],
+      "nicheKeys": [
+        {
+          "id": "nk_mokhovets_zander_shellpit",
+          "title": "Ракушечная яма ночного судака",
+          "speciesId": "zander",
+          "x": 0.72,
+          "y": 0.24,
+          "rx": 0.16,
+          "ry": 0.13,
+          "hookDepthRange": [2.6, 5.2],
+          "preferredBaits": ["gudgeon_live", "bleak_live", "lure_mandula", "jig_silicone"],
+          "timeWindow": [21, 5],
+          "rateMultiplier": 1.8,
+          "trophyBiasBonus": 0.3,
+          "rumorText": "На Моховце правее середины есть глубокая ракушечная яма. Днём там тихо, а после заката на бровку выходит клыкастый — живого пескаря или мандулу у самого дна хватает без раздумий!",
+          "rumorSource": "Егерь с озера Моховец"
+        }
       ],
       "initialSpeciesMix": {
         "crucian": 0.2,
@@ -421,6 +495,25 @@
         { "id": "chg_tench_r", "label": "Линь (справа за кувшинками)", "x": 0.81, "y": 0.21, "rx": 0.17, "ry": 0.17, "speciesBoosts": { "tench": 2.6, "carp": 1.8 } },
         { "id": "chg_crucian_r", "label": "Карась (правое окно)", "x": 0.85, "y": 0.24, "rx": 0.09, "ry": 0.1, "speciesBoosts": { "crucian": 2.7 } }
       ],
+      "nicheKeys": [
+        {
+          "id": "nk_chiganak_lily_tench",
+          "title": "Окно в кувшинках — золотой линь",
+          "speciesId": "tench",
+          "x": 0.81,
+          "y": 0.21,
+          "rx": 0.14,
+          "ry": 0.14,
+          "hookDepthRange": [1.0, 2.0],
+          "preferredBaits": ["curd_dough", "worm"],
+          "synergyFlavors": ["flavor_dill", "flavor_fishmeal_krill"],
+          "timeWindow": [4, 9],
+          "rateMultiplier": 1.75,
+          "trophyBiasBonus": 0.3,
+          "rumorText": "На Чиганаке на самом рассвете справа за кувшинками пузырьки со дна идут — это линь роет ил. Клади творожное тесто прямо на дно и подбрось шарик с укропом: поплавок не утопит, а красиво положит набок!",
+          "rumorSource": "Сосед с улицы у Чиганака"
+        }
+      ],
       "initialSpeciesMix": {
         "crucian": 0.38,
         "roach": 0.34,
@@ -488,6 +581,25 @@
         { "id": "chz_crucian", "label": "Карась (край кувшинок)", "x": 0.46, "y": 0.17, "rx": 0.09, "ry": 0.14, "speciesBoosts": { "crucian": 2.6 } },
         { "id": "chz_roach_mid", "label": "Плотва (центр-право)", "x": 0.64, "y": 0.2, "rx": 0.11, "ry": 0.13, "speciesBoosts": { "roach": 2.3 } },
         { "id": "chz_roach_right", "label": "Плотва (правый свал)", "x": 0.84, "y": 0.44, "rx": 0.15, "ry": 0.32, "speciesBoosts": { "roach": 2.5, "pike": 1.7 } }
+      ],
+      "nicheKeys": [
+        {
+          "id": "nk_zaton_carp_shelf",
+          "title": "Закамышовая бровка сазана",
+          "speciesId": "carp",
+          "x": 0.26,
+          "y": 0.14,
+          "rx": 0.13,
+          "ry": 0.13,
+          "hookDepthRange": [2.0, 4.0],
+          "preferredBaits": ["boilie_sweet", "corn", "pea"],
+          "synergyFlavors": ["flavor_sunflower_cake", "flavor_caramel_biscuit"],
+          "timeWindow": [4, 10],
+          "rateMultiplier": 1.8,
+          "trophyBiasBonus": 0.32,
+          "rumorText": "В Затоне Старицы слева за камышом свал крутой — там ходит старый сазан. Плотва червя сбивает за секунду, а вот сладкий бойл или кукурузу на дне под жмыхом или карамелью берёт только хозяин!",
+          "rumorSource": "Карпятник из Затона"
+        }
       ],
       "initialSpeciesMix": {
         "roach": 0.38,
@@ -559,6 +671,41 @@
         { "id": "os1_reed_pocket", "label": "Глубже у камыша (~1.3 м)", "x": 0.33, "y": 0.36, "rx": 0.2, "ry": 0.25, "speciesBoosts": { "roach": 2.2, "rudd": 2.4, "perch": 2.1, "pike": 1.9 } },
         { "id": "os1_shallow_flat", "label": "Мелководье (~0.8 м)", "x": 0.8, "y": 0.39, "rx": 0.2, "ry": 0.27, "speciesBoosts": { "roach": 1.7, "rudd": 1.7, "gudgeon": 2.1, "perch": 1.5 } }
       ],
+      "nicheKeys": [
+        {
+          "id": "nk_os1_reed_rudd",
+          "title": "Камышовый карман краснопёрки",
+          "speciesId": "rudd",
+          "x": 0.33,
+          "y": 0.36,
+          "rx": 0.16,
+          "ry": 0.2,
+          "hookDepthRange": [0.45, 0.95],
+          "preferredBaits": ["bark_beetle_larva"],
+          "synergyFlavors": ["flavor_coriander", "flavor_caramel_biscuit"],
+          "timeWindow": [6, 19],
+          "rateMultiplier": 1.9,
+          "trophyBiasBonus": 0.36,
+          "rumorText": "На первой Остролучке слева у камыша ямка чуть глубже метра — поставь спуск вполводы и нацепи личинку короеда! Плотва с окунем стороной обходят, а краснопёрка идёт отборная, до килограмма!",
+          "rumorSource": "Михалыч из магазина «Клёвый»"
+        },
+        {
+          "id": "nk_os1_far_chub",
+          "title": "Голавлиный перекат у дальнего берега",
+          "speciesId": "chub",
+          "x": 0.58,
+          "y": 0.12,
+          "rx": 0.32,
+          "ry": 0.11,
+          "hookDepthRange": [0.25, 0.65],
+          "preferredBaits": ["may_beetle", "grasshopper", "wobbler_crank"],
+          "timeWindow": [5, 11],
+          "rateMultiplier": 1.7,
+          "trophyBiasBonus": 0.28,
+          "rumorText": "Вдоль дальнего берега на Остролучке 1 прямо по мелкому галечному перекату утром идут косяки крупного голавля. Пусти майского жука или кузнечика почти поверху на тонком поводке — удар такой, что удочку рвёт!",
+          "rumorSource": "Спиннингист с переката"
+        }
+      ],
       "initialSpeciesMix": {
         "roach": 0.26,
         "rudd": 0.22,
@@ -571,7 +718,8 @@
       "starterTrophies": [
         { "speciesId": "pike", "weightKg": 5.4, "nickname": "Проходная щука Остролучки", "x": 0.36, "y": 0.34 },
         { "speciesId": "chub", "weightKg": 2.1, "nickname": "Вожак голавлей", "x": 0.58, "y": 0.12 },
-        { "speciesId": "perch", "weightKg": 0.95, "nickname": "Камышовый окунь", "x": 0.3, "y": 0.4 }
+        { "speciesId": "perch", "weightKg": 0.95, "nickname": "Камышовый окунь", "x": 0.3, "y": 0.4 },
+        { "speciesId": "rudd", "weightKg": 0.92, "nickname": "Золотопёрая краснопёрка", "x": 0.32, "y": 0.35 }
       ]
     },
     {
@@ -616,6 +764,25 @@
         { "id": "os2_red_1", "label": "Ямка ~3 м (щука, язь, голавль)", "x": 0.77, "y": 0.26, "rx": 0.1, "ry": 0.13, "speciesBoosts": { "pike": 2.4, "roach": 1.7, "perch": 2.1, "ide": 2.2, "chub": 2.1 } },
         { "id": "os2_red_2", "label": "Дальняя ямка ~3 м", "x": 0.93, "y": 0.18, "rx": 0.08, "ry": 0.11, "speciesBoosts": { "pike": 2.3, "perch": 2.0, "ide": 2.2, "chub": 2.2, "roach": 1.6 } },
         { "id": "os2_red_3", "label": "Ближняя ямка ~3 м", "x": 0.89, "y": 0.44, "rx": 0.09, "ry": 0.12, "speciesBoosts": { "pike": 2.4, "perch": 2.1, "ide": 2.1, "chub": 2.0, "roach": 1.7 } }
+      ],
+      "nicheKeys": [
+        {
+          "id": "nk_os2_bream_pit",
+          "title": "Ямка под яром — лещовый стол",
+          "speciesId": "bream",
+          "x": 0.64,
+          "y": 0.14,
+          "rx": 0.12,
+          "ry": 0.13,
+          "hookDepthRange": [1.7, 2.8],
+          "preferredBaits": ["pea", "bloodworm", "mastyrka"],
+          "synergyFlavors": ["flavor_garlic", "flavor_coriander"],
+          "timeWindow": [19, 7],
+          "rateMultiplier": 1.8,
+          "trophyBiasBonus": 0.3,
+          "rumorText": "На Пристани Остролучка 2 под дальним обрывом есть ракушечная ямка чуть глубже двух метров. В сумерках закорми её лещовой с чесноком и ставь пареный горох на дно — мелочь не трогает, а подлещик и бронзовый лещ выходят стеной!",
+          "rumorSource": "Дед Степан с пристани"
+        }
       ],
       "initialSpeciesMix": {
         "roach": 0.2,

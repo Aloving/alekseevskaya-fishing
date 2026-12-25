@@ -8,19 +8,75 @@ import { preloadBackdrop } from './backdropLoader';
 
 const MAX_CONCURRENT = 2;
 const loadedAssets = new Set<string>();
+const decodedCache = new Map<string, HTMLImageElement>();
 const queuedAssets = new Set<string>();
 const highQueue: string[] = [];
 const normalQueue: string[] = [];
 let activeCount = 0;
 let scheduled = false;
+let loadTrackerInstalled = false;
 
 export function isAssetPreloaded(src: string | undefined): boolean {
   if (!src) return false;
   return loadedAssets.has(src);
 }
 
-export function markAssetPreloaded(src: string | undefined): void {
-  if (src) loadedAssets.add(src);
+export function markAssetPreloaded(src: string | undefined, img?: HTMLImageElement): void {
+  const clean = src?.trim();
+  if (!clean) return;
+  loadedAssets.add(clean);
+  if (img && !decodedCache.has(clean)) {
+    decodedCache.set(clean, img);
+  }
+}
+
+export function installAssetLoadTracker(): void {
+  if (loadTrackerInstalled) return;
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+  loadTrackerInstalled = true;
+
+  document.addEventListener(
+    'load',
+    (ev) => {
+      const target = ev.target;
+      if (!target || typeof target !== 'object' || !('getAttribute' in target)) return;
+      const img = target as HTMLImageElement;
+      const asset = img.getAttribute('data-af-asset');
+      if (!asset) return;
+      markAssetPreloaded(asset, img);
+      img.parentElement?.classList?.add('is-loaded');
+    },
+    true,
+  );
+
+  document.addEventListener(
+    'error',
+    (ev) => {
+      const target = ev.target;
+      if (!target || typeof target !== 'object' || !('getAttribute' in target)) return;
+      const img = target as HTMLImageElement;
+      const asset = img.getAttribute('data-af-asset');
+      if (!asset) return;
+      img.parentElement?.classList?.add('is-error');
+    },
+    true,
+  );
+}
+
+export function hydrateArtFrames(root: ParentNode | null | undefined): void {
+  installAssetLoadTracker();
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  const imgs = root.querySelectorAll<HTMLImageElement>('img[data-af-asset]');
+  for (const img of imgs) {
+    const asset = img.getAttribute('data-af-asset');
+    if (!asset) continue;
+    if (isAssetPreloaded(asset) || (img.complete && img.naturalWidth > 0)) {
+      markAssetPreloaded(asset, img);
+      img.parentElement?.classList?.add('is-loaded');
+    } else if (img.complete && img.naturalWidth === 0) {
+      img.parentElement?.classList?.add('is-error');
+    }
+  }
 }
 
 function schedulePump(): void {
@@ -33,9 +89,9 @@ function schedulePump(): void {
   const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void })
     .requestIdleCallback;
   if (typeof ric === 'function') {
-    ric(run, { timeout: 600 });
+    ric(run, { timeout: highQueue.length > 0 ? 80 : 400 });
   } else {
-    setTimeout(run, 120);
+    setTimeout(run, highQueue.length > 0 ? 20 : 120);
   }
 }
 
@@ -51,7 +107,7 @@ function pumpQueue(): void {
     activeCount++;
     const img = new Image();
     const done = (ok: boolean) => {
-      if (ok) loadedAssets.add(next);
+      if (ok) markAssetPreloaded(next, img);
       queuedAssets.delete(next);
       activeCount = Math.max(0, activeCount - 1);
       pumpQueue();
@@ -82,6 +138,53 @@ export function enqueueAssetPreload(
   if (added) schedulePump();
 }
 
+function buildShopImageMap(catalogs: GameCatalogs): Map<string, string | undefined> {
+  const map = new Map<string, string | undefined>();
+  const lists: ReadonlyArray<ReadonlyArray<{ readonly id: string; readonly image?: string }>> = [
+    catalogs.shop.rods,
+    catalogs.shop.reels,
+    catalogs.shop.lines,
+    catalogs.shop.leaders,
+    catalogs.shop.hooksAndTools,
+    catalogs.shop.baits,
+    catalogs.shop.groundbaits,
+    catalogs.shop.campingAndFood,
+  ];
+  for (const list of lists) {
+    for (const def of list) {
+      if (def.image) map.set(def.id, def.image);
+    }
+  }
+  return map;
+}
+
+function collectOwnedTackleImages(state: GameState, catalogs: GameCatalogs): (string | undefined)[] {
+  const imgById = buildShopImageMap(catalogs);
+  const instById = new Map(state.inventory.map((i) => [i.instanceId, i.itemId]));
+  const urls: (string | undefined)[] = [];
+
+  for (const slot of state.rigSlots) {
+    if (slot.baitItemId) urls.push(imgById.get(slot.baitItemId));
+    for (const instId of [slot.rodInstanceId, slot.reelInstanceId, slot.lineInstanceId, slot.leaderInstanceId, slot.hookInstanceId]) {
+      if (!instId) continue;
+      const itemId = instById.get(instId);
+      if (itemId) urls.push(imgById.get(itemId));
+    }
+  }
+  for (const item of state.inventory) {
+    if (item.quantity > 0) urls.push(imgById.get(item.itemId));
+  }
+  return urls;
+}
+
+export function preloadTackleAssets(
+  state: GameState,
+  catalogs: GameCatalogs,
+  priority: 'high' | 'normal' = 'high',
+): void {
+  enqueueAssetPreload(collectOwnedTackleImages(state, catalogs), { priority });
+}
+
 export function preloadWaterbodyContext(params: {
   readonly state: GameState;
   readonly catalogs: GameCatalogs;
@@ -89,14 +192,9 @@ export function preloadWaterbodyContext(params: {
 }): void {
   const { state, catalogs, waterbodyId } = params;
   const eco = state.ecosystems[waterbodyId];
-  const baitMap = new Map(catalogs.shop.baits.map((b) => [b.id, b.image]));
 
-  // 1. Equipped baits first (visible immediately on HUD), then other backpack baits
-  const equippedBaits = state.rigSlots.map((s) => (s.baitItemId ? baitMap.get(s.baitItemId) : undefined));
-  const bagBaits = state.inventory
-    .filter((i) => i.category === 'bait' && i.quantity > 0)
-    .map((i) => baitMap.get(i.itemId));
-  enqueueAssetPreload([...equippedBaits, ...bagBaits], { priority: 'high' });
+  // 1. Equipped & backpack baits and tackle first (zero delay when switching rods/tackle/baits)
+  preloadTackleAssets(state, catalogs, 'high');
 
   // 2. Fish species present in this waterbody (sorted by biomass so most likely catches load first)
   const speciesUrls: (string | undefined)[] = [];
@@ -129,16 +227,18 @@ export function preloadMenuWarmup(params: {
   const startImg = state.waterbodyConfigs[startWbId]?.backgroundImage;
   if (startImg) void preloadBackdrop(startImg);
 
-  const baitMap = new Map(catalogs.shop.baits.map((b) => [b.id, b.image]));
-  const equippedBaits = state.rigSlots.map((s) => (s.baitItemId ? baitMap.get(s.baitItemId) : undefined));
-  enqueueAssetPreload(['./assets/ui/base_club_bg.jpg', ...equippedBaits], { priority: 'normal' });
+  enqueueAssetPreload(['./assets/ui/base_club_bg.jpg', ...collectOwnedTackleImages(state, catalogs)], {
+    priority: 'normal',
+  });
 }
 
 export function resetAssetPreloaderForTests(): void {
   loadedAssets.clear();
+  decodedCache.clear();
   queuedAssets.clear();
   highQueue.length = 0;
   normalQueue.length = 0;
   activeCount = 0;
   scheduled = false;
+  loadTrackerInstalled = false;
 }

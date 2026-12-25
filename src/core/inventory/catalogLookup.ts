@@ -18,6 +18,11 @@ import type {
 } from '../types';
 
 export function findRodDef(shop: ShopCatalog, id: string): RodDef | null {
+  if (shop.dailyStarterKit.kits) {
+    for (const kit of shop.dailyStarterKit.kits) {
+      if (kit.grantRodIfNoneWorking.id === id) return kit.grantRodIfNoneWorking;
+    }
+  }
   if (shop.dailyStarterKit.grantRodIfNoneWorking.id === id) {
     return shop.dailyStarterKit.grantRodIfNoneWorking;
   }

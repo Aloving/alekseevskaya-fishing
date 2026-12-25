@@ -12,6 +12,7 @@ import {
 } from '../../core/inventory';
 import type { GameCatalogs, GameState } from '../../core/types';
 import { formatSimClock } from '../../core/worldMap';
+import { hydrateArtFrames } from '../../renderer/assetPreloader';
 import { renderBaitVisual } from './baitPlateArt';
 import { bindHoldButton } from './holdButton';
 import { MobileDock, type MobileDockCallbacks } from './mobileDock';
@@ -244,6 +245,7 @@ export class ControlDeckView {
     if (baitKey !== this.lastBaitKey) {
       this.lastBaitKey = baitKey;
       this.baitDish.innerHTML = renderBaitVisual(baitDef, 'dish');
+      hydrateArtFrames(this.baitDish);
     }
     this.baitDish.title = baitDef
       ? `Наживка: ${baitDef.name}${shelfHours !== null ? ` · Годен: ${formatShelfLifeRu(shelfHours)}` : ''} (клик — сменить)`

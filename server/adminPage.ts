@@ -3,6 +3,8 @@
  * Shows active users, returning sessions, 14-day visit chart, location breakdown, and player progress table.
  */
 
+import { renderAdminHotspotsScript, renderAdminHotspotsSectionHtml } from './adminHotspotsScript';
+
 export interface AdminDashboardOptions {
   /** Optional path to the connection activity dashboard, rendered as a nav link. */
   readonly activityHref?: string;
@@ -57,7 +59,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     .gold { color: var(--gold); }
     .sky { color: var(--sky); }
     .grid-two { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
-    @media (max-width: 860px) { .grid-two { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .grid-two { grid-template-columns: 1fr; } #locInspectorGrid { grid-template-columns: 1fr !important; } }
     .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
     .chart { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 148px; padding-top: 8px; overflow: hidden; }
     .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; min-height: 0; }
@@ -92,6 +94,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
         <div class="sub" id="statusLine">Загрузка данных из PostgreSQL...</div>
       </div>
       <div class="controls">
+        <a href="#hotspotsSection" style="color:#86efac;text-decoration:none;font-size:13px;margin-right:6px;">🎯 Рыбные места и карта</a>
         <a href="#updatesSection" style="color:#fde68a;text-decoration:none;font-size:13px;margin-right:6px;">📢 Обновления</a>
         ${activityLink}
         <a href="/" style="color:#7dd3fc;text-decoration:none;font-size:13px;margin-right:6px;">← В игру</a>
@@ -199,6 +202,8 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       </form>
       <div class="upd-list" id="updatesList"></div>
     </section>
+
+    ${renderAdminHotspotsSectionHtml()}
 
     <section class="card" style="margin-top:16px;">
       <div class="toolbar">
@@ -388,6 +393,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       sessionStorage.setItem('af_admin_token', token);
       loadStats();
       loadEcosystem();
+      loadHotspots();
       loadUpdates();
     };
 
@@ -549,7 +555,10 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       const res = await fetch('/api/admin/ecosystem/tick', {
         method: 'POST', headers, body: JSON.stringify({ days }),
       });
-      if (res.ok) renderEcosystem(await res.json());
+      if (res.ok) {
+        renderEcosystem(await res.json());
+        loadHotspots();
+      }
     }
 
     async function resetPool(wbId) {
@@ -558,7 +567,10 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       const res = await fetch('/api/admin/ecosystem/' + encodeURIComponent(wbId) + '/reset', {
         method: 'POST', headers,
       });
-      if (res.ok) renderEcosystem(await res.json());
+      if (res.ok) {
+        renderEcosystem(await res.json());
+        loadHotspots();
+      }
     }
 
     function renderEcosystem(data) {
@@ -631,10 +643,13 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       if (btn) resetPool(btn.getAttribute('data-reset-wb'));
     });
 
+    ${renderAdminHotspotsScript()}
+
     loadStats();
     loadEcosystem();
+    loadHotspots();
     loadUpdates();
-    setInterval(() => { if ($('autoRefresh').checked) { loadStats(); loadEcosystem(); } }, 15000);
+    setInterval(() => { if ($('autoRefresh').checked) { loadStats(); loadEcosystem(); loadHotspots(); } }, 15000);
   </script>
 </body>
 </html>`;

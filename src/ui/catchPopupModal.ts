@@ -7,6 +7,7 @@ import { checkLiveBaitEligibility, getFishSellPrice, releaseKeepnetFish } from '
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
 import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
+import { hydrateArtFrames } from '../renderer/assetPreloader';
 import { renderFishVisual } from './fishArt';
 
 export function openCatchPopupModal(params: {
@@ -52,6 +53,7 @@ export function openCatchPopupModal(params: {
     ? 'width:100%;border-radius:8px;overflow:hidden;background:#bac6d4;border:2px solid #8a5e32;'
     : 'width:100%;padding:14px;border-radius:8px;background:radial-gradient(circle,#e2e8f0,#94a3b8);border:2px solid #8a5e32;';
   artBox.innerHTML = renderFishVisual(sp, fish.speciesId, 240);
+  hydrateArtFrames(artBox);
 
   const info = document.createElement('div');
   info.innerHTML = `

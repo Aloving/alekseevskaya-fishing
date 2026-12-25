@@ -53,6 +53,7 @@ export interface CandidatePickOptions {
   readonly maxSafeWeightKg?: number;
   readonly shoreDistanceNorm?: number;
   readonly distanceSizeProfile?: DistanceSizeProfile;
+  readonly baitTrophyBias?: number;
 }
 
 function distanceWeightScale(
@@ -96,6 +97,23 @@ function hookSizeWeightFactor(weightKg: number, hookSize: number | undefined): n
   return 1;
 }
 
+function baitSizeWeightFactor(
+  weightKg: number,
+  species: SpeciesDef,
+  baitTrophyBias: number | undefined,
+): number {
+  if (!baitTrophyBias || baitTrophyBias <= 0) return 1;
+  const rel = clamp(
+    (weightKg - species.minWeightKg) / Math.max(0.05, species.trophyWeightKg - species.minWeightKg),
+    0,
+    1.3,
+  );
+  // Selective trophy baits filter out tiny fry (rel ~ 0) and strongly attract adult/trophy fish (rel >= 0.7).
+  const smallMult = Math.max(0.22, 1 - baitTrophyBias * 1.65);
+  const trophyMult = 1 + baitTrophyBias * 3.4;
+  return smallMult + (trophyMult - smallMult) * clamp(rel, 0, 1.2);
+}
+
 export function pickCandidateFishForSpecies(
   eco: WaterbodyEcosystem,
   species: SpeciesDef,
@@ -112,6 +130,7 @@ export function pickCandidateFishForSpecies(
   const maxSafe = options?.maxSafeWeightKg;
   const shoreDist = options?.shoreDistanceNorm;
   const distProfile = options?.distanceSizeProfile;
+  const baitTrophyBias = Math.max(0, options?.baitTrophyBias ?? 0);
   const distScale = distanceWeightScale(shoreDist, distProfile);
 
   for (const tf of eco.trackedFish) {
@@ -123,7 +142,8 @@ export function pickCandidateFishForSpecies(
       (1.2 - tf.caution * 0.45) *
       2.2 *
       hookSizeWeightFactor(tf.weightKg, hookSize) *
-      distanceCohortFactor(tf.weightKg, species, shoreDist, distProfile);
+      distanceCohortFactor(tf.weightKg, species, shoreDist, distProfile) *
+      baitSizeWeightFactor(tf.weightKg, species, baitTrophyBias);
     if (w > 0.02) {
       candidates.push({
         item: {
@@ -140,7 +160,7 @@ export function pickCandidateFishForSpecies(
 
   for (const c of eco.cohorts) {
     if (c.speciesId !== species.id || c.count <= 0) continue;
-    const shelterBoost = inSnagShelter ? 1 + shelterTrophyBonus : 1;
+    const shelterBoost = (inSnagShelter ? 1 + shelterTrophyBonus : 1) * (1 + baitTrophyBias * 0.65);
     let weightKg = clamp(
       Math.round(c.avgWeightKg * rngRange(rng, 0.72, 1.38) * shelterBoost * distScale * 1000) / 1000,
       species.minWeightKg,
@@ -152,7 +172,8 @@ export function pickCandidateFishForSpecies(
     const baseWeight = Math.min(8, 1 + Math.log10(c.count + 1) * 1.8);
     const sizeMult =
       hookSizeWeightFactor(weightKg, hookSize) *
-      distanceCohortFactor(c.avgWeightKg, species, shoreDist, distProfile);
+      distanceCohortFactor(c.avgWeightKg, species, shoreDist, distProfile) *
+      baitSizeWeightFactor(c.avgWeightKg, species, baitTrophyBias);
     const safeMult = maxSafe !== undefined && weightKg > maxSafe ? 0.15 : 1;
     candidates.push({
       item: {

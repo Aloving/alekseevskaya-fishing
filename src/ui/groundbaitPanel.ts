@@ -163,10 +163,14 @@ export function buildGroundbaitPanel(params: {
     'font-size:11px;padding:7px;border-radius:5px;background:#0a120d;border:1px solid #3c5428;color:#e2e8f0;line-height:1.4;';
   if (preview) {
     const spNames = preview.targetSpecies.map((id) => catalogs.speciesMap[id]?.name ?? id).join(', ');
+    const flDef = (catalogs.shop.groundbaitFlavors ?? []).find((f) => f.id === preview.flavorId);
+    const synNames = flDef?.synergyBaits?.map((id) => findBaitDef(catalogs.shop, id)?.name ?? id).join(', ');
     previewBox.innerHTML = `
       <div><b style="color:#fef08a;">${preview.name}</b></div>
       <div>Бонус клёва: <b style="color:#86efac;">+${Math.round(preview.baseBonus * 100)}%</b> · Длит.: <b>~${preview.durationGameHours} ч</b> · Выход: <b>${GROUNDBAIT_PORTIONS_PER_MIX} ш.</b></div>
       <div style="color:#cbd5e1;">Рыба: ${spNames}</div>
+      ${synNames ? `<div style="color:#fde68a;margin-top:2px;">✨ Синергия с наживками: ${synNames}</div>` : ''}
+      ${flDef?.desc ? `<div style="color:#bef264;opacity:0.9;">${flDef.desc}</div>` : ''}
     `;
   } else {
     previewBox.textContent = 'Купите основу прикормки в магазине «Клёвый» (вкладка «Прикорм»), чтобы собрать замес.';
