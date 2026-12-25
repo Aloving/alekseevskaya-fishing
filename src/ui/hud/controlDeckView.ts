@@ -211,7 +211,9 @@ export class ControlDeckView {
     const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
     this.lineLabel.textContent =
       rs.phase === 'fighting' && rs.hooked
-        ? `Леска · ${rs.hooked.distanceMeters.toFixed(1)} м (Фр ${slot.dragLevel})`
+        ? rs.hooked.isJunk
+          ? `Леска · ${rs.hooked.distanceMeters.toFixed(1)} м · Тяжёлый мусор [X=отцепить]`
+          : `Леска · ${rs.hooked.distanceMeters.toFixed(1)} м (Фр ${slot.dragLevel})`
         : `Леска / Фрикцион ${slot.dragLevel}`;
     this.rodLabel.textContent =
       strengths?.rigType === 'feeder'

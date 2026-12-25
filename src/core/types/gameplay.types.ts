@@ -17,7 +17,8 @@ import type {
   SpeciesDef,
   WaterbodyConfig,
 } from './catalog.types';
-import type { WaterbodyEcosystem, WeatherState } from './world.types';
+import type { SunkenJunkCatch, SunkenJunkKind, WaterbodyEcosystem, WeatherState } from './world.types';
+export type { SunkenJunkCatch, SunkenJunkKind };
 
 export interface InventoryItem {
   instanceId: string;
@@ -108,6 +109,8 @@ export interface HookedFish {
   weightKg: number;
   lengthCm: number;
   isTrophy: boolean;
+  isJunk?: boolean;
+  junkKind?: SunkenJunkKind;
   trackedFishId: string | null;
   nickname: string;
   baitCategory: BaitCategory;
@@ -144,6 +147,8 @@ export interface BiteState {
 
 export interface SnagState {
   snagId: string;
+  source?: 'snag' | 'shore' | 'tire';
+  label?: string;
   twitchAttempts: number;
   maxTwitchAttempts: number;
 }
@@ -180,6 +185,7 @@ export interface PlayerProfile {
   nextFishSeq: number;
   nextPinSeq: number;
   totalCaughtCount: number;
+  junkCleanedCount?: number;
   personalBestWeightKg: number;
   personalBestSpeciesId: string | null;
 }
@@ -227,12 +233,14 @@ export interface GameEvent {
     | 'bite_off'
     | 'chum'
     | 'trophy'
+    | 'junk_caught'
     | 'gear_recovered';
   readonly message: string;
   readonly slotIndex?: 0 | 1 | 2;
   readonly rigType?: RigType;
   readonly alarmStyle?: 'single_bell' | 'twin_bell' | 'electronic';
   readonly fish?: KeepnetFish;
+  readonly junk?: SunkenJunkCatch;
   readonly recoveredGear?: readonly string[];
 }
 

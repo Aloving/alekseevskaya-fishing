@@ -128,14 +128,8 @@ export class GameController {
     this.bakedCache.clear();
   }
 
-  getActiveWaterbodyId(): string | null {
-    return getActiveWaterbodyId(this.state, this.catalogs);
-  }
-
-  persist(immediate = false): void {
-    this.storage.save(serializeGameState(this.state));
-    this.onPersistCallback?.(this.state, immediate);
-  }
+  getActiveWaterbodyId(): string | null { return getActiveWaterbodyId(this.state, this.catalogs); }
+  persist(immediate = false): void { this.storage.save(serializeGameState(this.state)); this.onPersistCallback?.(this.state, immediate); }
 
   private playEventsAudio(events: readonly GameEvent[]): void {
     let caughtFish: KeepnetFish | null = null;
@@ -156,6 +150,8 @@ export class GameController {
       } else if (ev.kind === 'caught' || ev.kind === 'trophy') {
         this.sound.playCatch(ev.kind === 'trophy');
         if (ev.fish) caughtFish = ev.fish;
+      } else if (ev.kind === 'junk_caught') {
+        this.sound.playPlop();
       } else if (ev.kind === 'gear_recovered' && ev.recoveredGear) recovered = ev.recoveredGear;
       else if (ev.kind === 'line_break' || ev.kind === 'rod_break' || ev.kind === 'bite_off') this.sound.playSnap();
     }
@@ -222,12 +218,18 @@ export class GameController {
   }
 
   retrieveActive(): void {
-    retrieveToIdle(this.state, this.state.activeSlotIndex);
+    const idx = this.state.activeSlotIndex;
+    const rs = this.state.rodStates[idx];
+    if (rs.phase === 'fighting' && rs.hooked?.isJunk) {
+      if (rs.lineLoadRatio >= 0.55) { this.state.eventFeed.unshift(`[Слот ${idx + 1}] Ослабьте тягу, чтобы отцепить донный мусор!`); return; }
+      retrieveToIdle(this.state, idx);
+      this.state.eventFeed.unshift(`[Слот ${idx + 1}] Вы отпустили донный мусор и сохранили снасть.`);
+      this.persist();
+      return;
+    }
+    retrieveToIdle(this.state, idx);
   }
-
-  getSelectedGroundbait(): PreparedGroundbait | null {
-    return getSelectedGroundbait(this.state);
-  }
+  getSelectedGroundbait(): PreparedGroundbait | null { return getSelectedGroundbait(this.state); }
 
   throwChumAt(nx: number, ny: number): ThrowSelectedChumResult {
     this.sound.unlock();

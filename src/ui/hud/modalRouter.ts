@@ -3,7 +3,7 @@
  * Settings, Sandbox, and the RR 1.6 Catch/Trophy Popup.
  */
 import type { GameController } from '../../app/gameController';
-import type { KeepnetFish } from '../../core/types';
+import type { KeepnetFish, SunkenJunkCatch } from '../../core/types';
 import { findWorldNode } from '../../core/worldMap';
 import type { AuthApiResult } from '../../session/authClient';
 import type { EconomyService } from '../../session/economyService';
@@ -13,6 +13,7 @@ import { openSandboxModal } from '../../tools/sandbox/sandboxView';
 import { openCampingCabinModal } from '../campingCabinModal';
 import { openCatchPopupModal } from '../catchPopupModal';
 import { openInventoryModal } from '../inventoryView';
+import { openJunkPopupModal } from '../junkPopupModal';
 import { openKeepnetModal } from '../keepnetModal';
 import { openLeaderboardModal } from '../leaderboardModal';
 import { openPlayerMenuModal } from '../playerMenuModal';
@@ -55,22 +56,13 @@ export class ModalRouter {
     private readonly hooks: ModalRouterHooks,
   ) {}
 
-  isOpen(): boolean {
-    return this.activeCleanup !== null;
-  }
-
+  isOpen(): boolean { return this.activeCleanup !== null; }
   confirmCatchPopup(): boolean {
     if (!this.isCatchModal || !this.activeCleanup) return false;
     this.close();
     return true;
   }
-
-  close(): void {
-    this.activeCleanup?.();
-    this.activeCleanup = null;
-    this.isCatchModal = false;
-    this.hooks.onSync();
-  }
+  close(): void { this.activeCleanup?.(); this.activeCleanup = null; this.isCatchModal = false; this.hooks.onSync(); }
 
   openMap(): void {
     this.close();
@@ -254,30 +246,33 @@ export class ModalRouter {
   openSavePrompt(): void {
     this.close();
     this.activeCleanup = openSavePromptModal({
-      root: this.root,
-      playerName: this.controller.state.player.name || 'Рыбак',
-      simDay: this.controller.state.player.simDay,
-      totalCaught: this.controller.state.player.totalCaughtCount,
+      root: this.root, playerName: this.controller.state.player.name || 'Рыбак',
+      simDay: this.controller.state.player.simDay, totalCaught: this.controller.state.player.totalCaughtCount,
       onRegisterClick: () => this.openPlayerMenu('✨ Зарегистрируйтесь (ник + пароль), чтобы сохранить прогресс в облаке и открыть чат.'),
-      onDeclineLocal: () => this.hooks.onDeclineSavePrompt?.(),
-      onClose: () => { this.activeCleanup = null; },
+      onDeclineLocal: () => this.hooks.onDeclineSavePrompt?.(), onClose: () => { this.activeCleanup = null; },
     });
   }
 
   openLeaderboard(): void {
     this.close();
     this.activeCleanup = openLeaderboardModal({
-      root: this.root, catalogs: this.controller.catalogs, apiBaseUrl: this.hooks.apiBaseUrl,
-      onClose: () => { this.activeCleanup = null; },
+      root: this.root, catalogs: this.controller.catalogs, apiBaseUrl: this.hooks.apiBaseUrl, onClose: () => { this.activeCleanup = null; },
     });
   }
 
   openCatchPopup(fish: KeepnetFish, recoveredGear: readonly string[]): void {
-    this.close();
-    this.isCatchModal = true;
+    this.close(); this.isCatchModal = true;
     this.activeCleanup = openCatchPopupModal({
       root: this.root, fish, recoveredGear, state: this.controller.state, catalogs: this.controller.catalogs, economy: this.hooks.economy,
       onChange: () => { this.controller.persist(); this.hooks.onSync(); },
+      onClose: () => { this.activeCleanup = null; this.isCatchModal = false; this.hooks.onSync(); },
+    });
+  }
+
+  openJunkPopup(junk: SunkenJunkCatch): void {
+    this.close(); this.isCatchModal = true;
+    this.activeCleanup = openJunkPopupModal({
+      root: this.root, junk, totalCleaned: this.controller.state.player.junkCleanedCount ?? 1,
       onClose: () => { this.activeCleanup = null; this.isCatchModal = false; this.hooks.onSync(); },
     });
   }

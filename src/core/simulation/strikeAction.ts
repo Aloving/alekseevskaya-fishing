@@ -4,7 +4,6 @@
  */
 import { sampleBathymetry } from '../bathymetry';
 import { getNeedsDebuffs } from '../camping';
-import { computeSnagProbability } from '../ecology';
 import { recordFishOutcome } from '../ecosystem';
 import {
   computeRigStrengths,
@@ -16,6 +15,7 @@ import { clamp, type RngFn } from '../rng';
 import type { BakedBathymetry, GameCatalogs, GameEvent, GameState } from '../types';
 import { pushEventFeed, retrieveToIdle } from './casting';
 import { attemptSnagAction } from './snagActions';
+import { evaluatePassSnagHazard } from './snagHazard';
 
 export function strikeRig(
   state: GameState,
@@ -40,21 +40,25 @@ export function strikeRig(
     const hookDef = hookItem ? findHookOrToolDef(catalogs.shop, hookItem.itemId) : null;
     const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
     const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
-    if (sample.nearSnag && strengths) {
-      let pSnag = computeSnagProbability(
-        sample.nearSnag,
-        sample.depthMeters,
-        rs.effectiveHookDepth,
-        strengths.rigType,
+    if (strengths) {
+      const hazard = evaluatePassSnagHazard({
+        sample,
+        hookDepthMeters: rs.effectiveHookDepth,
+        strengths,
         hookDef,
-        sample.snagDistanceNorm,
-      );
-      if (strengths.rigType === 'feeder' && strengths.feederMount === 'paternoster') pSnag *= 0.8;
-      if (strengths.rigType === 'spin' && baitDef?.snagFactor !== undefined) pSnag *= baitDef.snagFactor;
-      if (rng() < pSnag) {
+        baitDef,
+        stepScale: 0.65,
+      });
+      if (hazard.probability > 0 && rng() < hazard.probability) {
         rs.phase = 'snagged';
-        rs.snag = { snagId: sample.nearSnag.id, twitchAttempts: 0, maxTwitchAttempts: 3 };
-        const msg = `[Слот ${slotIndex + 1}] ЗАЦЕП за корягу! Жмите «Отстрел» [Space] или «Отцеп»!`;
+        rs.snag = {
+          snagId: hazard.snagId,
+          source: hazard.source,
+          label: hazard.label,
+          twitchAttempts: 0,
+          maxTwitchAttempts: 3,
+        };
+        const msg = `[Слот ${slotIndex + 1}] ЗАЦЕП (${hazard.label.toLowerCase()})! Жмите «Отстрел» [Space] или «Отцеп»!`;
         events.push({ kind: 'snagged', message: msg, slotIndex });
         pushEventFeed(state, msg);
         return events;

@@ -66,7 +66,7 @@ export function mountAlekseevskayaFishing(
     storage: options.storage ?? session.storage,
     onPersist: (st, immediate) => session.notifySaved(st, { immediate }),
     onCatch: (fish, gear) => { holds.resetAll(); void session.economy.registerCatch(ctrl.state, fish).then(() => syncUi()); modals.openCatchPopup(fish, gear); },
-    onEvents: (evs, wbId) => mp.reportGameEvents(evs, wbId),
+    onEvents: (evs, wbId) => { mp.reportGameEvents(evs, wbId); const j = evs.find((e) => e.kind === 'junk_caught')?.junk; if (j) { holds.resetAll(); modals.openJunkPopup(j); } },
   });
 
   // Outer framed 4:3 cabinet shell & fishing canvas stage

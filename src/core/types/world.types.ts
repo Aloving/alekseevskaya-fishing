@@ -11,6 +11,17 @@ import type {
   WeatherCondition,
 } from './catalog.types';
 
+export type SunkenJunkKind = 'old_boot' | 'old_tire';
+
+export interface SunkenJunkCatch {
+  readonly kind: SunkenJunkKind;
+  readonly name: string;
+  readonly weightKg: number;
+  readonly flavorText: string;
+  readonly waterbodyId: string;
+  readonly caughtDay: number;
+}
+
 export interface BakedBathymetry {
   readonly waterbodyId: string;
   readonly width: number;

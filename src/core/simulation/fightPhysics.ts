@@ -49,16 +49,18 @@ export function stepFightPhysics(params: {
     escapeReduction = 0,
   } = params;
 
-  if (hooked.speciesId === 'pike' && !hasAntiBiteOff && dtSec > 0 && rng() < 0.032 * dtSec) {
+  if (!hooked.isJunk && hooked.speciesId === 'pike' && !hasAntiBiteOff && dtSec > 0 && rng() < 0.032 * dtSec) {
     return { outcome: 'bite_off', rodLoadRatio: 0, lineLoadRatio: 0 };
   }
 
-  hooked.dashTimerSec -= dtSec;
-  if (hooked.dashTimerSec <= 0) {
-    const tiredRatio = clamp(hooked.stamina / Math.max(1, hooked.maxStamina), 0.14, 1);
-    hooked.dashStrength =
-      rngRange(rng, 0.42, 1.05 + hooked.aggression * 0.35) * (0.35 + 0.65 * tiredRatio);
-    hooked.dashTimerSec = rngRange(rng, 1.0, 2.6);
+  if (!hooked.isJunk) {
+    hooked.dashTimerSec -= dtSec;
+    if (hooked.dashTimerSec <= 0) {
+      const tiredRatio = clamp(hooked.stamina / Math.max(1, hooked.maxStamina), 0.14, 1);
+      hooked.dashStrength =
+        rngRange(rng, 0.42, 1.05 + hooked.aggression * 0.35) * (0.35 + 0.65 * tiredRatio);
+      hooked.dashTimerSec = rngRange(rng, 1.0, 2.6);
+    }
   }
 
   // Combined blank + feeder-gum + monofilament stretch damping ("вязание рыбы")
@@ -72,7 +74,10 @@ export function stepFightPhysics(params: {
       : hooked.dashStrength;
 
   const dragSettingKg = reelDragMaxKg * (dragLevel / 10);
-  const fishPullKg = hooked.fightPower * effectiveDash;
+  // Sunken junk (boot / tire) acts as dead hydrodynamic weight: resists pulling, settles when slack
+  const fishPullKg = hooked.isJunk
+    ? hooked.fightPower * (reeling || pulling ? 0.94 : 0.28)
+    : hooked.fightPower * effectiveDash;
 
   const reelTensionKg = reeling
     ? (0.12 + hooked.fightPower * 0.36) * (0.55 + dragLevel * 0.06)
@@ -128,8 +133,13 @@ export function stepFightPhysics(params: {
 
   const pullSpeed =
     (reeling ? retrieveSpeedMps * (0.68 + dragLevel * 0.055) : 0) + (pulling ? 1.1 : 0);
-  const fishRunSpeed =
-    rawTensionKg > dragSettingKg
+  const fishRunSpeed = hooked.isJunk
+    ? reeling || pulling
+      ? rawTensionKg > dragSettingKg
+        ? pullSpeed * 1.48 // Heavy tire stalls until drag or rod power overcomes dead weight
+        : hooked.fightPower * 0.24
+      : 0
+    : rawTensionKg > dragSettingKg
       ? (fishPullKg / Math.max(0.35, dragSettingKg)) * 1.15
       : fishPullKg * 0.22;
   hooked.distanceMeters = clamp(
@@ -148,7 +158,7 @@ export function stepFightPhysics(params: {
 
   // Stiff bamboo/braid without gum loses fish more often on slack dashes; elastic blanks & forged hooks hold firm
   const escapeMult = clamp((1.3 - totalDamping * 0.85) * (1 - clamp(escapeReduction, 0, 0.55)), 0.35, 1.45);
-  if (!reeling && !pulling && hooked.dashStrength > 0.85 && rng() < 0.015 * escapeMult * dtSec) {
+  if (!hooked.isJunk && !reeling && !pulling && hooked.dashStrength > 0.85 && rng() < 0.015 * escapeMult * dtSec) {
     return {
       outcome: 'escaped',
       rodLoadRatio: clamp(rodLoadRatio, 0, 1),

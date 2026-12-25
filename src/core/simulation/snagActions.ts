@@ -1,10 +1,11 @@
 /**
- * Snag release mechanics (twitch, lure retriever +55%, weakest-link break) and bottom drag probing.
+ * Snag release mechanics (twitch -> free or dislodge sunken boot/tire, retriever, weakest-link break)
+ * and bottom drag probing with probabilistic snag, shoreline-root, and sunken junk checks.
  */
 import { revealFogLine, sampleBathymetry } from '../bathymetry';
-import { computeSnagProbability } from '../ecology';
 import {
   computeRigStrengths,
+  findBaitDef,
   findHookOrToolDef,
   getBestEchoSounder,
   getInventoryItem,
@@ -14,6 +15,13 @@ import { clamp, type RngFn } from '../rng';
 import type { BakedBathymetry, GameCatalogs, GameEvent, GameState } from '../types';
 import { waterNormToDistanceMeters } from './castGeometry';
 import { pushEventFeed, retrieveToIdle } from './casting';
+import {
+  computeJunkHookChance,
+  createHookedJunk,
+  getJunkDisplayName,
+  pickSunkenJunkKind,
+} from './junkLogic';
+import { evaluatePassSnagHazard } from './snagHazard';
 
 export function attemptSnagAction(
   state: GameState,
@@ -30,7 +38,26 @@ export function attemptSnagAction(
 
   if (action === 'twitch') {
     rs.snag.twitchAttempts += 1;
-    if (rng() < 0.42) {
+    if (rng() < 0.44) {
+      const sample = sampleBathymetry(baked, rs.castX, rs.castY);
+      const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
+      const junkChance = computeJunkHookChance(
+        sample,
+        rs.effectiveHookDepth,
+        strengths?.rigType ?? 'feeder',
+        'snag_release',
+      );
+      if (rng() < junkChance) {
+        const kind = pickSunkenJunkKind(sample, rng);
+        const dist = Math.max(5, rs.lineOutMeters);
+        rs.phase = 'fighting';
+        rs.snag = null;
+        rs.hooked = createHookedJunk({ kind, distanceMeters: dist, castX: rs.castX, castY: rs.castY, rng });
+        const msg = `[Слот ${slotIndex + 1}] Зацеп пошёл со дна! Кажется, тянется ${getJunkDisplayName(kind).toLowerCase()} — тяните [G] или [X] чтобы отцепить.`;
+        events.push({ kind: 'hooked', message: msg, slotIndex });
+        pushEventFeed(state, msg);
+        return events;
+      }
       rs.phase = 'waiting';
       rs.snag = null;
       const msg = `[Слот ${slotIndex + 1}] Отстрел сработал — крючок освобождён!`;
@@ -111,24 +138,62 @@ export function dragRetrieveStep(
   const sample = sampleBathymetry(baked, nextX, nextY);
   const hookItem = getInventoryItem(state, slot.hookInstanceId);
   const hookDef = hookItem ? findHookOrToolDef(catalogs.shop, hookItem.itemId) : null;
+  const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
   const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
+  const nextHookDepth =
+    strengths?.rigType === 'float'
+      ? Math.min(sample.depthMeters, rs.effectiveHookDepth)
+      : strengths?.rigType === 'spin'
+        ? Math.min(sample.depthMeters, baitDef?.runningDepthMeters ?? 2.0)
+        : sample.depthMeters;
 
-  if (sample.nearSnag && strengths) {
-    const pSnag = computeSnagProbability(
-      sample.nearSnag,
-      sample.depthMeters,
-      strengths.rigType === 'float' ? rs.effectiveHookDepth : sample.depthMeters,
-      strengths.rigType,
+  if (strengths) {
+    const hazard = evaluatePassSnagHazard({
+      sample,
+      hookDepthMeters: nextHookDepth,
+      strengths,
       hookDef,
-      sample.snagDistanceNorm,
-    );
-    if (rng() < pSnag * 0.65) {
+      baitDef,
+      stepScale: 0.48,
+    });
+    if (hazard.probability > 0 && rng() < hazard.probability) {
       rs.castX = nextX;
       rs.castY = nextY;
+      rs.waterDepthAtCast = sample.depthMeters;
+      rs.effectiveHookDepth = nextHookDepth;
       rs.phase = 'snagged';
-      rs.snag = { snagId: sample.nearSnag.id, twitchAttempts: 0, maxTwitchAttempts: 3 };
-      const msg = `[Слот ${slotIndex + 1}] При подтяжке ЗАЦЕП за корягу!`;
+      rs.snag = {
+        snagId: hazard.snagId,
+        source: hazard.source,
+        label: hazard.label,
+        twitchAttempts: 0,
+        maxTwitchAttempts: 3,
+      };
+      const msg =
+        hazard.source === 'shore'
+          ? `[Слот ${slotIndex + 1}] ЗАЦЕП у берега (${hazard.label.toLowerCase()})! Жмите «Отстрел» [Space] или «Отцеп»!`
+          : `[Слот ${slotIndex + 1}] При проводке ЗАЦЕП (${hazard.label.toLowerCase()})! Жмите «Отстрел» [Space] или «Отцеп»!`;
       events.push({ kind: 'snagged', message: msg, slotIndex });
+      pushEventFeed(state, msg);
+      return events;
+    }
+
+    const junkChance = computeJunkHookChance(sample, nextHookDepth, strengths.rigType, 'drag');
+    if (junkChance > 0 && rng() < junkChance) {
+      const kind = pickSunkenJunkKind(sample, rng);
+      const dist = waterNormToDistanceMeters(nextX, nextY, baked.waterSpanMeters);
+      rs.castX = nextX;
+      rs.castY = nextY;
+      rs.waterDepthAtCast = sample.depthMeters;
+      rs.effectiveHookDepth = nextHookDepth;
+      rs.lineOutMeters = dist;
+      rs.phase = 'fighting';
+      rs.hooked = createHookedJunk({ kind, distanceMeters: dist, castX: nextX, castY: nextY, rng });
+      const msg =
+        kind === 'old_tire'
+          ? `[Слот ${slotIndex + 1}] Глухая тяжесть на дне — похоже, зацепилась старая покрышка! Тяните [G] осторожно или отцепите [X].`
+          : `[Слот ${slotIndex + 1}] Что-то тяжёлое и неживое пошло со дна... Тяните [G] чтобы посмотреть!`;
+      events.push({ kind: 'hooked', message: msg, slotIndex });
       pushEventFeed(state, msg);
       return events;
     }
@@ -137,7 +202,7 @@ export function dragRetrieveStep(
   rs.castX = nextX;
   rs.castY = nextY;
   rs.waterDepthAtCast = sample.depthMeters;
-  if (strengths?.rigType !== 'float') rs.effectiveHookDepth = sample.depthMeters;
+  rs.effectiveHookDepth = nextHookDepth;
   rs.lineOutMeters = waterNormToDistanceMeters(nextX, nextY, baked.waterSpanMeters);
 
   if (nextY >= 0.9 || rs.lineOutMeters <= 2.6) {

@@ -184,10 +184,11 @@ export function paintTackleMarker(
     return;
   }
   if (rs.phase === 'snagged') {
+    const tag = rs.snag?.source === 'shore' ? '⚠ ЗАЦЕП: БЕРЕГ' : '⚠ ЗАЦЕП: КОРЯГА';
     ctx.fillStyle = '#ef4444';
     ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('⚠ ЗАЦЕП', x, y - 10);
+    ctx.fillText(tag, x, y - 10);
     ctx.textAlign = 'start';
     return;
   }
