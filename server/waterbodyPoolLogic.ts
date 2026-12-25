@@ -129,6 +129,19 @@ function computeRawBiomass(
   return { preyKg, predKg, totalKg: preyKg + predKg, aliveTrackedCount };
 }
 
+export function doesPoolMatchSeedSpecies(
+  existingCohorts: readonly WaterbodyCohort[],
+  seededCohorts: readonly WaterbodyCohort[],
+): boolean {
+  const existingSet = new Set(existingCohorts.map((c) => c.speciesId));
+  const seededSet = new Set(seededCohorts.map((c) => c.speciesId));
+  if (existingSet.size !== seededSet.size) return false;
+  for (const id of seededSet) {
+    if (!existingSet.has(id)) return false;
+  }
+  return true;
+}
+
 export function seedSingleWaterbodyPool(waterbodyId: string, bundle = loadServerCatalogBundle()): WaterbodyPoolRecord | null {
   const wb = bundle.waterbodies.find((w) => w.id === waterbodyId);
   if (!wb) return null;

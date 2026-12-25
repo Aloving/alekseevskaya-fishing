@@ -4,6 +4,7 @@
  */
 import type { Pool } from 'pg';
 import { generateAuthToken } from './authCrypto';
+import { safeRollback, withPgClient } from './db';
 import {
   cloneServerEconomy,
   createInitialServerEconomy,
@@ -131,9 +132,9 @@ export class PostgresSessionStore implements SessionStore {
   }
 
   async initSession(input: InitSessionInput): Promise<InitSessionResult> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return withPgClient(this.pool, async (client) => {
+      try {
+        await client.query('BEGIN');
       const existingRes = await client.query<SessionDbRow>(
         `SELECT ${SESSION_COLUMNS}, state_json, economy_json, session_secret FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
         [input.sessionId],
@@ -251,12 +252,11 @@ export class PostgresSessionStore implements SessionStore {
         economy: cloneServerEconomy(initialEco),
         sessionSecret,
       };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      } catch (err) {
+        await safeRollback(client);
+        throw err;
+      }
+    });
   }
 
   async getSession(sessionId: string, includeState: boolean): Promise<SessionWithState | null> {
@@ -306,9 +306,9 @@ export class PostgresSessionStore implements SessionStore {
     sessionId: string,
     mutator: (eco: ServerEconomyState) => { readonly result: EconomyOpResult<T>; readonly tx?: EconomyTxLogInput },
   ): Promise<EconomyOpResult<T> | null> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return withPgClient(this.pool, async (client) => {
+      try {
+        await client.query('BEGIN');
       const res = await client.query<{ money: number; economy_json: unknown; state_json: unknown }>(
         `SELECT money, economy_json, state_json FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
         [sessionId],
@@ -364,18 +364,17 @@ export class PostgresSessionStore implements SessionStore {
 
       await client.query('COMMIT');
       return result;
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      } catch (err) {
+        await safeRollback(client);
+        throw err;
+      }
+    });
   }
 
   async syncSession(input: SyncSessionInput): Promise<SyncSessionResult> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return withPgClient(this.pool, async (client) => {
+      try {
+        await client.query('BEGIN');
       const delta = Math.max(0, Math.min(300, Math.round(input.playSecondsDelta ?? 0)));
       const s = input.summary;
 
@@ -466,12 +465,11 @@ export class PostgresSessionStore implements SessionStore {
         session,
         economy: cloneServerEconomy(reconciledEco),
       };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      } catch (err) {
+        await safeRollback(client);
+        throw err;
+      }
+    });
   }
 
   async renameSession(sessionId: string, playerName: string): Promise<SessionRecord | null> {

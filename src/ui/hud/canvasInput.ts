@@ -79,6 +79,7 @@ export function bindFishingCanvasInput(params: {
       return;
     }
     if (activeRs.phase === 'strike' || activeRs.phase === 'nibble') {
+      if (isChumMode() || isPinMode()) onCancelModes();
       ctrl.strike();
       if (ctrl.state.rodStates[ctrl.state.activeSlotIndex].phase === 'fighting') {
         pointerDownOnCanvas = true;

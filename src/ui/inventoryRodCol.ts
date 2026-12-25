@@ -40,6 +40,7 @@ export function buildInventoryRodColumn(params: {
 }): HTMLElement {
   const { state, catalogs, view, strengths, rigType, supportedRigs, onStatus, onTakeRodInHand, onOpenTackleTune, onMutated } = params;
   const slot = state.rigSlots[view.viewedSlot];
+  const isSlotBusy = state.rodStates[view.viewedSlot].phase !== 'idle';
   const rodItem = getInventoryItem(state, slot.rodInstanceId);
   const rodDef = rodItem ? findRodDef(catalogs.shop, rodItem.itemId) : null;
 
@@ -53,6 +54,8 @@ export function buildInventoryRodColumn(params: {
   const rodSel = document.createElement('select');
   rodSel.className = 'rr-inv-select';
   rodSel.style.gridColumn = '2';
+  rodSel.disabled = isSlotBusy;
+  if (isSlotBusy) rodSel.title = 'Сначала вымотайте снасть, чтобы сменить удилище';
   const noneRodOpt = document.createElement('option');
   noneRodOpt.value = '';
   noneRodOpt.textContent = '— нет удилища —';
@@ -92,8 +95,17 @@ export function buildInventoryRodColumn(params: {
       const b = document.createElement('button');
       b.className = rigType === m ? 'rr-inv-mode-btn active' : 'rr-inv-mode-btn';
       b.textContent = m === 'float' ? '🎈 Поплавок' : '🔔 Донка';
-      b.title = m === 'float' ? 'Оснастить удилище поплавком' : 'Переделать в донную снасть (нужно грузило/кормушка)';
+      b.disabled = isSlotBusy;
+      b.title = isSlotBusy
+        ? 'Сначала вымотайте снасть, чтобы переключить режим'
+        : m === 'float'
+          ? 'Оснастить удилище поплавком'
+          : 'Переделать в донную снасть (нужно грузило/кормушка)';
       b.onclick = () => {
+        if (isSlotBusy) {
+          onStatus('Сначала вымотайте снасть, чтобы переключить режим!');
+          return;
+        }
         setSlotRigMode(state, view.viewedSlot, m);
         view.activeCategory = m === 'feeder' ? 'feeder_weight' : 'float';
         view.selectedKey = '';

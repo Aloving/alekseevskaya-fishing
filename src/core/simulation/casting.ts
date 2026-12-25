@@ -13,7 +13,8 @@ import {
   pruneExpiredInventory,
 } from '../inventory';
 import { clamp, rngRange, type RngFn } from '../rng';
-import type { BakedBathymetry, GameCatalogs, GameEvent, GameState } from '../types';
+import { DEFAULT_PHOTO_DIMS, isScreenPointInWater } from '../shoreline';
+import type { BakedBathymetry, GameCatalogs, GameEvent, GameState, WaterbodyConfig } from '../types';
 import {
   CAST_MAX_X,
   CAST_MAX_Y,
@@ -47,6 +48,31 @@ export function retrieveToIdle(state: GameState, slotIndex: 0 | 1 | 2): void {
   rs.elapsedWaitingSec = 0;
 }
 
+function isWaterNormCastable(nx: number, ny: number, wb: WaterbodyConfig | undefined): boolean {
+  if (!wb) return true;
+  const topRatio = wb.waterHorizonRatio ?? 0.34;
+  return isScreenPointInWater(
+    nx * 1000,
+    (topRatio + ny * (1 - topRatio)) * 640,
+    1000,
+    640,
+    wb,
+    DEFAULT_PHOTO_DIMS,
+    topRatio,
+  );
+}
+
+function failCast(
+  state: GameState,
+  events: GameEvent[],
+  slotIndex: 0 | 1 | 2,
+  message: string,
+): GameEvent[] {
+  events.push({ kind: 'log', message, slotIndex });
+  pushEventFeed(state, message);
+  return events;
+}
+
 export function castRig(
   state: GameState,
   slotIndex: 0 | 1 | 2,
@@ -64,43 +90,35 @@ export function castRig(
 
   const strengths = computeRigStrengths(slot, state.inventory, catalogs.shop);
   if (!strengths) {
-    events.push({ kind: 'log', message: 'Снасть не собрана! Проверьте удилище и леску в [I].', slotIndex });
-    return events;
+    return failCast(state, events, slotIndex, 'Снасть не собрана! Проверьте удилище и леску в [I].');
   }
   if (strengths.rigType === 'float' && !strengths.floatDef) {
-    events.push({ kind: 'log', message: 'Для поплавочной снасти привяжите поплавок в инвентаре [I]!', slotIndex });
-    return events;
+    return failCast(state, events, slotIndex, 'Для поплавочной снасти привяжите поплавок в инвентаре [I]!');
   }
   if (strengths.rigType === 'feeder' && !strengths.feederWeightDef) {
-    events.push({ kind: 'log', message: 'Для донной снасти привяжите кормушку или грузило в [I]!', slotIndex });
-    return events;
+    return failCast(state, events, slotIndex, 'Для донной снасти привяжите кормушку или грузило в [I]!');
   }
   if (strengths.rigType === 'spin' && !strengths.hasReel) {
-    events.push({ kind: 'log', message: 'Для спиннинга нужна катушка — установите её в [I]!', slotIndex });
-    return events;
+    return failCast(state, events, slotIndex, 'Для спиннинга нужна катушка — установите её в [I]!');
   }
   const baitDef = slot.baitItemId ? findBaitDef(catalogs.shop, slot.baitItemId) : null;
   if (!baitDef) {
     const missMsg = strengths.rigType === 'spin'
       ? 'На спиннинге нет приманки! Выберите блесну/воблер/силикон в [I].'
       : 'На крючке нет наживки! Выберите наживку в [I].';
-    events.push({ kind: 'log', message: missMsg, slotIndex });
-    return events;
+    return failCast(state, events, slotIndex, missMsg);
   }
   if (strengths.rigType === 'spin' && baitDef.category !== 'lure') {
-    events.push({ kind: 'log', message: 'На спиннинг ставят искусственную приманку (силикон, блесна, воблер) в [I]!', slotIndex });
-    return events;
+    return failCast(state, events, slotIndex, 'На спиннинг ставят искусственную приманку (силикон, блесна, воблер) в [I]!');
   }
   if (strengths.rigType !== 'spin' && baitDef.category === 'lure') {
-    events.push({ kind: 'log', message: 'Блесна подходит только для спиннинга — поставьте наживку в [I]!', slotIndex });
-    return events;
+    return failCast(state, events, slotIndex, 'Блесна подходит только для спиннинга — поставьте наживку в [I]!');
   }
 
   events.push(...pruneExpiredInventory(state, catalogs.shop));
   if (baitDef.isOrganic) {
     if (countBaitQty(state, baitDef.id) <= 0) {
-      events.push({ kind: 'log', message: `Закончилась наживка «${baitDef.name}»!`, slotIndex });
-      return events;
+      return failCast(state, events, slotIndex, `Закончилась наживка «${baitDef.name}»!`);
     }
     consumeOneBait(state, baitDef.id);
   }
@@ -135,6 +153,17 @@ export function castRig(
     castY = clamp(castY + rngRange(rng, -0.03, 0.03), CAST_MIN_Y, CAST_MAX_Y);
   }
 
+  const wbCfg = state.waterbodyConfigs[baked.waterbodyId];
+  if (!isWaterNormCastable(castX, castY, wbCfg)) {
+    if (isWaterNormCastable(evalCast.landX, evalCast.landY, wbCfg)) {
+      castX = evalCast.landX;
+      castY = evalCast.landY;
+    } else if (!evalCast.outOfRange && isWaterNormCastable(targetX, targetY, wbCfg)) {
+      castX = clamp(targetX, CAST_MIN_X, CAST_MAX_X);
+      castY = clamp(targetY, CAST_MIN_Y, CAST_MAX_Y);
+    }
+  }
+
   const sample = sampleBathymetry(baked, castX, castY);
   const echo = getBestEchoSounder(state, catalogs.shop);
   revealFogCircle(eco.fogMask, castX, castY, echo ? echo.revealRadiusNorm : 0.025);
@@ -151,6 +180,12 @@ export function castRig(
   if (strengths.rigType === 'feeder' && strengths.feederWeightDef?.isCage) {
     const mix = getSelectedGroundbait(state);
     if (mix && mix.portions > 0) {
+      mix.portions -= 1;
+      const remaining = Math.max(0, mix.portions);
+      if (remaining <= 0) {
+        state.preparedGroundbaits = state.preparedGroundbaits.filter((m) => m.id !== mix.id);
+        state.selectedGroundbaitId = null;
+      }
       eco.chumPatches.push({
         id: `chum_${eco.nextEntitySeq++}`,
         waterbodyId: baked.waterbodyId,
@@ -162,8 +197,10 @@ export function castRig(
         durationGameHours: Math.max(0.8, mix.durationGameHours * 0.45),
         baseBonus: mix.baseBonus * strengths.feederWeightDef.chumBonusMult,
         targetSpecies: [...mix.targetSpecies],
+        flavorId: mix.flavorId,
+        additiveBaitId: mix.additiveBaitId,
       });
-      feederChumNote = ' · кормушка с прикормом';
+      feederChumNote = remaining > 0 ? ` · кормушка с прикормом (ост. ${remaining})` : ' · последний прикорм в кормушке';
     }
   }
 

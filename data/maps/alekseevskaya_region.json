@@ -55,7 +55,7 @@
         "travelMinutesFromBase": 20,
         "energyCost": 8,
         "hungerCost": 6,
-        "description": "Глубоководный участок реки Бузулук у моста (3–4 м по руслу и ямам в разлив). Отличное место для спиннинга и донки: держатся окунь, щука, судак, голавль, язь, налим и сом, а у берегов и на струе — уклейка, плотва, краснопёрка и пескарь.",
+        "description": "Глубоководный участок реки Бузулук в тени моста (3–4 м по руслу и ямам). Отличное место для спиннинга и донки: держатся окунь, щука, судак, голавль, язь, налим и сом, а у берегов и на струе — уклейка, плотва, краснопёрка и пескарь.",
         "knownSpecies": ["perch", "burbot", "catfish", "pike", "zander", "chub", "bleak", "roach", "rudd", "gudgeon", "ide"]
       },
       {
@@ -147,17 +147,16 @@
       "nearShoreLine": [[0.0, 0.99], [0.36, 0.99], [0.46, 0.97], [0.535, 0.96], [0.6, 0.85], [0.68, 0.74], [0.76, 0.695], [0.88, 0.66], [1.0, 0.64]],
       "blockedCastPolygons": [
         [
-          [0.532, 0.46],
-          [0.53, 0.485],
-          [0.555, 0.535],
-          [0.562, 0.575],
-          [0.598, 0.625],
-          [0.645, 0.668],
-          [0.692, 0.695],
-          [0.668, 0.74],
-          [0.625, 0.8],
-          [0.58, 0.87],
-          [0.542, 0.955],
+          [0.528, 0.46],
+          [0.525, 0.5],
+          [0.538, 0.56],
+          [0.532, 0.635],
+          [0.562, 0.67],
+          [0.605, 0.7],
+          [0.618, 0.745],
+          [0.595, 0.81],
+          [0.568, 0.88],
+          [0.538, 0.955],
           [0.528, 1.0],
           [1.0, 1.0],
           [1.0, 0.46]
@@ -235,14 +234,32 @@
       "name": "Бузулук под мостом",
       "visualTheme": "river_bridge",
       "backgroundImage": "./assets/spots/buzuluk_bridge.jpg",
-      "farBankLine": [[0.0, 0.6], [0.12, 0.6], [0.24, 0.592], [0.31, 0.575], [0.36, 0.556], [0.43, 0.562], [0.58, 0.565], [0.74, 0.566], [0.87, 0.575], [1.0, 0.58]],
+      "backdropFraming": { "zoom": 1.0, "anchorX": 0.5, "anchorY": 0.06 },
+      "farBankLine": [[0.0, 0.5], [0.35, 0.5], [0.45, 0.5], [0.55, 0.505], [0.62, 0.52], [0.75, 0.53], [0.88, 0.54], [1.0, 0.545]],
       "nearShoreLine": [[0.0, 0.99], [0.5, 0.995], [1.0, 0.99]],
+      "blockedCastPolygons": [
+        [
+          [0.0, 0.49],
+          [0.37, 0.495],
+          [0.405, 0.55],
+          [0.4, 0.62],
+          [0.35, 0.65],
+          [0.25, 0.675],
+          [0.18, 0.7],
+          [0.1, 0.75],
+          [0.06, 0.8],
+          [0.05, 0.88],
+          [0.08, 0.94],
+          [0.11, 1.0],
+          [0.0, 1.0]
+        ]
+      ],
       "rodAnchors": [
         { "x": 0.28, "bottomRatio": 0.99 },
         { "x": 0.5, "bottomRatio": 1.0 },
         { "x": 0.72, "bottomRatio": 0.99 }
       ],
-      "waterHorizonRatio": 0.56,
+      "waterHorizonRatio": 0.5,
       "waterSpanMeters": 36,
       "areaHa": 7.2,
       "trophicClass": "mesotrophic",
@@ -262,23 +279,23 @@
         { "id": "bz_right_trees", "type": "sandbar", "x": 0.88, "y": 0.3, "rx": 0.16, "ry": 0.24, "depthOffset": -0.85, "substrate": "sand", "coverBonus": 0.65 }
       ],
       "snags": [
-        { "id": "bz_snag_left", "x": 0.22, "y": 0.32, "radiusNorm": 0.048, "heightAboveBottomMeters": 0.9, "density": 0.68, "shelterRadiusNorm": 0.1, "trophyWeightBonus": 0.24 },
+        { "id": "bz_snag_left", "x": 0.37, "y": 0.4, "radiusNorm": 0.048, "heightAboveBottomMeters": 0.9, "density": 0.68, "shelterRadiusNorm": 0.1, "trophyWeightBonus": 0.24 },
         { "id": "bz_snag_deep", "x": 0.65, "y": 0.34, "radiusNorm": 0.052, "heightAboveBottomMeters": 1.05, "density": 0.74, "shelterRadiusNorm": 0.11, "trophyWeightBonus": 0.28 }
       ],
       "speciesZones": [
         { "id": "bz_spin_channel", "label": "Спиннинговое русло 3–3.8 м (окунь, щука, судак, голавль, язь)", "x": 0.48, "y": 0.48, "rx": 0.34, "ry": 0.26, "speciesBoosts": { "perch": 2.4, "pike": 2.3, "zander": 2.5, "chub": 2.1, "ide": 2.0, "bleak": 1.8 } },
         { "id": "bz_catfish_burbot_pit", "label": "Глубокий омут ~4 м (сом, налим, судак)", "x": 0.62, "y": 0.3, "rx": 0.22, "ry": 0.18, "speciesBoosts": { "catfish": 3.0, "burbot": 2.8, "zander": 2.7, "pike": 2.0 } },
         { "id": "bz_pebble_current", "label": "Каменистая струя (голавль, язь, налим, пескарь)", "x": 0.36, "y": 0.22, "rx": 0.2, "ry": 0.16, "speciesBoosts": { "chub": 2.8, "ide": 2.6, "burbot": 2.5, "zander": 2.2, "gudgeon": 2.1 } },
-        { "id": "bz_left_willow_edge", "label": "Затопленные ивы слева (щука, краснопёрка, плотва, окунь)", "x": 0.16, "y": 0.28, "rx": 0.17, "ry": 0.24, "speciesBoosts": { "pike": 2.6, "rudd": 2.6, "roach": 2.2, "perch": 2.2, "chub": 2.0 } },
-        { "id": "bz_right_bank_edge", "label": "Правая затопленная бровка (плотва, окунь, пескарь, уклейка)", "x": 0.84, "y": 0.32, "rx": 0.17, "ry": 0.24, "speciesBoosts": { "roach": 2.3, "perch": 2.4, "rudd": 2.1, "gudgeon": 2.4, "bleak": 2.2, "catfish": 1.8 } }
+        { "id": "bz_left_willow_edge", "label": "Кромка ив и камыша слева (щука, краснопёрка, плотва, окунь)", "x": 0.38, "y": 0.38, "rx": 0.16, "ry": 0.22, "speciesBoosts": { "pike": 2.6, "rudd": 2.6, "roach": 2.2, "perch": 2.2, "chub": 2.0 } },
+        { "id": "bz_right_bank_edge", "label": "Правая бровка под тенью (плотва, окунь, пескарь, уклейка)", "x": 0.84, "y": 0.32, "rx": 0.17, "ry": 0.24, "speciesBoosts": { "roach": 2.3, "perch": 2.4, "rudd": 2.1, "gudgeon": 2.4, "bleak": 2.2, "catfish": 1.8 } }
       ],
       "nicheKeys": [
         {
           "id": "nk_buzuluk_willow_rudd",
-          "title": "Затопленные ивы короеда",
+          "title": "Кромка ив короеда",
           "speciesId": "rudd",
-          "x": 0.16,
-          "y": 0.28,
+          "x": 0.38,
+          "y": 0.38,
           "rx": 0.14,
           "ry": 0.18,
           "hookDepthRange": [0.45, 1.15],
@@ -287,7 +304,7 @@
           "timeWindow": [6, 19],
           "rateMultiplier": 1.85,
           "trophyBiasBonus": 0.34,
-          "rumorText": "Под затопленными ивами слева у моста Бузулука с веток сыплется короед — там вполводы ходит золотая краснопёрка с ладонь и больше. На червя лезет окунь, а вот на личинку короеда да с прикормом на кориандре берёт строго крупняк!",
+          "rumorText": "У ивового камыша слева под мостом Бузулука с веток сыплется короед — там вполводы ходит золотая краснопёрка с ладонь и больше. На червя лезет окунь, а вот на личинку короеда да с прикормом на кориандре берёт строго крупняк!",
           "rumorSource": "Рыбак у мостовой опоры"
         },
         {
@@ -346,9 +363,10 @@
           [0.365, 0.485],
           [0.4, 0.53],
           [0.415, 0.58],
-          [0.38, 0.615],
-          [0.31, 0.635],
-          [0.22, 0.645],
+          [0.395, 0.615],
+          [0.365, 0.652],
+          [0.28, 0.665],
+          [0.2, 0.665],
           [0.16, 0.695],
           [0.0, 0.695]
         ],
@@ -547,6 +565,15 @@
           [0.36, 0.79],
           [0.3, 0.855],
           [0.0, 0.855]
+        ],
+        [
+          [0.855, 0.805],
+          [0.895, 0.785],
+          [0.95, 0.795],
+          [0.97, 0.84],
+          [0.955, 0.91],
+          [0.89, 0.92],
+          [0.855, 0.87]
         ]
       ],
       "rodAnchors": [
@@ -573,7 +600,7 @@
         { "id": "chz_deep_mid", "type": "pit", "x": 0.54, "y": 0.38, "rx": 0.25, "ry": 0.22, "depthOffset": 0.85, "edgeSharpness": 2.2, "substrate": "silt", "coverBonus": 0.16 }
       ],
       "snags": [
-        { "id": "chz_snag_1", "x": 0.31, "y": 0.26, "radiusNorm": 0.05, "heightAboveBottomMeters": 0.95, "density": 0.72, "shelterRadiusNorm": 0.09, "trophyWeightBonus": 0.24 },
+        { "id": "chz_snag_1", "x": 0.45, "y": 0.26, "radiusNorm": 0.05, "heightAboveBottomMeters": 0.95, "density": 0.72, "shelterRadiusNorm": 0.09, "trophyWeightBonus": 0.24 },
         { "id": "chz_snag_2", "x": 0.74, "y": 0.58, "radiusNorm": 0.045, "heightAboveBottomMeters": 0.85, "density": 0.65, "shelterRadiusNorm": 0.085, "trophyWeightBonus": 0.2 }
       ],
       "speciesZones": [
@@ -664,7 +691,7 @@
         { "id": "os1_orange_flat", "type": "sandbar", "x": 0.8, "y": 0.4, "rx": 0.21, "ry": 0.28, "depthOffset": 0.06, "substrate": "sand", "coverBonus": 0.0 }
       ],
       "snags": [
-        { "id": "os1_snag_1", "x": 0.29, "y": 0.26, "radiusNorm": 0.04, "heightAboveBottomMeters": 0.45, "density": 0.45, "shelterRadiusNorm": 0.08, "trophyWeightBonus": 0.18 }
+        { "id": "os1_snag_1", "x": 0.41, "y": 0.28, "radiusNorm": 0.04, "heightAboveBottomMeters": 0.45, "density": 0.45, "shelterRadiusNorm": 0.08, "trophyWeightBonus": 0.18 }
       ],
       "speciesZones": [
         { "id": "os1_chub_run", "label": "Косяки голавля (~0.6 м)", "x": 0.58, "y": 0.12, "rx": 0.44, "ry": 0.14, "speciesBoosts": { "chub": 3.0, "bleak": 1.6 } },

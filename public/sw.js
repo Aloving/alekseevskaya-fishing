@@ -1,4 +1,4 @@
-const CACHE_NAME = 'af-pwa-v8';
+const CACHE_NAME = 'af-pwa-v11';
 const CORE_ASSETS = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -22,6 +22,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
+  if (url.pathname.startsWith('/src/') || url.pathname.startsWith('/@') || url.pathname.startsWith('/node_modules/')) return;
   if (req.headers.get('accept')?.includes('text/event-stream')) return;
 
   if (req.mode === 'navigate' || req.headers.get('accept')?.includes('text/html')) {

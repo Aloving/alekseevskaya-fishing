@@ -8,33 +8,21 @@ import { applyAuthoritativeEconomy, isAuthoritativeEconomySnapshot, type Economy
 import { EconomyService } from './economyService';
 import { extractProgressSummary, SessionApiClient, type FetchLike, type SessionSyncStatus } from './sessionApiClient';
 import {
-  getBrowserLocalStorage, getOrCreateLocalSession, saveLocalSessionMeta, SessionScopedStorageAdapter,
-  type KeyValueStorage, type LocalSessionMeta, type SessionSource,
+  generateRandomAnglerName, generateSessionUuid, getBrowserLocalStorage, getOrCreateLocalSession,
+  saveLocalSessionMeta, SessionScopedStorageAdapter, type KeyValueStorage, type LocalSessionMeta, type SessionSource,
 } from './sessionIdentity';
 
 export interface SessionStatusSnapshot {
-  readonly sessionId: string;
-  readonly shortId: string;
-  readonly playerName: string;
-  readonly visitsCount: number;
-  readonly syncStatus: SessionSyncStatus;
-  readonly lastSyncedAt: string | null;
-  readonly source: SessionSource;
-  readonly isNewLocal: boolean;
-  readonly isRegistered: boolean;
-  readonly isAdmin: boolean;
-  readonly accountId: string | null;
-  readonly username: string | null;
+  readonly sessionId: string; readonly shortId: string; readonly playerName: string;
+  readonly visitsCount: number; readonly syncStatus: SessionSyncStatus; readonly lastSyncedAt: string | null;
+  readonly source: SessionSource; readonly isNewLocal: boolean; readonly isRegistered: boolean;
+  readonly isAdmin: boolean; readonly accountId: string | null; readonly username: string | null;
   readonly savePromptDeclined: boolean;
 }
 
 export interface SessionManagerOptions {
-  readonly apiBaseUrl?: string;
-  readonly kv?: KeyValueStorage | null;
-  readonly fetchFn?: FetchLike;
-  readonly source?: SessionSource;
-  readonly minSyncIntervalMs?: number;
-  readonly nowMs?: () => number;
+  readonly apiBaseUrl?: string; readonly kv?: KeyValueStorage | null; readonly fetchFn?: FetchLike;
+  readonly source?: SessionSource; readonly minSyncIntervalMs?: number; readonly nowMs?: () => number;
 }
 
 export class SessionManager {
@@ -54,6 +42,7 @@ export class SessionManager {
   private lastPlayTickMs: number;
   private lastSyncedFingerprint = '';
   private inFlight = false;
+  private bootstrapped = false;
   private latestState: GameState | null = null;
   private onStatusChange?: () => void;
   private unbindLifecycle?: () => void;
@@ -126,13 +115,23 @@ export class SessionManager {
       }
     }
     const includeState = !this.storage.hadLocalSave();
-    const res = await this.api.initSession(this.meta, state, includeState);
+    let res = await this.api.initSession(this.meta, state, includeState);
     if (!res || !res.ok) { this.syncStatus = 'offline'; this.onStatusChange?.(); return; }
+    if (!res.isNew && isAuthoritativeEconomySnapshot(res.economy) && !res.sessionSecret && !this.meta.sessionSecret && !this.meta.isRegistered && !this.meta.authToken) {
+      const freshId = generateSessionUuid();
+      const freshName = generateRandomAnglerName(freshId);
+      const wasDefault = state.player.name === this.meta.defaultName;
+      this.updateMeta({ sessionId: freshId, defaultName: freshName, sessionSecret: null });
+      if (wasDefault) state.player.name = freshName;
+      res = await this.api.initSession(this.meta, state, false);
+      if (!res || !res.ok) { this.syncStatus = 'offline'; this.onStatusChange?.(); return; }
+    }
     this.visitsCount = res.session.visitsCount;
     this.lastSyncedAt = res.session.lastSeenAt;
     this.lastSyncAttemptMs = this.nowMs();
     this.lastPlayTickMs = this.nowMs();
     this.syncStatus = 'synced';
+    this.bootstrapped = true;
     if (res.sessionSecret) this.updateMeta({ sessionSecret: res.sessionSecret });
     if (includeState && res.remoteState && typeof res.remoteState === 'object') {
       const restored = deserializeGameState(JSON.stringify(res.remoteState));
@@ -262,6 +261,7 @@ export class SessionManager {
   }
 
   flushBeacon(state?: GameState): void {
+    if (!this.bootstrapped || this.inFlight) return;
     const st = state ?? this.latestState;
     if (st) this.api.syncSessionBeacon(this.meta.sessionId, st, this.consumePlaySeconds(), this.meta.source, this.getCredentials());
   }

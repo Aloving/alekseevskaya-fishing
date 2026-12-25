@@ -175,23 +175,34 @@ export function getShopEntriesForTab(
           image: h.image,
         };
       });
-    case 'baits':
+    case 'baits': {
+      const BAIT_CAT_RU: Readonly<Record<string, string>> = {
+        dough: 'тесто/хлеб',
+        worm: 'червь',
+        larva: 'личинка',
+        insect: 'насекомое',
+        grain: 'растит.',
+        boilie: 'бойл',
+        live_bait: 'живец',
+      };
       return s.baits
         .filter((b) => b.category !== 'lure')
         .map((b) => {
           const sz = b.baitSize ? ` · ${BAIT_SIZE_RU[b.baitSize]}` : '';
+          const catRu = BAIT_CAT_RU[b.category] ?? b.category;
           return {
             id: b.id,
             category: 'bait',
             name: `${b.name} (×${b.packQty})`,
             price: b.price,
-            spec: b.shelfLifeGameHours ? `${b.category}${sz} · ⏳ ${b.shelfLifeGameHours} ч` : `${b.category}${sz} · ×${b.packQty}`,
+            spec: b.shelfLifeGameHours ? `${catRu}${sz} · ⏳ ${b.shelfLifeGameHours} ч` : `${catRu}${sz} · ×${b.packQty}`,
             desc: b.shelfLifeGameHours
               ? `Живец — хранится ${b.shelfLifeGameHours} игровых ч., затем портится. Также можно сделать из мелкой рыбы в садке.`
               : (b.desc ?? 'Натуральная наживка — расходуется при забросе.'),
             image: b.image,
           };
         });
+    }
     case 'lures':
       return s.baits
         .filter((b) => b.category === 'lure')

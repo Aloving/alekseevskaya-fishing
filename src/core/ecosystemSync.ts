@@ -42,16 +42,18 @@ export function syncWaterbodyCatalogConfigs(
         ? wb
         : {
             ...existing,
-            backgroundImage: existing.backgroundImage ?? wb.backgroundImage,
+            backgroundImage: wb.backgroundImage ?? existing.backgroundImage,
             backdropFraming: wb.backdropFraming ?? existing.backdropFraming,
             farBankLine: wb.farBankLine ?? existing.farBankLine,
             nearShoreLine: wb.nearShoreLine ?? existing.nearShoreLine,
             blockedCastPolygons: wb.blockedCastPolygons ?? existing.blockedCastPolygons,
             rodAnchors: wb.rodAnchors ?? existing.rodAnchors,
-            waterHorizonRatio: existing.waterHorizonRatio ?? wb.waterHorizonRatio,
-            waterSpanMeters: existing.waterSpanMeters ?? wb.waterSpanMeters,
-            shoreDropPower: existing.shoreDropPower ?? wb.shoreDropPower,
-            speciesZones: existing.speciesZones ?? wb.speciesZones,
+            waterHorizonRatio: wb.waterHorizonRatio ?? existing.waterHorizonRatio,
+            waterSpanMeters: wb.waterSpanMeters ?? existing.waterSpanMeters,
+            shoreDropPower: wb.shoreDropPower ?? existing.shoreDropPower,
+            snags: wb.snags ?? existing.snags,
+            speciesZones: wb.speciesZones ?? existing.speciesZones,
+            nicheKeys: wb.nicheKeys ?? existing.nicheKeys,
             distanceSizeProfile: wb.distanceSizeProfile ?? existing.distanceSizeProfile,
           };
 

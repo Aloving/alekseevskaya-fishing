@@ -100,6 +100,49 @@ export function equipGrantedStarterRod(
 
   targetSlot.rodInstanceId = freeRod.instanceId;
   targetSlot.rigMode = kitId === 'feeder' ? 'feeder' : 'float';
+
+  const usedInOtherSlots = (field: 'lineInstanceId' | 'floatInstanceId' | 'feederWeightInstanceId' | 'biteAlarmInstanceId') =>
+    new Set(
+      state.rigSlots
+        .filter((s) => s.slotIndex !== targetSlot.slotIndex)
+        .map((s) => s[field])
+        .filter((id): id is string => Boolean(id)),
+    );
+  const pickFree = (
+    cat: 'line' | 'float' | 'feeder_weight' | 'bite_alarm',
+    field: 'lineInstanceId' | 'floatInstanceId' | 'feederWeightInstanceId' | 'biteAlarmInstanceId',
+  ) => {
+    const taken = usedInOtherSlots(field);
+    return state.inventory.find(
+      (i) => i.category === cat && i.storedIn === 'backpack' && i.quantity > 0 && i.durability > 0.05 && !taken.has(i.instanceId),
+    );
+  };
+
+  if (!targetSlot.lineInstanceId) {
+    const freeLine = pickFree('line', 'lineInstanceId');
+    if (freeLine) targetSlot.lineInstanceId = freeLine.instanceId;
+  }
+  if (kitId === 'feeder') {
+    if (!targetSlot.feederWeightInstanceId) {
+      const freeWeight = pickFree('feeder_weight', 'feederWeightInstanceId');
+      if (freeWeight) targetSlot.feederWeightInstanceId = freeWeight.instanceId;
+    }
+    if (!targetSlot.biteAlarmInstanceId) {
+      const freeAlarm = pickFree('bite_alarm', 'biteAlarmInstanceId');
+      if (freeAlarm) targetSlot.biteAlarmInstanceId = freeAlarm.instanceId;
+    }
+  } else if (!targetSlot.floatInstanceId) {
+    const freeFloat = pickFree('float', 'floatInstanceId');
+    if (freeFloat) targetSlot.floatInstanceId = freeFloat.instanceId;
+  }
+  if (!targetSlot.hookInstanceId) {
+    const hook = state.inventory.find((i) => i.category === 'hook' && i.storedIn === 'backpack' && i.quantity > 0);
+    if (hook) targetSlot.hookInstanceId = hook.instanceId;
+  }
+  if (!targetSlot.baitItemId) {
+    const bait = state.inventory.find((i) => i.category === 'bait' && i.storedIn === 'backpack' && i.quantity > 0);
+    if (bait) targetSlot.baitItemId = bait.itemId;
+  }
   return true;
 }
 
@@ -119,15 +162,15 @@ export function claimDailyStarterKit(
   let grantedRod = false;
   let grantedRodItemId: string | null = null;
 
+  for (const entry of kit.guaranteedItems) {
+    addInventoryItem(state, entry.category, entry.id, entry.qty, 'backpack');
+  }
+
   if (!hasWorkingRodForStarterKit(state, shop, kit)) {
     addInventoryItem(state, 'rod', kit.grantRodIfNoneWorking.id, 1, 'backpack');
     grantedRod = true;
     grantedRodItemId = kit.grantRodIfNoneWorking.id;
     equipGrantedStarterRod(state, grantedRodItemId, kit.id);
-  }
-
-  for (const entry of kit.guaranteedItems) {
-    addInventoryItem(state, entry.category, entry.id, entry.qty, 'backpack');
   }
 
   return {

@@ -211,7 +211,15 @@ export class RrHudOverlay {
     if (baked && eco) {
       const sample = sampleBathymetry(baked, probeX, probeY);
       const echo = getBestEchoSounder(state, catalogs.shop);
-      depthLine = `Гл. <b>${sample.depthMeters.toFixed(2)} м</b> · Дно: <b>${sample.substrate}</b> · Разведка: <b>${getFogRevealPercent(eco.fogMask).toFixed(1)}%</b>${echo ? ' · 📡' : ''}`;
+      const subRu =
+        sample.substrate === 'sand'
+          ? 'песок'
+          : sample.substrate === 'silt'
+            ? 'ил'
+            : sample.substrate === 'shell'
+              ? 'ракушка'
+              : 'галька';
+      depthLine = `Гл. <b>${sample.depthMeters.toFixed(2)} м</b> · Дно: <b>${subRu}</b> · Разведка: <b>${getFogRevealPercent(eco.fogMask).toFixed(1)}%</b>${echo ? ' · 📡' : ''}`;
     }
 
     this.leftBody.innerHTML = `

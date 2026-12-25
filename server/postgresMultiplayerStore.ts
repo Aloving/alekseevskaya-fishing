@@ -4,6 +4,7 @@
  */
 import type { Pool } from 'pg';
 import { generateAuthToken, generateUuid, verifyPassword } from './authCrypto';
+import { safeRollback, withPgClient } from './db';
 import {
   cloneServerEconomy,
   createInitialServerEconomy,
@@ -33,6 +34,7 @@ import {
   advancePoolDays,
   applyCatchOutcomeToPool,
   computePoolTotals,
+  doesPoolMatchSeedSpecies,
   loadServerCatalogBundle,
   seedAllWaterbodyPools,
   seedSingleWaterbodyPool,
@@ -85,9 +87,9 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
   constructor(private readonly pool: Pool) {}
 
   async registerAccount(input: Parameters<MultiplayerStore['registerAccount']>[0]): Promise<AuthResult> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return withPgClient(this.pool, async (client) => {
+      try {
+        await client.query('BEGIN');
       const dup = await client.query<{ account_id: string }>(
         'SELECT account_id FROM player_accounts WHERE username_lower = $1',
         [input.usernameLower],
@@ -196,18 +198,17 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         remoteState: sanitizedState ?? null,
         economy: cloneServerEconomy(reconciledEco),
       };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      } catch (err) {
+        await safeRollback(client);
+        throw err;
+      }
+    });
   }
 
   async loginAccount(input: { usernameLower: string; password: string }): Promise<AuthResult> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return withPgClient(this.pool, async (client) => {
+      try {
+        await client.query('BEGIN');
       const accRes = await client.query<{
         account_id: string;
         username: string;
@@ -286,12 +287,11 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         remoteState,
         economy: cloneServerEconomy(eco),
       };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      } catch (err) {
+        await safeRollback(client);
+        throw err;
+      }
+    });
   }
 
   async verifyAuthToken(token: string): Promise<{ sessionId: string; account: AccountProfile } | null> {
@@ -526,27 +526,63 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
   async ensureWaterbodyPools(): Promise<void> {
     const seeded = seedAllWaterbodyPools();
     for (const p of seeded) {
-      await this.pool.query(
-        `INSERT INTO waterbody_pools (
-           waterbody_id, name, sim_day, area_ha, carrying_capacity_kg_ha,
-           spawning_quality, npc_fishing_pressure, initial_biomass_kg,
-           cohorts_json, tracked_fish_json, total_caught_count, total_caught_kg, total_released_count, next_entity_seq
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, 0, 0, 0, $11)
-         ON CONFLICT (waterbody_id) DO NOTHING`,
-        [
-          p.waterbodyId,
-          p.name,
-          p.simDay,
-          p.areaHa,
-          p.carryingCapacityKgHa,
-          p.spawningQuality,
-          p.npcFishingPressure,
-          p.initialBiomassKg,
-          JSON.stringify(p.cohorts),
-          JSON.stringify(p.trackedFish),
-          p.nextEntitySeq,
-        ],
+      const existing = await this.pool.query<{ cohorts_json: WaterbodyCohort[] | null }>(
+        `SELECT cohorts_json FROM waterbody_pools WHERE waterbody_id = $1`,
+        [p.waterbodyId],
       );
+      if (!existing.rows[0]) {
+        await this.pool.query(
+          `INSERT INTO waterbody_pools (
+             waterbody_id, name, sim_day, area_ha, carrying_capacity_kg_ha,
+             spawning_quality, npc_fishing_pressure, initial_biomass_kg,
+             cohorts_json, tracked_fish_json, total_caught_count, total_caught_kg, total_released_count, next_entity_seq
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, 0, 0, 0, $11)
+           ON CONFLICT (waterbody_id) DO NOTHING`,
+          [
+            p.waterbodyId,
+            p.name,
+            p.simDay,
+            p.areaHa,
+            p.carryingCapacityKgHa,
+            p.spawningQuality,
+            p.npcFishingPressure,
+            p.initialBiomassKg,
+            JSON.stringify(p.cohorts),
+            JSON.stringify(p.trackedFish),
+            p.nextEntitySeq,
+          ],
+        );
+      } else {
+        const curCohorts = Array.isArray(existing.rows[0].cohorts_json) ? existing.rows[0].cohorts_json : [];
+        if (!doesPoolMatchSeedSpecies(curCohorts, p.cohorts)) {
+          await this.pool.query(
+            `UPDATE waterbody_pools
+             SET name = $2,
+                 area_ha = $3,
+                 carrying_capacity_kg_ha = $4,
+                 spawning_quality = $5,
+                 npc_fishing_pressure = $6,
+                 initial_biomass_kg = $7,
+                 cohorts_json = $8::jsonb,
+                 tracked_fish_json = $9::jsonb,
+                 next_entity_seq = $10,
+                 updated_at = NOW()
+             WHERE waterbody_id = $1`,
+            [
+              p.waterbodyId,
+              p.name,
+              p.areaHa,
+              p.carryingCapacityKgHa,
+              p.spawningQuality,
+              p.npcFishingPressure,
+              p.initialBiomassKg,
+              JSON.stringify(p.cohorts),
+              JSON.stringify(p.trackedFish),
+              p.nextEntitySeq,
+            ],
+          );
+        }
+      }
     }
   }
 
@@ -565,9 +601,9 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
   }
 
   async recordPoolOutcome(input: PoolOutcomeInput) {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return withPgClient(this.pool, async (client) => {
+      try {
+        await client.query('BEGIN');
       const res = await client.query<PoolDbRow>(
         `SELECT * FROM waterbody_pools WHERE waterbody_id = $1 FOR UPDATE`,
         [input.waterbodyId],
@@ -628,12 +664,11 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
       }
       await client.query('COMMIT');
       return { pool: record, biomassBeforeKg, biomassAfterKg };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      } catch (err) {
+        await safeRollback(client);
+        throw err;
+      }
+    });
   }
 
   async advanceAllPools(dtDays: number): Promise<WaterbodyPoolRecord[]> {

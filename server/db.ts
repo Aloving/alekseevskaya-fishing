@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -45,6 +45,37 @@ export function createPgPool(connectionString = process.env['DATABASE_URL']): Po
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
   });
+}
+
+/**
+ * Checks out a PG client with an attached error listener so unexpected TCP drops
+ * during an active transaction never crash Node with `Unhandled 'error' event`.
+ */
+export async function withPgClient<T>(
+  pool: Pool,
+  fn: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  let clientErr: Error | undefined;
+  const onError = (err: Error): void => {
+    clientErr = err;
+    console.error('[alekseevskaya-server] checked-out PG client error:', err.message);
+  };
+  client.on('error', onError);
+  try {
+    return await fn(client);
+  } finally {
+    client.off('error', onError);
+    client.release(clientErr);
+  }
+}
+
+export async function safeRollback(client: PoolClient): Promise<void> {
+  try {
+    await client.query('ROLLBACK');
+  } catch {
+    // Ignore rollback failures on an already-dropped connection
+  }
 }
 
 export async function ensureSchema(pool: Pool): Promise<void> {

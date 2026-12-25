@@ -884,7 +884,21 @@ export function reconcileClientSync(
       ? Math.max(0, (rawPlayerObj['simDay'] - 1) * 24 + rawPlayerObj['simHour'])
       : null;
 
-  // 1. Reconcile inventory: only keep items already owned on the server, never increase qty/durability/expiry
+  const clientNextItemSeq =
+    rawPlayerObj &&
+    typeof rawPlayerObj['nextItemSeq'] === 'number' &&
+    Number.isFinite(rawPlayerObj['nextItemSeq'])
+      ? Math.floor(rawPlayerObj['nextItemSeq'])
+      : null;
+  const clientNextFishSeq =
+    rawPlayerObj &&
+    typeof rawPlayerObj['nextFishSeq'] === 'number' &&
+    Number.isFinite(rawPlayerObj['nextFishSeq'])
+      ? Math.floor(rawPlayerObj['nextFishSeq'])
+      : null;
+
+  // 1. Reconcile inventory: only keep items already owned on the server, never increase qty/durability/expiry.
+  // Preserve newer server items (seq >= clientNextItemSeq) so stale /sync beacons cannot wipe purchases/kits.
   if (Array.isArray(raw['inventory'])) {
     const clientById = new Map<string, Record<string, unknown>>();
     for (const entry of raw['inventory'] as unknown[]) {
@@ -899,7 +913,11 @@ export function reconcileClientSync(
       }
       const cItem = clientById.get(sItem.instanceId);
       if (!cItem) {
-        // Legitimate consumption/breakage/spoilage (e.g., broke hook/leader/rod, ate last food, expired bait)
+        const seqMatch = /_(\d+)$/.exec(sItem.instanceId);
+        const itemSeq = seqMatch ? Number(seqMatch[1]) : null;
+        if (clientNextItemSeq === null || (itemSeq !== null && itemSeq >= clientNextItemSeq)) {
+          reconciledInv.push({ ...sItem });
+        }
         continue;
       }
       const cQty = typeof cItem['quantity'] === 'number' && Number.isFinite(cItem['quantity'])
@@ -927,15 +945,16 @@ export function reconcileClientSync(
     nextEco.inventory = reconciledInv;
   }
 
-  // 2. Reconcile keepnet: only keep fish already registered on the server, never mutate weight/trophy/smoked
-  if (Array.isArray(raw['keepnet'])) {
+  // 2. Reconcile keepnet: preserve newer server catches (id >= clientNextFishSeq) so stale /sync or
+  // beforeunload beacons can never delete freshly registered fish, while still allowing local cookFish removal.
+  if (Array.isArray(raw['keepnet']) && clientNextFishSeq !== null) {
     const clientFishIds = new Set<number>();
     for (const entry of raw['keepnet'] as unknown[]) {
       if (entry && typeof entry === 'object' && typeof (entry as Record<string, unknown>)['id'] === 'number') {
         clientFishIds.add((entry as Record<string, unknown>)['id'] as number);
       }
     }
-    nextEco.keepnet = nextEco.keepnet.filter((f) => clientFishIds.has(f.id));
+    nextEco.keepnet = nextEco.keepnet.filter((f) => f.id >= clientNextFishSeq || clientFishIds.has(f.id));
   }
 
   // 3. Stamp authoritative economy back into stateJson & strip forged rigSlot references
