@@ -14,6 +14,9 @@
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
+    "test:modules": "vitest run tests/modules",
+    "test:flows": "vitest run tests/flows",
+    "lab": "vite --open /lab.html",
     "test:watch": "vitest"
   },
   "devDependencies": {

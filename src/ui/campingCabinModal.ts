@@ -16,14 +16,15 @@ import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState } from '../core/types';
 import { forecastWeather, getWeatherEmoji, getWeatherLabelRu } from '../core/weather';
 import { formatSimClock } from '../core/worldMap';
-import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
+import type { EconomyPort } from '../session/economyPort';
+import { formatEconomyErrorRu } from '../session/economyService';
 import type { UpdatesSnapshot } from '../session/updatesClient';
 import { buildWeeklyBountyBoard } from './bountyBoardPanel';
 import { buildRumorBoardPanel } from './rumorBoardPanel';
 import { buildCabinUpdatesCard } from './updatesModal';
 
 export function openCampingCabinModal(params: {
-  root: HTMLElement; state: GameState; catalogs: GameCatalogs; economy: EconomyService;
+  root: HTMLElement; state: GameState; catalogs: GameCatalogs; economy: EconomyPort;
   updatesSnapshot?: UpdatesSnapshot; onOpenUpdates?: () => void; onOpenShopFood?: () => void;
   onChange: () => void; onClose: () => void;
 }): () => void {

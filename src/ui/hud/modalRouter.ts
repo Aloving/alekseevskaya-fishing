@@ -6,7 +6,7 @@ import type { GameController } from '../../app/gameController';
 import type { KeepnetFish, SunkenJunkCatch } from '../../core/types';
 import { findWorldNode } from '../../core/worldMap';
 import type { AuthApiResult } from '../../session/authClient';
-import type { EconomyService } from '../../session/economyService';
+import type { EconomyPort } from '../../session/economyPort';
 import type { SessionStatusSnapshot } from '../../session/sessionManager';
 import type { UpdatesClient } from '../../session/updatesClient';
 import { openSandboxModal } from '../../tools/sandbox/sandboxView';
@@ -26,7 +26,7 @@ import { openUpdatesBoardModal } from '../updatesModal';
 import { openWorldMapModal } from '../worldMapView';
 
 export interface ModalRouterHooks {
-  readonly economy: EconomyService;
+  readonly economy: EconomyPort;
   readonly updates?: UpdatesClient;
   readonly getAuthToken?: () => string | null;
   readonly onSync: () => void;

@@ -10,7 +10,8 @@ import {
   getWeeklyBounties,
 } from '../core/bounties';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
-import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
+import type { EconomyPort } from '../session/economyPort';
+import { formatEconomyErrorRu } from '../session/economyService';
 
 function formatWeightRu(kg: number): string {
   return kg < 1 ? `${Math.round(kg * 1000)} г` : `${kg.toFixed(2)} кг`;
@@ -19,7 +20,7 @@ function formatWeightRu(kg: number): string {
 export function buildWeeklyBountyBoard(params: {
   readonly state: GameState;
   readonly catalogs: GameCatalogs;
-  readonly economy: EconomyService;
+  readonly economy: EconomyPort;
   readonly canDeliver: boolean;
   readonly busy: boolean;
   readonly setBusy: (v: boolean) => void;

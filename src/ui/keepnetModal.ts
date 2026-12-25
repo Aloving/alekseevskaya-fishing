@@ -8,14 +8,15 @@ import { findMatchingBountyForFish } from '../core/bounties';
 import { checkLiveBaitEligibility, evaluateKeepnetFishPrice, getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
-import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
+import type { EconomyPort } from '../session/economyPort';
+import { formatEconomyErrorRu } from '../session/economyService';
 import { renderFishVisual } from './fishArt';
 
 export function openKeepnetModal(params: {
   root: HTMLElement;
   state: GameState;
   catalogs: GameCatalogs;
-  economy: EconomyService;
+  economy: EconomyPort;
   onChange: () => void;
   onReleaseFish?: (fish: KeepnetFish) => void;
   onOpenLeaderboard?: () => void;

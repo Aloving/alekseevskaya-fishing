@@ -43,20 +43,37 @@ describe('map view helpers', () => {
     expect(150 + (80 - 150) * v.zoom + v.panY).toBeCloseTo(150, 5);
   });
 
-  it('renders custom vector/SVG icons for Chiganak, Oxbow, and Ostroluchka 1 (swapped with Ostroluchka 2)', () => {
+  it('renders custom vector/SVG icons for Tsaplino, Buzuluk Bridge, Chiganak, Oxbow, and Ostroluchka 1', () => {
     const { catalogs } = loadGameData();
+    const tsaplino = catalogs.region.nodes.find((n) => n.waterbodyId === 'tsaplino_lake')!;
+    const bridge = catalogs.region.nodes.find((n) => n.waterbodyId === 'buzuluk_bridge')!;
     const chiganak = catalogs.region.nodes.find((n) => n.waterbodyId === 'chiganak')!;
     const oxbow = catalogs.region.nodes.find((n) => n.waterbodyId === 'chiganak_oxbow')!;
     const ostroluchka1 = catalogs.region.nodes.find((n) => n.waterbodyId === 'ostroluchka_1')!;
     const ostroluchka2 = catalogs.region.nodes.find((n) => n.waterbodyId === 'ostroluchka_2')!;
+    expect(isCustomVectorNodeIcon(tsaplino)).toBe(true);
+    expect(isCustomVectorNodeIcon(bridge)).toBe(true);
     expect(isCustomVectorNodeIcon(chiganak)).toBe(true);
     expect(isCustomVectorNodeIcon(oxbow)).toBe(true);
     expect(isCustomVectorNodeIcon(ostroluchka1)).toBe(true);
     expect(isCustomVectorNodeIcon(ostroluchka2)).toBe(false);
 
+    const tsaplinoIcon = getNodeListIconHtml(tsaplino);
+    expect(tsaplinoIcon).toContain('<svg');
+    expect(tsaplinoIcon).toContain('#f59e0b');
+    expect(tsaplinoIcon).toContain('#0ea5e9');
+    expect(tsaplinoIcon).not.toContain('🦆');
+
+    const bridgeIcon = getNodeListIconHtml(bridge);
+    expect(bridgeIcon).toContain('<svg');
+    expect(bridgeIcon).toContain('#e2e8f0');
+    expect(bridgeIcon).toContain('#0ea5e9');
+    expect(bridgeIcon).not.toContain('🌉');
+
     const listIcon = getNodeListIconHtml(chiganak);
     expect(listIcon).toContain('<svg');
-    expect(listIcon).toContain('#f59e0b');
+    expect(listIcon).toContain('#22c55e');
+    expect(listIcon).toContain('#78350f');
     expect(listIcon).not.toContain('🪷');
     expect(getNodeEmoji(chiganak)).not.toContain('🪷');
 
@@ -85,6 +102,7 @@ describe('map view helpers', () => {
       save: () => undefined,
       restore: () => undefined,
       translate: () => undefined,
+      rotate: () => undefined,
       scale: () => undefined,
       clip: () => undefined,
       beginPath: () => undefined,
@@ -110,7 +128,7 @@ describe('map view helpers', () => {
       textBaseline: 'middle',
     } as unknown as CanvasRenderingContext2D;
 
-    for (const node of [chiganak, oxbow, ostroluchka1]) {
+    for (const node of [tsaplino, bridge, chiganak, oxbow, ostroluchka1]) {
       const before = vectorDraws;
       drawMapNodeIcon(mockCtx, node, 100, 100, 18);
       expect(vectorDraws - before).toBeGreaterThanOrEqual(8);
@@ -131,6 +149,7 @@ describe('map view helpers', () => {
         save: () => undefined,
         restore: () => undefined,
         translate: () => undefined,
+        rotate: () => undefined,
         scale: () => undefined,
         clip: () => undefined,
         setTransform: () => undefined,

@@ -127,7 +127,7 @@ export class MainMenuScreen {
 
     const tiles: readonly MenuTileDef[] = [
       { iconKey: 'waterbodies', label: 'Водоёмы', hint: 'Карта станицы Алексеевской и выбор водоёма', xPct: 50, yPct: 16, guestXPct: 50, guestYPct: 16, action: cb.onOpenMap },
-      { iconKey: 'trophies', label: 'Трофеи', hint: 'Садок, личные рекорды и 14 видов рыб', xPct: 24, yPct: 30, guestXPct: 22, guestYPct: 29, action: cb.onOpenTrophies },
+      { iconKey: 'trophies', label: 'Садок', hint: 'Садок, личные рекорды и 14 видов рыб', xPct: 24, yPct: 30, guestXPct: 22, guestYPct: 29, action: cb.onOpenTrophies },
       { iconKey: 'base', label: 'База', hint: 'Рыболовный клуб: магазин, продажа и домик', xPct: 76, yPct: 30, guestXPct: 78, guestYPct: 29, action: cb.onOpenBase },
       { iconKey: 'backpack', label: 'Рюкзак', hint: 'Снасти, сборка удилищ, еда и вода', xPct: 14, yPct: 54, guestXPct: 15, guestYPct: 58, action: cb.onOpenBackpack },
       { iconKey: 'ecosystem', label: 'Экосистема', hint: 'Редактор карт дна и песочница (админ)', xPct: 86, yPct: 54, adminOnly: true, action: cb.onOpenSandbox },

@@ -7,7 +7,8 @@
  */
 import type { DailyStarterKitId, GameCatalogs, GameState } from '../core/types';
 import { enqueueAssetPreload, hydrateArtFrames } from '../renderer/assetPreloader';
-import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
+import type { EconomyPort } from '../session/economyPort';
+import { formatEconomyErrorRu } from '../session/economyService';
 import { renderShopItemArt } from './shopArt';
 import { getShopEntriesForTab, SHOP_TABS, type ShopEntry, type ShopTab } from './shopEntries';
 import { createStarterKitPickerElement } from './shopStarterKitView';
@@ -18,7 +19,7 @@ export function openShopModal(params: {
   root: HTMLElement;
   state: GameState;
   catalogs: GameCatalogs;
-  economy: EconomyService;
+  economy: EconomyPort;
   initialTab?: ShopTab;
   onChange: () => void;
   onClose: () => void;

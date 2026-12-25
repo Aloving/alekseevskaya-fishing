@@ -34,14 +34,16 @@ export const MENU_TILE_ICONS: Record<MenuTileIconKey, string> = {
   ),
 
   trophies: tileSvg(
-    `<path d="M13 31c4-11 16-16 27-13 5 1.3 8.5 4.2 11 7.5 3-3 6-4.5 8-4.5-1.2 4-1.5 6.8 0 10.5-2 0-5-1.5-8-4.2-2.6 4.5-8 8.7-15.5 9.4-8.5.8-17.5-1.8-22.5-5.7Z" fill="#f59e0b" stroke="${S}" stroke-width="1.9" stroke-linejoin="round"/>` +
-      `<path d="M18 32c5.5 2.4 13 3.2 20 1.4 3.4-.9 6.2-2.4 8.2-4.2-2 3.4-6.4 6.2-12.2 6.7-6.8.6-12.5-1.2-16-3.9Z" fill="#fde68a" opacity="0.75"/>` +
-      `<path d="M27 18.2c3.5-4.2 9.5-5.2 14.5-2.4-2.5 1.8-4.2 3.2-5 4.4" fill="#d97706" stroke="${S}" stroke-width="1.5" stroke-linejoin="round"/>` +
-      `<path d="M23 23.5c2 3.8 2 9 0 12.2" stroke="${S}" stroke-width="1.4" stroke-linecap="round"/>` +
-      `<circle cx="19.5" cy="28.2" r="2.1" fill="#fef3c7" stroke="${S}" stroke-width="1.2"/>` +
-      `<circle cx="19.2" cy="28.2" r="0.9" fill="${S}"/>` +
-      `<path d="M20 46c3.5 3.8 8 5.2 11.5 5.4M44 46c-3.5 3.8-8 5.2-11.5 5.4" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>` +
-      `<path d="M19 49.5l3.5-2M24 52l3-2.5M45 49.5l-3.5-2M40 52l-3-2.5" stroke="#fde047" stroke-width="1.7" stroke-linecap="round"/>`,
+    `<circle cx="32" cy="11.5" r="4" stroke="#facc15" stroke-width="2.2"/>` +
+      `<path d="M30 15.5L23 23M34 15.5L41 25" stroke="#e2c799" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<path d="M22.5 21c5.5 4 7.5 11.5 6 19.5-.5 2.6-1.6 4.8-3 6.5l3.8 5.2-6.8-2.2-5.4 3.4 2.4-6c-3-4-4.6-10.2-3.4-16.5 1-5 3.4-8.2 6.4-9.9Z" fill="#cbd5e1" stroke="${S}" stroke-width="1.7" stroke-linejoin="round"/>` +
+      `<path d="M21 25c-2.2 4.5-2.6 11-.6 16.5" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>` +
+      `<circle cx="21.5" cy="26.5" r="1.4" fill="#fef3c7" stroke="${S}" stroke-width="1"/>` +
+      `<circle cx="21.5" cy="26.5" r="0.6" fill="${S}"/>` +
+      `<path d="M41.5 23c5 3.5 7 10.5 5.5 18.2-.5 2.5-1.5 4.6-2.8 6.2l3.8 5.2-6.6-2.2-5.4 3.2 2.2-5.8c-2.8-3.8-4.4-9.6-3.2-15.6 1-4.8 3.4-7.8 6.5-9.2Z" fill="#f59e0b" stroke="${S}" stroke-width="1.7" stroke-linejoin="round"/>` +
+      `<path d="M43 27.5c1.8 4.4 2 10.2.2 15.2" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>` +
+      `<circle cx="40.8" cy="28.5" r="1.4" fill="#fef3c7" stroke="${S}" stroke-width="1"/>` +
+      `<circle cx="40.8" cy="28.5" r="0.6" fill="${S}"/>`,
   ),
 
   base: tileSvg(

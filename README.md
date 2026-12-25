@@ -21,6 +21,9 @@ npm run dev          # Запуск dev-сервера Vite (проксируе�
 npm run dev:server   # Запуск Node.js + PostgreSQL сервера сессий (требует DATABASE_URL)
 npm run typecheck    # Проверка строгой типизации TypeScript (клиент + сервер)
 npm run test         # Автотесты инвариантов, клиента сессий и HTTP API (Vitest)
+npm run test:modules # Модульные тесты (инвентарь, магазин, садок, домик, карта, рыбалка)
+npm run test:flows   # Цепочки флоу между модулями с проверкой стыков
+npm run lab          # Dev-лаборатория отдельных модулей с супер-инвентарём (/lab.html)
 npm run build        # Сборка production-бандла фронтенда (dist/)
 npm run build:server # Компиляция сервера (dist-server/)
 ```
@@ -40,3 +43,10 @@ Funnel/Tailnet/локально и графики за час / 6 часов / 2
 хранятся в PostgreSQL (`activity_minute_samples`, миграция `007_activity_monitor.sql`), IP-адреса
 в БД не пишутся. JSON: `GET /api/admin/activity?minutes=60` с `x-admin-token`. Подробности —
 в `docs/03_Мониторинг_активности.md`.
+
+## Модульное тестирование и dev-лаборатория
+
+Для изолированной проверки экранов, механик, супер-инвентаря и цепочек переходов без бэкенда
+используйте `npm run lab`, `npm run test:modules` и `npm run test:flows`. Подробное описание
+архитектуры, пресетов и превращения багов в фикстуры — в
+`docs/04_Модульное_тестирование_и_Лаборатория.md`.

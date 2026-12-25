@@ -27,8 +27,9 @@ export function createMultiplayerWiring(params: {
   readonly getScreen: () => ScreenMode;
   readonly onPromptRegister: (reason: string) => void;
   readonly onPresenceChange: (snap: MultiplayerSnapshot) => void;
+  readonly offline?: boolean;
 }): MultiplayerWiringHandle {
-  const { apiBaseUrl, ctrl, session, getScreen, onPromptRegister, onPresenceChange } = params;
+  const { apiBaseUrl, ctrl, session, getScreen, onPromptRegister, onPresenceChange, offline } = params;
 
   const client = new MultiplayerClient({
     apiBaseUrl,
@@ -83,12 +84,16 @@ export function createMultiplayerWiring(params: {
   };
 
   let unsubscribe: (() => void) | null = null;
+  if (offline) {
+    panel.element.hidden = true;
+    panel.mobileToggleBtn.hidden = true;
+  }
 
   return {
     client,
     panel,
     start: () => {
-      if (unsubscribe) return;
+      if (offline || unsubscribe) return;
       unsubscribe = client.subscribe((snap) => {
         panel.update(snap);
         onPresenceChange(snap);
@@ -96,10 +101,12 @@ export function createMultiplayerWiring(params: {
       client.start(buildPresence(getScreen()));
     },
     pushPresence: (screen, force = false) => {
+      if (offline) return;
       client.updatePresence(buildPresence(screen), force);
       panel.refreshNearby();
     },
     reportGameEvents: (events, waterbodyId) => {
+      if (offline) return;
       const snap = session.getSnapshot(ctrl.state);
       const name = ctrl.state.player.name || snap.playerName;
       for (const ev of events) {
@@ -141,6 +148,7 @@ export function createMultiplayerWiring(params: {
       }
     },
     reportRelease: (fish) => {
+      if (offline) return;
       const snap = session.getSnapshot(ctrl.state);
       const spName = ctrl.catalogs.speciesMap[fish.speciesId]?.name ?? fish.speciesId;
       void client.reportEvent({

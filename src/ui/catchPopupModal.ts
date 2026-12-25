@@ -6,7 +6,8 @@
 import { checkLiveBaitEligibility, getFishSellPrice, releaseKeepnetFish } from '../core/inventory';
 import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
-import { formatEconomyErrorRu, type EconomyService } from '../session/economyService';
+import type { EconomyPort } from '../session/economyPort';
+import { formatEconomyErrorRu } from '../session/economyService';
 import { hydrateArtFrames } from '../renderer/assetPreloader';
 import { renderFishVisual } from './fishArt';
 
@@ -16,7 +17,7 @@ export function openCatchPopupModal(params: {
   recoveredGear?: readonly string[];
   state: GameState;
   catalogs: GameCatalogs;
-  economy: EconomyService;
+  economy: EconomyPort;
   onChange: () => void;
   onClose: () => void;
 }): () => void {

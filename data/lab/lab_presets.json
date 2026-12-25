@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "id": "fresh_start",
+      "name": "Новый игрок",
+      "description": "Стартовое состояние новой игры без правок."
+    },
+    {
+      "id": "super_inventory",
+      "name": "Супер-инвентарь",
+      "description": "1 000 000 ₽, все снасти/наживки/прикормки, все улучшения дома и 3 собранных удилища (поплавок, фидер, спиннинг).",
+      "money": 1000000,
+      "superInventory": { "gearQty": 1, "stackQty": 999 },
+      "cabinUpgrades": "all",
+      "rigs": [
+        {
+          "slot": 0,
+          "rigMode": "float",
+          "rod": "rod_match_600",
+          "reel": "reel_volgar_2500",
+          "line": "line_mono_025",
+          "leader": "leader_fluoro_014",
+          "hook": "hook_universal_6",
+          "float": "float_waggler_match",
+          "bait": "maggot"
+        },
+        {
+          "slot": 1,
+          "rigMode": "feeder",
+          "rod": "rod_mikado_feeder_360",
+          "reel": "reel_feeder_4000",
+          "line": "line_braid_014",
+          "leader": "leader_mono_020",
+          "hook": "hook_feeder_8",
+          "feederWeight": "feeder_cage_60",
+          "biteAlarm": "alarm_electronic_led",
+          "feederGum": "gum_pro_08",
+          "bait": "worm"
+        },
+        {
+          "slot": 2,
+          "rigMode": "spin",
+          "rod": "rod_spin_pike_270",
+          "reel": "reel_spin_pro_3000",
+          "line": "line_braid_018",
+          "leader": "leader_steel_12",
+          "hook": "hook_offset_weedless",
+          "bait": "wobbler_crank"
+        }
+      ]
+    },
+    {
+      "id": "broke",
+      "name": "Без денег",
+      "description": "Обычный инвентарь, но баланс равен 0 ₽.",
+      "money": 0
+    },
+    {
+      "id": "kit_available",
+      "name": "Пустой рюкзак + набор",
+      "description": "Пустой инвентарь, 0 ₽ и доступный ежедневный стартовый набор.",
+      "money": 0,
+      "clearInventory": true,
+      "dailyKitAvailable": true
+    },
+    {
+      "id": "full_keepnet",
+      "name": "Полный садок",
+      "description": "7 рыб: трофейный карп, живец-пескарь и уклейка, крупная щука, копчёный судак, плотва и лещ.",
+      "keepnet": [
+        { "speciesId": "carp", "weightKg": 9.2 },
+        { "speciesId": "gudgeon", "weightKg": 0.05 },
+        { "speciesId": "bleak", "weightKg": 0.045 },
+        { "speciesId": "pike", "weightKg": 4.8 },
+        { "speciesId": "zander", "weightKg": 3.1, "smoked": true },
+        { "speciesId": "roach", "weightKg": 0.35 },
+        { "speciesId": "bream", "weightKg": 2.1 }
+      ]
+    },
+    {
+      "id": "cabin_owner",
+      "name": "Хозяин дома",
+      "description": "Дом охотника со всеми улучшениями, 50 000 ₽ и рыбой в садке для коптильни и заказов.",
+      "nodeId": "home_cabin",
+      "money": 50000,
+      "cabinUpgrades": "all",
+      "keepnet": [
+        { "speciesId": "bream", "weightKg": 2.4 },
+        { "speciesId": "pike", "weightKg": 3.9 },
+        { "speciesId": "crucian", "weightKg": 0.9 }
+      ]
+    },
+    {
+      "id": "hungry_tired",
+      "name": "Голодный и уставший",
+      "description": "Критически низкие сытость (8%), бодрость (6%) и жажда (10%) для проверки кемпинга и еды.",
+      "needs": { "hunger": 8, "energy": 6, "thirst": 10 }
+    },
+    {
+      "id": "night_shift",
+      "name": "Ночная смена",
+      "description": "Ночь (день 3, 01:30) на Моховце с супер-инвентарём и светящимся поплавком.",
+      "nodeId": "spot_mokhovets_deep",
+      "time": { "day": 3, "hour": 1.5 },
+      "money": 500000,
+      "superInventory": { "gearQty": 1, "stackQty": 999 },
+      "cabinUpgrades": "all",
+      "rigs": [
+        {
+          "slot": 0,
+          "rigMode": "float",
+          "rod": "rod_match_600",
+          "reel": "reel_volgar_2500",
+          "line": "line_mono_025",
+          "hook": "hook_universal_6",
+          "float": "float_glow_night",
+          "bait": "nightcrawler"
+        },
+        {
+          "slot": 1,
+          "rigMode": "feeder",
+          "rod": "rod_river_feeder_420",
+          "reel": "reel_carp_6000",
+          "line": "line_braid_018",
+          "leader": "leader_mono_020",
+          "hook": "hook_forged_4",
+          "feederWeight": "feeder_bullet_80",
+          "biteAlarm": "alarm_bell_glow",
+          "bait": "worm"
+        },
+        {
+          "slot": 2,
+          "rigMode": "spin",
+          "rod": "rod_spin_zander_260",
+          "reel": "reel_tournament_5000",
+          "line": "line_braid_024",
+          "leader": "leader_titanium_18",
+          "hook": "hook_offset_weedless",
+          "bait": "jig_silicone"
+        }
+      ]
+    }
+  ]
+}

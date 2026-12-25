@@ -1,0 +1,221 @@
+/* Dev-only Lab 3-column workspace styles (excluded from production build). */
+html, body, #lab {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101512;
+  color: #e9efe6;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 12px;
+}
+
+.lab-root {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr) 276px;
+  width: 100%;
+  height: 100vh;
+}
+
+.lab-sidebar,
+.lab-right {
+  background: #171f1a;
+  border-right: 1px solid #2a372f;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lab-right {
+  border-right: none;
+  border-left: 1px solid #2a372f;
+}
+
+.lab-brand {
+  font-size: 13px;
+  font-weight: 700;
+  color: #d7ea9c;
+  letter-spacing: 0.02em;
+  padding: 4px 2px;
+}
+
+.lab-host {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0b100d;
+  overflow: hidden;
+}
+
+.lab-host .af-shell {
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+}
+
+.lab-host .af-frame {
+  width: min(960px, 100%, calc((100vh - 16px) * 1.3333));
+  height: min(720px, 100%, calc(100% - 2px));
+}
+
+.lab-card {
+  background: #1e2822;
+  border: 1px solid #314037;
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab-card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cde3a3;
+}
+
+.lab-sublabel {
+  font-size: 11px;
+  color: #9bb0a0;
+  margin-top: 2px;
+}
+
+.lab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lab-inline,
+.lab-btn-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.lab-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.lab-mod-list,
+.lab-chain-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lab-btn,
+.lab-mod-btn {
+  background: #29362e;
+  color: #edf3e8;
+  border: 1px solid #3c4f43;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.lab-btn { text-align: center; }
+.lab-chain-btn { text-align: left; }
+
+.lab-btn:hover,
+.lab-mod-btn:hover {
+  background: #35473c;
+}
+
+.lab-btn-accent {
+  background: #4f6f2f;
+  border-color: #7ea353;
+  color: #f8fce8;
+  font-weight: 600;
+}
+
+.lab-btn-accent:hover { background: #5d8237; }
+
+.lab-mod-btn.active {
+  background: #48642c;
+  border-color: #a9ce70;
+  font-weight: 600;
+}
+
+.lab-select,
+.lab-input {
+  background: #121814;
+  color: #e9efe6;
+  border: 1px solid #3a4c40;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lab-input-sm {
+  max-width: 66px;
+  flex: 0 0 66px;
+}
+
+.lab-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.lab-range { width: 100%; }
+
+.lab-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.lab-hint {
+  margin: 2px 0 0;
+  color: #a8baa9;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.lab-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lab-stat-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.lab-stat-row span { color: #9bb0a0; }
+.lab-stat-row strong { color: #f2f7ec; text-align: right; }
+
+.lab-log {
+  margin: 0;
+  padding: 4px 6px;
+  list-style: none;
+  background: #121814;
+  border: 1px solid #2b3830;
+  border-radius: 4px;
+  max-height: 130px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.lab-log li { color: #bdd1b9; }

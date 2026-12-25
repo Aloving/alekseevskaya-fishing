@@ -11,6 +11,7 @@ import {
   EconomyApiClient,
   type EconomyAuthCredentials,
 } from './economyApiClient';
+import type { EconomyPort } from './economyPort';
 import type { FetchLike } from './sessionApiClient';
 
 export interface EconomyContextProvider {
@@ -20,7 +21,7 @@ export interface EconomyContextProvider {
   readonly onReconciled?: () => void;
 }
 
-export class EconomyService {
+export class EconomyService implements EconomyPort {
   private readonly api: EconomyApiClient;
 
   constructor(

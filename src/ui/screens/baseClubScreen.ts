@@ -8,7 +8,7 @@ import type { GameCatalogs, GameState } from '../../core/types';
 import { getWeatherEmoji, getWeatherLabelRu } from '../../core/weather';
 import { formatSimClock } from '../../core/worldMap';
 import type { OnlinePlayerPresence } from '../../multiplayer/multiplayerTypes';
-import type { EconomyService } from '../../session/economyService';
+import type { EconomyPort } from '../../session/economyPort';
 
 const WEEKDAYS_RU = [
   'Воскресенье',
@@ -21,7 +21,7 @@ const WEEKDAYS_RU = [
 ] as const;
 
 export interface BaseClubCallbacks {
-  readonly economy: EconomyService;
+  readonly economy: EconomyPort;
   readonly onOpenShop: () => void;
   readonly onOpenKeepnet: () => void;
   readonly onOpenLeaderboard?: () => void;
