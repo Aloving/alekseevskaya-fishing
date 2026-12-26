@@ -22,6 +22,7 @@ export class RightNetworkPanel {
   private mobileOpen = false;
   private lastSnap: MultiplayerSnapshot | null = null;
   private lastRenderedNodeId = '';
+  private lastBodyKey = '';
   private chatNotice = '';
 
   private readonly tabLogBtn: HTMLButtonElement;
@@ -135,8 +136,10 @@ export class RightNetworkPanel {
     this.tabChatBtn.classList.toggle('active', this.tab === 'chat');
     this.tabNearBtn.classList.toggle('active', this.tab === 'nearby');
     const n = this.cb.getNearbyPlayers().length;
-    this.tabNearBtn.textContent = n > 0 ? `👥 Рядом (${n})` : '👥 Рядом';
-    this.mobileToggleBtn.textContent = `📡 Сеть (${this.lastSnap?.onlinePlayers.length ?? 0})`;
+    const nearTxt = n > 0 ? `👥 Рядом (${n})` : '👥 Рядом';
+    if (this.tabNearBtn.textContent !== nearTxt) this.tabNearBtn.textContent = nearTxt;
+    const mobTxt = `📡 Сеть (${this.lastSnap?.onlinePlayers.length ?? 0})`;
+    if (this.mobileToggleBtn.textContent !== mobTxt) this.mobileToggleBtn.textContent = mobTxt;
   }
 
   update(snap: MultiplayerSnapshot): void {
@@ -153,11 +156,31 @@ export class RightNetworkPanel {
     if (nodeChanged || this.tab === 'nearby' || this.tab === 'chat') this.renderBody();
   }
 
+  private computeBodyKey(self: { nodeId: string; simHour: number }, nearby: readonly OnlinePlayerPresence[]): string {
+    if (this.tab === 'log') {
+      const evs = this.lastSnap?.networkEvents ?? [];
+      const last = evs[evs.length - 1];
+      return `log|${self.nodeId}|${evs.length}|${last?.id ?? 0}`;
+    }
+    if (this.tab === 'chat') {
+      const msgs = this.lastSnap?.chatMessages ?? [];
+      const last = msgs[msgs.length - 1];
+      return `chat|${self.nodeId}|${msgs.length}|${last?.id ?? 0}|${this.chatNotice}|${this.cb.isRegistered() ? 1 : 0}`;
+    }
+    const nearSig = nearby.map((p) => `${p.sessionId}:${p.playerName}:${Math.floor(p.simHour * 4)}:${p.rodPhase}:${p.screen}`).join(',');
+    return `nearby|${self.nodeId}|${Math.floor(self.simHour * 12)}|${this.lastSnap?.onlinePlayers.length ?? 0}|${nearSig}`;
+  }
+
   private renderBody(): void {
+    const self = this.cb.getSelfContext();
+    const nearby = this.tab === 'nearby' ? this.cb.getNearbyPlayers() : [];
+    const key = this.computeBodyKey(self, nearby);
+    if (key === this.lastBodyKey) return;
+    this.lastBodyKey = key;
+
     this.contentEl.innerHTML = '';
     this.chatForm.style.display = this.tab === 'chat' ? 'flex' : 'none';
     this.chatBanner.style.display = 'none';
-    const self = this.cb.getSelfContext();
     this.lastRenderedNodeId = self.nodeId;
     if (this.tab === 'log') {
       renderNetworkLogTab(this.contentEl, this.catalogs, this.lastSnap, self);
@@ -169,7 +192,7 @@ export class RightNetworkPanel {
         onPromptRegister: this.cb.onPromptRegister,
       });
     } else {
-      renderNetworkNearbyTab(this.contentEl, this.catalogs, this.lastSnap, self, this.cb.getNearbyPlayers());
+      renderNetworkNearbyTab(this.contentEl, this.catalogs, this.lastSnap, self, nearby);
     }
   }
 }

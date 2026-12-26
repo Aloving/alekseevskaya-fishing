@@ -105,6 +105,23 @@ export interface RigEcologyModifiers {
   readonly chumBonusMult?: number;
 }
 
+export interface EcosystemSpeciesCounts {
+  readonly cohortCounts: ReadonlyMap<string, number>;
+  readonly trackedCounts: ReadonlyMap<string, number>;
+}
+
+export function buildEcosystemSpeciesCounts(eco: WaterbodyEcosystem): EcosystemSpeciesCounts {
+  const cohortCounts = new Map<string, number>();
+  for (const c of eco.cohorts) {
+    if (c.count > 0) cohortCounts.set(c.speciesId, (cohortCounts.get(c.speciesId) ?? 0) + c.count);
+  }
+  const trackedCounts = new Map<string, number>();
+  for (const tf of eco.trackedFish) {
+    if (tf.alive) trackedCounts.set(tf.speciesId, (trackedCounts.get(tf.speciesId) ?? 0) + 1);
+  }
+  return { cohortCounts, trackedCounts };
+}
+
 export function evaluateSpotSpeciesRates(params: {
   eco: WaterbodyEcosystem;
   speciesCatalog: readonly SpeciesDef[];
@@ -119,6 +136,7 @@ export function evaluateSpotSpeciesRates(params: {
   weather: WeatherState;
   rigModifiers?: RigEcologyModifiers;
   groundbaitFlavors?: readonly GroundbaitFlavorDef[];
+  precomputedCounts?: EcosystemSpeciesCounts;
 }): { rates: SpeciesSpotRate[]; predatorActivity: number } {
   const {
     eco,
@@ -134,17 +152,11 @@ export function evaluateSpotSpeciesRates(params: {
     weather,
     rigModifiers,
     groundbaitFlavors,
+    precomputedCounts,
   } = params;
 
   const predatorActivity = computePredatorActivityAtSpot(eco, speciesMap, sample, simHour, weather);
-  const cohortCounts = new Map<string, number>();
-  for (const c of eco.cohorts) {
-    if (c.count > 0) cohortCounts.set(c.speciesId, (cohortCounts.get(c.speciesId) ?? 0) + c.count);
-  }
-  const trackedCounts = new Map<string, number>();
-  for (const tf of eco.trackedFish) {
-    if (tf.alive) trackedCounts.set(tf.speciesId, (trackedCounts.get(tf.speciesId) ?? 0) + 1);
-  }
+  const { cohortCounts, trackedCounts } = precomputedCounts ?? buildEcosystemSpeciesCounts(eco);
 
   const rates: SpeciesSpotRate[] = [];
   for (const sp of speciesCatalog) {

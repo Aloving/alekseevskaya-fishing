@@ -31,6 +31,7 @@ export interface MapRenderState {
   readonly hoveredNodeId: string | null;
   readonly mobile?: boolean;
   readonly view?: MapView;
+  readonly viewMoving?: boolean;
   readonly dpr?: number;
   readonly centerLat: number;
   readonly centerLon: number;
@@ -40,6 +41,8 @@ export class AlekseevskayaMapRenderer {
   private readonly hover = new MapHoverAnimator();
   private baseCanvas: HTMLCanvasElement | null = null;
   private baseKey = '';
+  private baseStyleKey = '';
+  private baseView: MapView = IDENTITY_VIEW;
 
   private renderCachedBase(
     ctx: CanvasRenderingContext2D,
@@ -52,12 +55,28 @@ export class AlekseevskayaMapRenderer {
     const pw = Math.max(1, Math.round(state.width * dpr));
     const ph = Math.max(1, Math.round(state.height * dpr));
     const isRainy = state.weatherCondition === 'rain' || state.weatherCondition === 'storm';
-    const key = `${pw}|${ph}|${dpr}|${pal.isDark ? 1 : 0}|${isRainy ? 1 : 0}|${view.zoom.toFixed(4)}|${view.panX.toFixed(2)}|${view.panY.toFixed(2)}|${state.centerLat}|${state.centerLon}|${state.nodes.length}`;
+    const styleKey = `${pw}|${ph}|${dpr}|${pal.isDark ? 1 : 0}|${isRainy ? 1 : 0}|${state.centerLat}|${state.centerLon}|${state.nodes.length}`;
+    const key = `${styleKey}|${view.zoom.toFixed(4)}|${view.panX.toFixed(2)}|${view.panY.toFixed(2)}`;
 
     if (typeof document === 'undefined') {
       drawStaticMapBaseLayer(ctx, p, state.width, state.height, pal);
       return;
     }
+
+    // Fast path during active pan/zoom/fly-to: affine-blit cached base layer at 60 FPS,
+    // deferring full 394-building vector re-bake until camera settles.
+    if (this.baseCanvas && this.baseStyleKey === styleKey && state.viewMoving) {
+      const s = view.zoom / Math.max(0.01, this.baseView.zoom);
+      if (s >= 0.4 && s <= 2.6) {
+        const dx = state.width * 0.5 * (1 - s) + view.panX - s * this.baseView.panX;
+        const dy = state.height * 0.5 * (1 - s) + view.panY - s * this.baseView.panY;
+        ctx.fillStyle = pal.meadowStops[1];
+        ctx.fillRect(0, 0, state.width, state.height);
+        ctx.drawImage(this.baseCanvas, dx, dy, state.width * s, state.height * s);
+        return;
+      }
+    }
+
     if (!this.baseCanvas) this.baseCanvas = document.createElement('canvas');
     if (this.baseKey !== key || this.baseCanvas.width !== pw || this.baseCanvas.height !== ph) {
       if (this.baseCanvas.width !== pw) this.baseCanvas.width = pw;
@@ -70,6 +89,8 @@ export class AlekseevskayaMapRenderer {
       bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawStaticMapBaseLayer(bctx, p, state.width, state.height, pal);
       this.baseKey = key;
+      this.baseStyleKey = styleKey;
+      this.baseView = view;
     }
     ctx.drawImage(this.baseCanvas, 0, 0, state.width, state.height);
   }

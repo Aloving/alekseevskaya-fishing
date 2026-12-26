@@ -51,6 +51,25 @@ export function drawMapWeatherOverlay(
   ctx.restore();
 }
 
+interface CachedMarkerEntry {
+  readonly node: WorldNode;
+  readonly home: { readonly x: number; readonly y: number };
+  readonly pt: { readonly x: number; readonly y: number };
+  readonly isLocked: boolean;
+  readonly isCurrent: boolean;
+  readonly isSelected: boolean;
+  readonly baseR: number;
+  readonly label: string;
+  readonly sublabel: string | undefined;
+  readonly accent: string;
+  readonly pill: PillBox | undefined;
+}
+
+const layoutCache = new WeakMap<
+  CanvasRenderingContext2D,
+  { key: string; entries: readonly CachedMarkerEntry[] }
+>();
+
 export function drawNodeRoutesAndMarkers(params: {
   ctx: CanvasRenderingContext2D;
   proj: MapProjector;
@@ -69,60 +88,81 @@ export function drawNodeRoutesAndMarkers(params: {
 }): ProjectedWorldNode[] {
   const { ctx, proj, pal, width, height, now, nodes, currentNodeId, selectedNodeId, emphasis, mobile } = params;
 
-  const compact = nodes.length > 6;
-  const entries = nodes.map((node) => {
-    const pt = projectLonLat(proj, node.lon, node.lat);
-    const isLocked = Boolean(node.locked);
-    const isCurrent = !isLocked && node.id === currentNodeId;
-    const isSelected = node.id === selectedNodeId;
-    // Constant geometry: hover/selection never change radius, so labels never shift.
-    const baseR = mobile && isLocked ? 12 : (compact ? 15 : 18) + (isCurrent ? 2 : 0);
-    const emph = isLocked && !isSelected ? 0 : (emphasis.get(node.id) ?? 0);
-    const label = node.name.split(' (')[0] ?? node.name;
-    // On phones the lock reason lives in the bottom card, not in a pill.
-    const sublabel = isLocked && !mobile ? (node.lockedReason ?? 'Скоро откроется!') : undefined;
-    const showPill = !mobile || isSelected || isCurrent;
-    const { w: pillW, h: pillH } = measurePill(ctx, label, sublabel);
-    return { node, home: pt, pt: { ...pt }, isLocked, isCurrent, isSelected, emph, baseR, label, sublabel, showPill, pillW, pillH, accent: getNodeAccent(node) };
-  });
-
-  // Fan out markers that would overlap; each keeps a leader line to its true location.
-  const shown = fanOutMarkers(
-    entries.map((e) => ({ x: e.home.x, y: e.home.y, r: e.baseR })),
-    { w: width, h: height },
-  );
-  entries.forEach((e, i) => {
-    e.pt = shown[i] ?? e.pt;
-  });
-
-  const nodeBoxes: PillBox[] = entries.map((e) => ({
-    x: e.pt.x - e.baseR - 4, y: e.pt.y - e.baseR - 4, w: (e.baseR + 4) * 2, h: (e.baseR + 4) * 2,
-  }));
-  // Reserve the area covered by the node card: top-right on desktop, bottom strip on phones.
-  const blockedRects: PillBox[] = mobile
-    ? [
-        { x: 16, y: 10, w: 244, h: 32 },
-        { x: Math.max(0, width - 52), y: 6, w: 52, h: 120 }, // zoom buttons (top-right on phones)
-        ...(selectedNodeId ? [{ x: 0, y: Math.max(0, height - 120), w: width, h: 120 }] : []),
-      ]
-    : [
-        { x: 16, y: 10, w: 244, h: 32 },
-        { x: Math.max(0, width - 282), y: 8, w: 274, h: 215 },
-      ];
-
-  // Place wider labels first so long titles claim clean space cleanly
-  const placementOrder = [...entries].sort((a, b) => b.pillW - a.pillW);
-  const pillById = new Map<string, PillBox>();
-  const placedPills: PillBox[] = [];
-  for (const e of placementOrder) {
-    if (!e.showPill) continue;
-    const pill = pickPillBox({
-      x: e.pt.x, y: e.pt.y, baseR: e.baseR, w: e.pillW, h: e.pillH,
-      width, height, nodeBoxes, placedPills, blockedRects,
+  const layoutKey = `${width}|${height}|${proj.cx.toFixed(1)}|${proj.cy.toFixed(1)}|${proj.scalePxPerDegLat.toFixed(1)}|${currentNodeId}|${selectedNodeId ?? ''}|${mobile ? 1 : 0}|${nodes.length}`;
+  let cachedLayout = layoutCache.get(ctx);
+  if (!cachedLayout || cachedLayout.key !== layoutKey) {
+    const compact = nodes.length > 6;
+    const rawEntries = nodes.map((node) => {
+      const pt = projectLonLat(proj, node.lon, node.lat);
+      const isLocked = Boolean(node.locked);
+      const isCurrent = !isLocked && node.id === currentNodeId;
+      const isSelected = node.id === selectedNodeId;
+      const baseR = mobile && isLocked ? 12 : (compact ? 15 : 18) + (isCurrent ? 2 : 0);
+      const label = node.name.split(' (')[0] ?? node.name;
+      const sublabel = isLocked && !mobile ? (node.lockedReason ?? 'Скоро откроется!') : undefined;
+      const showPill = !mobile || isSelected || isCurrent;
+      const { w: pillW, h: pillH } = measurePill(ctx, label, sublabel);
+      return { node, home: pt, pt: { ...pt }, isLocked, isCurrent, isSelected, baseR, label, sublabel, showPill, pillW, pillH, accent: getNodeAccent(node) };
     });
-    pillById.set(e.node.id, pill);
-    placedPills.push({ x: pill.x - 3, y: pill.y - 3, w: pill.w + 6, h: pill.h + 6 });
+
+    const shown = fanOutMarkers(
+      rawEntries.map((e) => ({ x: e.home.x, y: e.home.y, r: e.baseR })),
+      { w: width, h: height },
+    );
+    rawEntries.forEach((e, i) => {
+      e.pt = shown[i] ?? e.pt;
+    });
+
+    const nodeBoxes: PillBox[] = rawEntries.map((e) => ({
+      x: e.pt.x - e.baseR - 4, y: e.pt.y - e.baseR - 4, w: (e.baseR + 4) * 2, h: (e.baseR + 4) * 2,
+    }));
+    const blockedRects: PillBox[] = mobile
+      ? [
+          { x: 16, y: 10, w: 244, h: 32 },
+          { x: Math.max(0, width - 52), y: 6, w: 52, h: 120 },
+          ...(selectedNodeId ? [{ x: 0, y: Math.max(0, height - 120), w: width, h: 120 }] : []),
+        ]
+      : [
+          { x: 16, y: 10, w: 244, h: 32 },
+          { x: Math.max(0, width - 282), y: 8, w: 274, h: 215 },
+        ];
+
+    const placementOrder = [...rawEntries].sort((a, b) => b.pillW - a.pillW);
+    const pillById = new Map<string, PillBox>();
+    const placedPills: PillBox[] = [];
+    for (const e of placementOrder) {
+      if (!e.showPill) continue;
+      const pill = pickPillBox({
+        x: e.pt.x, y: e.pt.y, baseR: e.baseR, w: e.pillW, h: e.pillH,
+        width, height, nodeBoxes, placedPills, blockedRects,
+      });
+      pillById.set(e.node.id, pill);
+      placedPills.push({ x: pill.x - 3, y: pill.y - 3, w: pill.w + 6, h: pill.h + 6 });
+    }
+
+    cachedLayout = {
+      key: layoutKey,
+      entries: rawEntries.map((e) => ({
+        node: e.node,
+        home: e.home,
+        pt: e.pt,
+        isLocked: e.isLocked,
+        isCurrent: e.isCurrent,
+        isSelected: e.isSelected,
+        baseR: e.baseR,
+        label: e.label,
+        sublabel: e.sublabel,
+        accent: e.accent,
+        pill: pillById.get(e.node.id),
+      })),
+    };
+    layoutCache.set(ctx, cachedLayout);
   }
+
+  const entries = cachedLayout.entries.map((e) => ({
+    ...e,
+    emph: e.isLocked && !e.isSelected ? 0 : (emphasis.get(e.node.id) ?? 0),
+  }));
 
   // Draw medallions, then pills (hovered/selected on top)
   const drawOrder = [...entries].sort((a, b) => {
@@ -197,7 +237,7 @@ export function drawNodeRoutesAndMarkers(params: {
 
   const projected: ProjectedWorldNode[] = [];
   for (const e of drawOrder) {
-    const pill = pillById.get(e.node.id);
+    const pill = e.pill;
     if (pill) {
       drawMapPill(
         ctx, pill.x + pill.w * 0.5, pill.y + pill.h * 0.5, e.label, pal,

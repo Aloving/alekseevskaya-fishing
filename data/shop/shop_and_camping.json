@@ -815,7 +815,8 @@
       "trophyBias": 0.04,
       "visualStyle": "spring",
       "desc": "При каждом забросе автоматически доставляет прикормку в точку крючка (если смесь выбрана в рюкзаке).",
-      "price": 120
+      "price": 120,
+      "image": "./assets/shop/feeder_spring_40.jpg"
     },
     {
       "id": "feeder_cage_60",
@@ -844,7 +845,8 @@
       "trophyBias": 0.08,
       "visualStyle": "bullet",
       "desc": "Аэродинамическая «пуля»: +20% к дальности заброса против ветра до самых дальних ям.",
-      "price": 440
+      "price": 440,
+      "image": "./assets/shop/feeder_bullet_80.jpg"
     },
     {
       "id": "feeder_flat_70",
@@ -858,7 +860,8 @@
       "trophyBias": 0.14,
       "visualStyle": "flat",
       "desc": "Открывает монтаж «Метод-флэт»! Отсекает мелочь и притягивает трофейного карпа, леща и линя.",
-      "price": 560
+      "price": 560,
+      "image": "./assets/shop/feeder_flat_70.jpg"
     }
   ],
   "biteAlarms": [
@@ -870,7 +873,8 @@
       "nightGlow": false,
       "biteWindowBonusSec": 0.3,
       "desc": "Классический латунный колокольчик на прищепке — звонит при уверенной поклёвке.",
-      "price": 60
+      "price": 60,
+      "image": "./assets/shop/alarm_bell_single.jpg"
     },
     {
       "id": "alarm_bell_twin",
@@ -880,7 +884,8 @@
       "nightGlow": false,
       "biteWindowBonusSec": 0.55,
       "desc": "Звенит уже при осторожных тычках, помогая не пропустить поклёвку на соседнем слоте.",
-      "price": 150
+      "price": 150,
+      "image": "./assets/shop/alarm_bell_twin.jpg"
     },
     {
       "id": "alarm_bell_glow",
@@ -890,7 +895,8 @@
       "nightGlow": true,
       "biteWindowBonusSec": 0.8,
       "desc": "Двойной бубенчик с яркой ночной подсветкой вершинки — отлично виден на ночной донке.",
-      "price": 270
+      "price": 270,
+      "image": "./assets/shop/alarm_bell_glow.jpg"
     },
     {
       "id": "alarm_electronic_led",
@@ -900,7 +906,8 @@
       "nightGlow": true,
       "biteWindowBonusSec": 1.25,
       "desc": "Мгновенный электронный сигнал + LED-индикатор и +1.25 с к окну подсечки при ловле на 3 донки!",
-      "price": 690
+      "price": 690,
+      "image": "./assets/shop/alarm_electronic_led.jpg"
     }
   ],
   "feederGums": [
@@ -910,7 +917,8 @@
       "shockAbsorptionBonus": 0.16,
       "escapeReduction": 0.15,
       "desc": "Резиновый амортизатор перед поводком: гасит рывки при ловле на нерастяжимую плетёнку.",
-      "price": 190
+      "price": 190,
+      "image": "./assets/shop/gum_basic_06.jpg"
     },
     {
       "id": "gum_pro_08",
@@ -918,7 +926,8 @@
       "shockAbsorptionBonus": 0.26,
       "escapeReduction": 0.28,
       "desc": "Усиленный спортивный фидергам: бережёт тонкие поводки и резко снижает сходы у берега.",
-      "price": 360
+      "price": 360,
+      "image": "./assets/shop/gum_pro_08.jpg"
     }
   ],
   "baits": [

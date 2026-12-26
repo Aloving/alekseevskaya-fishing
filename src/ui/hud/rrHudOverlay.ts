@@ -37,6 +37,11 @@ export class RrHudOverlay {
   private readonly btnDepth: HTMLButtonElement;
   private readonly btnPin: HTMLButtonElement;
   private readonly btnChum: HTMLButtonElement;
+  private lastLeftHtml = '';
+  private lastFeedHtml = '';
+  private lastFoodW = '';
+  private lastWaterW = '';
+  private readonly lastSlotCls: string[] = ['', '', ''];
 
   constructor(cb: RrOverlayCallbacks) {
     // --- Top-Left Olive Telemetry Panel + Food/Water Stack ---
@@ -205,7 +210,7 @@ export class RrHudOverlay {
     const node = findWorldNode(catalogs.region, state.player.currentNodeId);
     const dP = state.weather.pressureDelta6h;
     const trend = dP > 1.5 ? '↗' : dP < -1.5 ? '↘' : '→';
-    this.leftTitle.textContent = `📍 ${node?.name ?? 'Водоём'} · ${state.player.money} ₽`;
+    setTextIfChanged(this.leftTitle, `📍 ${node?.name ?? 'Водоём'} · ${state.player.money} ₽`);
 
     let depthLine = 'Глубина: —';
     if (baked && eco) {
@@ -222,13 +227,16 @@ export class RrHudOverlay {
       depthLine = `Гл. <b>${sample.depthMeters.toFixed(2)} м</b> · Дно: <b>${subRu}</b> · Разведка: <b>${getFogRevealPercent(eco.fogMask).toFixed(1)}%</b>${echo ? ' · 📡' : ''}`;
     }
 
-    this.leftBody.innerHTML = `
-      <div>${getWeatherEmoji(state.weather.condition)} ${getWeatherLabelRu(state.weather.condition)} · <b>${state.weather.pressureMmHg.toFixed(0)} мм ${trend}</b> · Ветер ${state.weather.windSpeedMps.toFixed(1)} м/с · Вода ${state.weather.waterTempC.toFixed(0)}°C</div>
-      <div style="margin-top:2px;">${depthLine}</div>
-    `;
+    const leftHtml = `<div>${getWeatherEmoji(state.weather.condition)} ${getWeatherLabelRu(state.weather.condition)} · <b>${state.weather.pressureMmHg.toFixed(0)} мм ${trend}</b> · Ветер ${state.weather.windSpeedMps.toFixed(1)} м/с · Вода ${state.weather.waterTempC.toFixed(0)}°C</div><div style="margin-top:2px;">${depthLine}</div>`;
+    if (leftHtml !== this.lastLeftHtml) {
+      this.lastLeftHtml = leftHtml;
+      this.leftBody.innerHTML = leftHtml;
+    }
 
-    this.foodFill.style.width = `${Math.round(state.player.hunger)}%`;
-    this.waterFill.style.width = `${Math.round(state.player.thirst)}%`;
+    const foodW = `${Math.round(state.player.hunger)}%`;
+    if (foodW !== this.lastFoodW) { this.lastFoodW = foodW; this.foodFill.style.width = foodW; }
+    const waterW = `${Math.round(state.player.thirst)}%`;
+    if (waterW !== this.lastWaterW) { this.lastWaterW = waterW; this.waterFill.style.width = waterW; }
 
     const selGb = getSelectedGroundbait(state);
     setTextIfChanged(this.btnChum, selGb ? `🥣 Прикорм (${selGb.portions})` : touchify('🥣 Прикорм [B]'));
@@ -248,9 +256,9 @@ export class RrHudOverlay {
       if (idx === state.activeSlotIndex) cls.push('selected');
       if (rs.phase === 'strike') cls.push('bite');
       if (rs.phase === 'fighting') cls.push('fight');
-      btn.className = cls.join(' ');
-      btn.textContent =
-        rs.phase === 'strike' ? `[${idx + 1}] !` : rs.phase === 'fighting' ? `[${idx + 1}] ⚡` : `[${idx + 1}]`;
+      const clsStr = cls.join(' ');
+      if (clsStr !== this.lastSlotCls[idx]) { this.lastSlotCls[idx] = clsStr; btn.className = clsStr; }
+      setTextIfChanged(btn, rs.phase === 'strike' ? `[${idx + 1}] !` : rs.phase === 'fighting' ? `[${idx + 1}] ⚡` : `[${idx + 1}]`);
     }
 
     const latest = (state.eventFeed[0] ?? '').replace(/<[^>]+>/g, '');
@@ -259,9 +267,13 @@ export class RrHudOverlay {
       this.rightBox.classList.contains('collapsed') && latest ? touchify(latest) : 'События и удочки:',
     );
 
-    this.feedList.innerHTML = state.eventFeed
+    const feedHtml = state.eventFeed
       .slice(0, 6)
       .map((line, i) => `<div style="${i === 0 ? 'color:#fde68a;font-weight:700;' : ''}">${touchify(line)}</div>`)
       .join('');
+    if (feedHtml !== this.lastFeedHtml) {
+      this.lastFeedHtml = feedHtml;
+      this.feedList.innerHTML = feedHtml;
+    }
   }
 }

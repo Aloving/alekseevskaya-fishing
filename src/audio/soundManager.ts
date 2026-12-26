@@ -42,10 +42,6 @@ export class SoundManager {
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
-    if (this.ctx && !this.customBellProbeStarted) {
-      this.customBellProbeStarted = true;
-      void this.tryLoadCustomBell(this.ctx);
-    }
   }
 
   private async tryLoadCustomBell(ctx: AudioContext): Promise<void> {
@@ -82,6 +78,10 @@ export class SoundManager {
 
   playFeederBell(intensity: FeederBellIntensity = 'strike'): void {
     if (this.muted || !this.ctx) return;
+    if (!this.customBellProbeStarted) {
+      this.customBellProbeStarted = true;
+      void this.tryLoadCustomBell(this.ctx);
+    }
     if (this.customBellBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.customBellBuffer;

@@ -31,18 +31,23 @@ function paintTaperedCurve(
   xOffset = 0,
 ): void {
   ctx.lineCap = 'round';
+  let prevX = p0x + xOffset;
+  let prevY = p0y;
   for (let i = 0; i < segments; i++) {
     const t0 = i / segments;
     const t1 = (i + 1) / segments;
-    const a = quadPoint(p0x, p0y, cx, cy, p1x, p1y, t0);
-    const b = quadPoint(p0x, p0y, cx, cy, p1x, p1y, t1);
+    const mt1 = 1 - t1;
+    const bx = mt1 * mt1 * p0x + 2 * mt1 * t1 * cx + t1 * t1 * p1x + xOffset;
+    const by = mt1 * mt1 * p0y + 2 * mt1 * t1 * cy + t1 * t1 * p1y;
     const tm = (t0 + t1) * 0.5;
     ctx.strokeStyle = colorAtT(tm);
     ctx.lineWidth = lerp(startWidth, endWidth, Math.pow(tm, 0.85));
     ctx.beginPath();
-    ctx.moveTo(a.x + xOffset, a.y);
-    ctx.lineTo(b.x + xOffset, b.y);
+    ctx.moveTo(prevX, prevY);
+    ctx.lineTo(bx, by);
     ctx.stroke();
+    prevX = bx;
+    prevY = by;
   }
 }
 
@@ -82,12 +87,13 @@ export function paintVerticalRR16Rod(
   const shaftColor = isBamboo ? '#92400e' : rigType === 'spin' ? '#1e293b' : '#111827';
   const tipColor = isBiting ? '#fde047' : rigType === 'feeder' ? '#f97316' : '#dc2626';
 
-  paintTaperedCurve(ctx, baseX, handleTopY, ctrlX, ctrlY, tipX, tipY, baseW + 1.8, tipW + 0.9, () => 'rgba(0,0,0,0.22)', 10, 1.2);
-  paintTaperedCurve(ctx, baseX, handleTopY, ctrlX, ctrlY, tipX, tipY, baseW, tipW, (t) => (t >= tipStartT ? tipColor : shaftColor), 16);
+  const isStraight = Math.abs(effBend) < 1.5;
+  paintTaperedCurve(ctx, baseX, handleTopY, ctrlX, ctrlY, tipX, tipY, baseW + 1.8, tipW + 0.9, () => 'rgba(0,0,0,0.22)', isStraight ? 4 : 8, 1.2);
+  paintTaperedCurve(ctx, baseX, handleTopY, ctrlX, ctrlY, tipX, tipY, baseW, tipW, (t) => (t >= tipStartT ? tipColor : shaftColor), isStraight ? 5 : 12);
   paintTaperedCurve(
     ctx, baseX, handleTopY, ctrlX, ctrlY, tipX, tipY, 1.15, 0.35,
     (t) => (t >= tipStartT ? 'rgba(255,255,255,0.28)' : isBamboo ? 'rgba(253,224,71,0.34)' : 'rgba(203,213,225,0.34)'),
-    12, -0.8,
+    isStraight ? 4 : 8, -0.8,
   );
 
   for (const t of [0.26, 0.5, 0.72]) {

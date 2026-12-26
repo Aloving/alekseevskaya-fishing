@@ -61,22 +61,31 @@ export function mountAlekseevskayaFishing(
   const frame = Object.assign(document.createElement('div'), { className: 'af-frame' });
   const stage = Object.assign(document.createElement('main'), { className: 'af-stage' });
   const canvas = Object.assign(document.createElement('canvas'), { className: 'af-scene-canvas' });
+  const sceneCtx = canvas.getContext('2d', { alpha: false });
+  let stageW = 0;
+  let stageH = 0;
   stage.appendChild(canvas); shell.appendChild(frame); container.appendChild(shell);
 
   const cancelPointerModes = (): void => { if (pinMode) { pinMode = false; hudOverlay.setPinActive(false); } chumOverlay.cancel(); };
+  const ensureLoop = (): void => {
+    if (!destroyed && screen === 'fishing' && !rafId) {
+      lastFrameMs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+  };
   const setScreen = (next: ScreenMode): void => {
     screen = next; holds.resetAll(); cancelPointerModes();
     menuScreen.setVisible(next === 'menu'); baseScreen.setVisible(next === 'base');
     stage.style.display = next === 'fishing' ? 'block' : 'none';
     deck.element.style.display = next === 'fishing' ? 'flex' : 'none';
-    if (next === 'fishing') resizeCanvas();
+    if (next === 'fishing') { resizeCanvas(); ensureLoop(); }
     syncUi();
   };
   const syncUi = (): void => {
     const sess = session.getSnapshot(ctrl.state);
     const mpSnap = mp.client.getSnapshot();
-    menuScreen.sync(ctrl.state, sess, mpSnap.onlinePlayers.length);
-    baseScreen.sync(ctrl.state, mpSnap.onlinePlayers);
+    if (screen === 'menu') menuScreen.sync(ctrl.state, sess, mpSnap.onlinePlayers.length);
+    else if (screen === 'base') baseScreen.sync(ctrl.state, mpSnap.onlinePlayers);
     mp.pushPresence(screen);
     if (screen !== 'fishing') return;
     chumOverlay.sync(ctrl);
@@ -181,13 +190,11 @@ export function mountAlekseevskayaFishing(
     const baked = wbId ? ctrl.getBaked(wbId) : null;
     const wbCfg = wbId ? ctrl.state.waterbodyConfigs[wbId] ?? null : null;
     const eco = wbId ? ctrl.state.ecosystems[wbId] ?? null : null;
-    const rect = stage.getBoundingClientRect();
-    const ctx = canvas.getContext('2d');
-    if (!ctx || !wbCfg || !baked || !eco || rect.width <= 10 || rect.height <= 10) return;
+    if (!sceneCtx || !wbCfg || !baked || !eco || stageW <= 10 || stageH <= 10) return;
     const echo = getBestEchoSounder(ctrl.state, catalogs.shop);
     const selGb = chumOverlay.isTargeting() ? ctrl.getSelectedGroundbait() : null;
     renderFishingScene({
-      ctx, width: rect.width, height: rect.height, nowMs, state: ctrl.state, waterbody: wbCfg, baked, eco, catalogs,
+      ctx: sceneCtx, width: stageW, height: stageH, nowMs, state: ctrl.state, waterbody: wbCfg, baked, eco, catalogs,
       showDepthOverlay, showsSnags: Boolean(echo?.showsSnags), hover,
       chumPreview: selGb ? { radiusNorm: selGb.radiusNorm, name: selGb.name } : null,
     });
@@ -195,10 +202,11 @@ export function mountAlekseevskayaFishing(
 
   function resizeCanvas(): void {
     const rect = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-    const nextW = Math.max(1, Math.round(rect.width * dpr)), nextH = Math.max(1, Math.round(rect.height * dpr));
+    stageW = rect.width; stageH = rect.height;
+    const nextW = Math.max(1, Math.round(stageW * dpr)), nextH = Math.max(1, Math.round(stageH * dpr));
     if (canvas.width === nextW && canvas.height === nextH) return;
     canvas.width = nextW; canvas.height = nextH;
-    canvas.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sceneCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (screen === 'fishing') drawSceneFrame(performance.now());
   }
 
@@ -227,21 +235,17 @@ export function mountAlekseevskayaFishing(
   });
 
   function loop(nowMs: number): void {
-    if (destroyed) return;
+    if (destroyed || screen !== 'fishing') { rafId = 0; return; }
     const dtSec = Math.min(0.1, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
     const modalOpen = modals.isOpen();
-    if (screen === 'fishing' && !modalOpen && !locLoader.isBusy()) {
+    if (!modalOpen && !locLoader.isBusy()) {
       ctrl.stepFrame({ reeling: holds.reeling, pulling: holds.pulling }, dtSec, nowMs);
-    }
-
-    if (screen === 'fishing' && !modalOpen) {
       drawSceneFrame(nowMs);
+      if (nowMs - lastHudSyncMs > 120) { syncUi(); lastHudSyncMs = nowMs; }
+      if (nowMs - lastSaveMs > 5000) { ctrl.persist(); lastSaveMs = nowMs; }
     }
-
-    if (!modalOpen && nowMs - lastHudSyncMs > 120) { syncUi(); lastHudSyncMs = nowMs; }
-    if (nowMs - lastSaveMs > 5000) { ctrl.persist(); lastSaveMs = nowMs; }
     rafId = requestAnimationFrame(loop);
   }
 
@@ -259,7 +263,7 @@ export function mountAlekseevskayaFishing(
     void updates.refresh();
     void session.bootstrap(ctrl.state, { onRemoteHydrate: (r) => { ctrl.hydrateState(r); syncUi(); }, onStatusChange: () => syncUi() });
   }
-  rafId = requestAnimationFrame(loop);
+  ensureLoop();
 
   return {
     getState: () => ctrl.state, openMap: () => modals.openMap(), ui,

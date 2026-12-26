@@ -39,9 +39,15 @@ export function bindFishingCanvasInput(params: {
     onSync,
   } = params;
   let pointerDownOnCanvas = false;
+  let cachedRect: DOMRect | null = null;
+  const invalidateRect = (): void => { cachedRect = null; };
+  const rectObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(invalidateRect) : null;
+  rectObs?.observe(canvas);
+  window.addEventListener('resize', invalidateRect);
+  window.addEventListener('scroll', invalidateRect, true);
 
-  const samplePointer = (e: PointerEvent): { nx: number; ny: number; inWater: boolean } => {
-    const r = canvas.getBoundingClientRect();
+  const samplePointer = (e: PointerEvent, forceRect = false): { nx: number; ny: number; inWater: boolean } => {
+    const r = !forceRect && cachedRect && cachedRect.width > 0 ? cachedRect : (cachedRect = canvas.getBoundingClientRect());
     const lx = e.clientX - r.left;
     const ly = e.clientY - r.top;
     const wbId = ctrl.getActiveWaterbodyId();
@@ -70,7 +76,7 @@ export function bindFishingCanvasInput(params: {
     }
     if (e.button !== 0) return;
     ctrl.sound.unlock();
-    const res = samplePointer(e);
+    const res = samplePointer(e, true);
 
     const activeRs = ctrl.state.rodStates[ctrl.state.activeSlotIndex];
     if (activeRs.phase === 'fighting') {
@@ -145,6 +151,9 @@ export function bindFishingCanvasInput(params: {
   window.addEventListener('pointercancel', onUp);
 
   return () => {
+    rectObs?.disconnect();
+    window.removeEventListener('resize', invalidateRect);
+    window.removeEventListener('scroll', invalidateRect, true);
     canvas.removeEventListener('pointermove', onMove);
     canvas.removeEventListener('pointerdown', onDown);
     canvas.removeEventListener('contextmenu', onContextMenu);

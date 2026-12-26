@@ -2,7 +2,7 @@
  * Waiting-phase bite generation for a single cast rod slot (Single Responsibility).
  */
 import { sampleBathymetry } from '../bathymetry';
-import { evaluateSpotSpeciesRates, getBaitSizeTrophyBias } from '../ecology';
+import { evaluateSpotSpeciesRates, getBaitSizeTrophyBias, type EcosystemSpeciesCounts } from '../ecology';
 import {
   computeRigStrengths,
   findBaitDef,
@@ -30,8 +30,9 @@ export function stepWaitingSlot(params: {
   readonly eco: WaterbodyEcosystem;
   readonly catalogs: GameCatalogs;
   readonly rng: RngFn;
+  readonly precomputedCounts?: EcosystemSpeciesCounts;
 }): GameEvent[] {
-  const { state, slotIndex: idx, dtSec, currentSimHours, baked, eco, catalogs, rng } = params;
+  const { state, slotIndex: idx, dtSec, currentSimHours, baked, eco, catalogs, rng, precomputedCounts } = params;
   const rs = state.rodStates[idx];
   const slot = state.rigSlots[idx];
   const events: GameEvent[] = [];
@@ -64,6 +65,7 @@ export function stepWaitingSlot(params: {
     currentStrength: baked.currentStrength,
     weather: state.weather,
     groundbaitFlavors: catalogs.shop.groundbaitFlavors,
+    precomputedCounts,
     rigModifiers: {
       lineVisibilityMult: strengths.lineVisibilityMult,
       shynessReduction: (strengths.floatDef?.shynessReduction ?? 0) + mountShyness,

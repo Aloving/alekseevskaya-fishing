@@ -77,6 +77,7 @@ export function openWorldMapModal(params: {
   let view: MapView = IDENTITY_VIEW;
   let goalView: MapView = IDENTITY_VIEW;
   let lastNow = 0;
+  let lastGestureMs = -1000;
   let viewW = 0;
   let viewH = 0;
   let viewDpr = 1;
@@ -145,12 +146,14 @@ export function openWorldMapModal(params: {
     if (mapCtx) mapCtx.setTransform(viewDpr, 0, 0, viewDpr, 0, 0);
   }
 
-  const mapCtx = canvas.getContext('2d');
+  const mapCtx = canvas.getContext('2d', { alpha: false });
   function loop(now: number): void {
     if (!alive) return;
     const dt = lastNow === 0 ? 0 : Math.min(0.1, (now - lastNow) / 1000);
     lastNow = now;
+    const prevView = view;
     view = easeView(view, goalView, 1 - Math.exp(-dt * 10));
+    const viewMoving = view !== goalView || view !== prevView || now - lastGestureMs < 140;
     if (mapCtx && viewW > 10 && viewH > 10) {
       projected = renderer.render(mapCtx, {
         width: viewW,
@@ -166,6 +169,7 @@ export function openWorldMapModal(params: {
         hoveredNodeId,
         mobile: mobileLayout,
         view,
+        viewMoving,
         centerLat: catalogs.region.center.lat,
         centerLon: catalogs.region.center.lon,
       });
@@ -226,6 +230,7 @@ export function openWorldMapModal(params: {
     setView: (v) => {
       view = v;
       goalView = v;
+      lastGestureMs = performance.now();
     },
     size: () => ({ w: viewW, h: viewH }),
   });

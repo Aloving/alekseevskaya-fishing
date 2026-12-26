@@ -8,6 +8,16 @@ export const GRID_H = 90;
 export const FOG_BYTE_LENGTH = Math.ceil((GRID_W * GRID_H) / 8);
 
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const POPCOUNT_LUT = new Uint8Array(256);
+for (let i = 0; i < 256; i++) {
+  let v = i;
+  let c = 0;
+  while (v) {
+    v &= v - 1;
+    c++;
+  }
+  POPCOUNT_LUT[i] = c;
+}
 
 export function createFogMask(): Uint8Array {
   return new Uint8Array(FOG_BYTE_LENGTH);
@@ -77,10 +87,10 @@ export function revealFogLine(
 export function getFogRevealPercent(mask: Uint8Array): number {
   let count = 0;
   const total = GRID_W * GRID_H;
-  for (let gy = 0; gy < GRID_H; gy++) {
-    for (let gx = 0; gx < GRID_W; gx++) {
-      if (isFogRevealed(mask, gx, gy)) count++;
-    }
+  const len = Math.min(mask.length, FOG_BYTE_LENGTH);
+  for (let i = 0; i < len; i++) {
+    const byte = mask[i]!;
+    if (byte !== 0) count += POPCOUNT_LUT[byte]!;
   }
   return Math.round((count / total) * 1000) / 10;
 }

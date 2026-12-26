@@ -122,7 +122,6 @@ function drawSubtlePhotoRipplesAndChum(
 
 export function renderFishingScene(params: FishingSceneRenderParams): void {
   const { ctx, width, height, nowMs, state, waterbody, baked, eco, catalogs, hover } = params;
-  ctx.clearRect(0, 0, width, height);
   const isRainy = state.weather.condition === 'rain' || state.weather.condition === 'storm';
   const isStorm = state.weather.condition === 'storm';
 
@@ -155,6 +154,7 @@ export function renderFishingScene(params: FishingSceneRenderParams): void {
       photoDims,
     );
   } else {
+    ctx.clearRect(0, 0, width, height);
     paintSkyAndFarBank(ctx, width, height, state.player.simHour, waterbody, isRainy, isStorm, nowMs);
     paintWaterSurface(ctx, width, height, nowMs, state, waterbody, eco, baked);
   }

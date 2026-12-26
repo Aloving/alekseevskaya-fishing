@@ -50,6 +50,8 @@ export class BaseClubScreen {
   private readonly onlineTitleEl: HTMLElement;
   private readonly footerHint: HTMLElement;
   private cabinBountyBadgeEl: HTMLElement | null = null;
+  private lastStatusHtml = '';
+  private lastOnlineKey = '';
 
   constructor(
     _getState: () => GameState,
@@ -215,17 +217,21 @@ export class BaseClubScreen {
       this.cabinBountyBadgeEl.style.display = bountyReady > 0 ? 'inline-block' : 'none';
       this.cabinBountyBadgeEl.textContent = `📋 ${bountyReady}`;
     }
-    this.statusEl.innerHTML = `
-      <div>${getWeatherEmoji(state.weather.condition)} ${getWeatherLabelRu(state.weather.condition)} · ${state.weather.pressureMmHg.toFixed(0)} мм</div>
-      <div>Садок: <b>${state.keepnet.length} шт</b></div>
-      <div>Еда: <b>${Math.round(state.player.hunger)}%</b> · Вода: <b>${Math.round(state.player.thirst)}%</b></div>
-      <div>Бодрость: <b>${Math.round(state.player.energy)}%</b></div>
-    `;
+    const statusHtml = `<div>${getWeatherEmoji(state.weather.condition)} ${getWeatherLabelRu(state.weather.condition)} · ${state.weather.pressureMmHg.toFixed(0)} мм</div><div>Садок: <b>${state.keepnet.length} шт</b></div><div>Еда: <b>${Math.round(state.player.hunger)}%</b> · Вода: <b>${Math.round(state.player.thirst)}%</b></div><div>Бодрость: <b>${Math.round(state.player.energy)}%</b></div>`;
+    if (statusHtml !== this.lastStatusHtml) {
+      this.lastStatusHtml = statusHtml;
+      this.statusEl.innerHTML = statusHtml;
+    }
+    const onlineKey = onlinePlayers
+      .map((p) => `${p.sessionId}:${p.isRegistered ? 1 : 0}:${p.playerName}:${p.currentNodeId}:${Math.floor(p.simHour * 12)}`)
+      .join('|');
+    if (onlineKey === this.lastOnlineKey && this.onlineListEl.childElementCount > 0) return;
+    this.lastOnlineKey = onlineKey;
     this.onlineTitleEl.textContent = `👥 Игроки на базе и водоёмах (${onlinePlayers.length})`;
     if (onlinePlayers.length === 0) {
       this.onlineListEl.innerHTML = '<div style="font-size:11px;color:#cbd5e1;">Пока вы один на сервере — пригласите друзей!</div>';
     } else {
-      this.onlineListEl.innerHTML = '';
+      const frag = document.createDocumentFragment();
       for (const p of onlinePlayers) {
         const loc = this.catalogs.region.nodes.find((n) => n.id === p.currentNodeId)?.name ?? p.currentNodeId;
         const row = document.createElement('div');
@@ -236,8 +242,9 @@ export class BaseClubScreen {
         right.style.color = '#fde68a';
         right.textContent = `${loc} · ${formatSimClock(p.simHour)}`;
         row.append(left, right);
-        this.onlineListEl.appendChild(row);
+        frag.appendChild(row);
       }
+      this.onlineListEl.replaceChildren(frag);
     }
   }
 }

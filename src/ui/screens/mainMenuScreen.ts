@@ -56,6 +56,7 @@ export class MainMenuScreen {
   private readonly hintLabel: HTMLElement;
   private readonly tileEntries: Array<{ def: MenuTileDef; el: HTMLButtonElement }> = [];
   private lastAdminVisible: boolean | null = null;
+  private lastBadgeKey = '';
   private latestSession: SessionStatusSnapshot | null = null;
 
   constructor(cb: MainMenuCallbacks) {
@@ -230,14 +231,17 @@ export class MainMenuScreen {
   }
 
   sync(state: GameState, session?: SessionStatusSnapshot, onlineCount?: number): void {
-    this.walletAmt.textContent = `${state.player.money} ₽`;
+    const moneyTxt = `${state.player.money} ₽`;
+    if (this.walletAmt.textContent !== moneyTxt) this.walletAmt.textContent = moneyTxt;
     const isAdmin = Boolean(session?.isAdmin);
     this.applyTileLayout(isAdmin);
-    this.profileNameEl.textContent = state.player.name || session?.playerName || 'Рыбак';
-    if (isAdmin) {
-      this.profileBadgeEl.innerHTML = MENU_ICON_ADMIN_SVG;
-    } else {
-      this.profileBadgeEl.textContent = session?.isRegistered ? '✓' : '';
+    const nameTxt = state.player.name || session?.playerName || 'Рыбак';
+    if (this.profileNameEl.textContent !== nameTxt) this.profileNameEl.textContent = nameTxt;
+    const badgeKey = isAdmin ? 'admin' : session?.isRegistered ? 'reg' : 'guest';
+    if (badgeKey !== this.lastBadgeKey) {
+      this.lastBadgeKey = badgeKey;
+      if (isAdmin) this.profileBadgeEl.innerHTML = MENU_ICON_ADMIN_SVG;
+      else this.profileBadgeEl.textContent = session?.isRegistered ? '✓' : '';
     }
     if (typeof onlineCount === 'number') {
       this.profileBtn.title = `Онлайн на сервере: ${onlineCount} · Нажмите для меню игрока`;

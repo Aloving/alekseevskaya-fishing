@@ -37,7 +37,7 @@
   position: absolute;
   top: 10px;
   left: 12px;
-  background: rgba(12, 20, 29, 0.84);
+  background: rgba(12, 20, 29, 0.9);
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 5px 10px;
@@ -45,7 +45,6 @@
   pointer-events: none;
   display: flex;
   gap: 10px;
-  backdrop-filter: blur(4px);
 }
 
 .af-non-spot-banner {

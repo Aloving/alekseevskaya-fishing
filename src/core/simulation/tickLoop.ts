@@ -1,7 +1,7 @@
 /**
  * Main concurrent 3-slot fishing tick orchestrator.
  */
-import { getNightBlend } from '../ecology';
+import { buildEcosystemSpeciesCounts, getNightBlend, type EcosystemSpeciesCounts } from '../ecology';
 import {
   computeRigStrengths,
   findBaitDef,
@@ -49,14 +49,19 @@ export function stepFishingTick(
   if (!options?.externalWeather) {
     state.weather = advanceWeather(state.weather, dtGameHours, state.player.simHour, rng);
   }
-  events.push(...pruneExpiredInventory(state, catalogs.shop));
+  if (state.inventory.some((i) => i.expiresAtHours !== undefined)) {
+    events.push(...pruneExpiredInventory(state, catalogs.shop));
+  }
 
   if (!baked) return events;
   const eco = state.ecosystems[baked.waterbodyId];
   if (!eco) return events;
 
   const currentSimHours = getCurrentSimHours(state);
-  eco.chumPatches = eco.chumPatches.filter((p) => currentSimHours - p.createdAtHours < p.durationGameHours);
+  if (eco.chumPatches.length > 0) {
+    eco.chumPatches = eco.chumPatches.filter((p) => currentSimHours - p.createdAtHours < p.durationGameHours);
+  }
+  let sharedCounts: EcosystemSpeciesCounts | undefined;
 
   for (const idx of [0, 1, 2] as const) {
     const rs = state.rodStates[idx];
@@ -64,7 +69,8 @@ export function stepFishingTick(
     if (rs.phase === 'idle' || rs.phase === 'snagged') continue;
 
     if (rs.phase === 'waiting') {
-      events.push(...stepWaitingSlot({ state, slotIndex: idx, dtSec, currentSimHours, baked, eco, catalogs, rng }));
+      sharedCounts ??= buildEcosystemSpeciesCounts(eco);
+      events.push(...stepWaitingSlot({ state, slotIndex: idx, dtSec, currentSimHours, baked, eco, catalogs, rng, precomputedCounts: sharedCounts }));
       continue;
     }
 
