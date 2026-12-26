@@ -236,6 +236,19 @@ export interface LeaderboardResponse {
   readonly topAnglers: readonly TopAnglerRow[];
 }
 
+export interface ChatMuteRecord {
+  readonly sessionId: string;
+  readonly playerName: string;
+  readonly mutedUntil: string;
+  readonly reason: string;
+  readonly createdAt: string;
+}
+
+export interface SessionDeleteResult {
+  readonly deletedSession: boolean;
+  readonly deletedAccountId: string | null;
+}
+
 export interface MultiplayerStore {
   registerAccount(input: {
     sessionId: string;
@@ -299,4 +312,15 @@ export interface MultiplayerStore {
   getAdminEcosystemReport(): Promise<WaterbodyAdminReport>;
   getLeaderboard(): Promise<LeaderboardResponse>;
   grantSessionMoney?(sessionId: string, amount: number): Promise<{ sessionId: string; money: number } | null>;
+  deleteChatMessage?(id: number): Promise<boolean>;
+  getActiveChatMute?(sessionId: string): Promise<ChatMuteRecord | null>;
+  listActiveChatMutes?(): Promise<ChatMuteRecord[]>;
+  muteChatSession?(input: {
+    sessionId: string;
+    playerName?: string;
+    minutes: number;
+    reason?: string;
+  }): Promise<ChatMuteRecord>;
+  unmuteChatSession?(sessionId: string): Promise<boolean>;
+  deleteSessionCascade?(sessionId: string, deleteAccount: boolean): Promise<SessionDeleteResult>;
 }

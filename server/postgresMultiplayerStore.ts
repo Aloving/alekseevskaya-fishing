@@ -16,12 +16,14 @@ import type {
   AccountProfile,
   AuthResult,
   ChatMessageRecord,
+  ChatMuteRecord,
   LeaderboardCatchRow,
   LeaderboardResponse,
   MultiplayerStore,
   NetworkEventKind,
   NetworkEventRecord,
   PoolOutcomeInput,
+  SessionDeleteResult,
   SpeciesRecordRow,
   TopAnglerRow,
   WaterbodyAdminReport,
@@ -899,5 +901,130 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
     );
     const row = res.rows[0];
     return row ? { sessionId: row.session_id, money: Number(row.money) } : null;
+  }
+
+  async deleteChatMessage(id: number): Promise<boolean> {
+    const res = await this.pool.query('DELETE FROM chat_messages WHERE id = $1', [id]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async getActiveChatMute(sessionId: string): Promise<ChatMuteRecord | null> {
+    const res = await this.pool.query<{
+      session_id: string;
+      player_name: string;
+      muted_until: Date;
+      reason: string;
+      created_at: Date;
+    }>(
+      `SELECT session_id, player_name, muted_until, reason, created_at
+       FROM chat_mutes
+       WHERE session_id = $1 AND muted_until > NOW()`,
+      [sessionId],
+    );
+    const r = res.rows[0];
+    if (!r) return null;
+    return {
+      sessionId: r.session_id,
+      playerName: r.player_name,
+      mutedUntil: toIso(r.muted_until),
+      reason: r.reason,
+      createdAt: toIso(r.created_at),
+    };
+  }
+
+  async listActiveChatMutes(): Promise<ChatMuteRecord[]> {
+    const res = await this.pool.query<{
+      session_id: string;
+      player_name: string;
+      muted_until: Date;
+      reason: string;
+      created_at: Date;
+    }>(
+      `SELECT session_id, player_name, muted_until, reason, created_at
+       FROM chat_mutes
+       WHERE muted_until > NOW()
+       ORDER BY muted_until DESC
+       LIMIT 100`,
+    );
+    return res.rows.map((r) => ({
+      sessionId: r.session_id,
+      playerName: r.player_name,
+      mutedUntil: toIso(r.muted_until),
+      reason: r.reason,
+      createdAt: toIso(r.created_at),
+    }));
+  }
+
+  async muteChatSession(input: {
+    sessionId: string;
+    playerName?: string;
+    minutes: number;
+    reason?: string;
+  }): Promise<ChatMuteRecord> {
+    const mins = Math.max(1, Math.min(43_200, Math.round(input.minutes)));
+    const mutedUntil = new Date(Date.now() + mins * 60_000);
+    const playerName = (input.playerName ?? '').trim().slice(0, 32);
+    const reason = (input.reason ?? '').trim().slice(0, 160);
+    const res = await this.pool.query<{
+      session_id: string;
+      player_name: string;
+      muted_until: Date;
+      reason: string;
+      created_at: Date;
+    }>(
+      `INSERT INTO chat_mutes (session_id, player_name, muted_until, reason)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (session_id) DO UPDATE SET
+         player_name = CASE WHEN EXCLUDED.player_name <> '' THEN EXCLUDED.player_name ELSE chat_mutes.player_name END,
+         muted_until = EXCLUDED.muted_until,
+         reason = EXCLUDED.reason,
+         created_at = NOW()
+       RETURNING session_id, player_name, muted_until, reason, created_at`,
+      [input.sessionId, playerName, mutedUntil, reason],
+    );
+    const r = res.rows[0]!;
+    return {
+      sessionId: r.session_id,
+      playerName: r.player_name,
+      mutedUntil: toIso(r.muted_until),
+      reason: r.reason,
+      createdAt: toIso(r.created_at),
+    };
+  }
+
+  async unmuteChatSession(sessionId: string): Promise<boolean> {
+    const res = await this.pool.query('DELETE FROM chat_mutes WHERE session_id = $1', [sessionId]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async deleteSessionCascade(sessionId: string, deleteAccount: boolean): Promise<SessionDeleteResult> {
+    return withPgClient(this.pool, async (client) => {
+      try {
+        await client.query('BEGIN');
+        const sessRes = await client.query<{ account_id: string | null }>(
+          'SELECT account_id FROM player_sessions WHERE session_id = $1 FOR UPDATE',
+          [sessionId],
+        );
+        const accountId = sessRes.rows[0]?.account_id ?? null;
+        await client.query('DELETE FROM chat_mutes WHERE session_id = $1', [sessionId]);
+        await client.query('DELETE FROM chat_messages WHERE session_id = $1', [sessionId]);
+        await client.query('DELETE FROM network_events WHERE session_id = $1', [sessionId]);
+        const delSess = await client.query('DELETE FROM player_sessions WHERE session_id = $1', [sessionId]);
+        let deletedAccountId: string | null = null;
+        if (deleteAccount && accountId) {
+          const delAcc = await client.query('DELETE FROM player_accounts WHERE account_id = $1::uuid', [accountId]);
+          if ((delAcc.rowCount ?? 0) > 0) deletedAccountId = accountId;
+        }
+        await client.query('COMMIT');
+        this.invalidateSessionAuthTokens(sessionId);
+        return {
+          deletedSession: (delSess.rowCount ?? 0) > 0,
+          deletedAccountId,
+        };
+      } catch (err) {
+        await safeRollback(client);
+        throw err;
+      }
+    });
   }
 }

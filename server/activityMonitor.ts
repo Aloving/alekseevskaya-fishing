@@ -8,6 +8,22 @@ import { resolveClientIp } from './clientIp';
 
 export type ActivitySource = 'funnel' | 'tailnet' | 'proxy' | 'local';
 export type ActivityEventKind = 'page' | 'api' | 'sse';
+export type ActivityAlertKind =
+  | 'server_error'
+  | 'auth_rate_limit'
+  | 'admin_auth_fail'
+  | 'chat_rate_limit'
+  | 'catch_rate_limit'
+  | 'chat_muted';
+
+export interface ActivityAlertEvent {
+  readonly at: string;
+  readonly kind: ActivityAlertKind;
+  readonly ip: string;
+  readonly path: string;
+  readonly status: number;
+  readonly detail: string;
+}
 
 export interface ActivityEvent {
   at: string;
@@ -47,14 +63,17 @@ export interface ActivityLiveSnapshot {
   readonly apiRequestsLastMinute: number;
   readonly pageViewsLastMinute: number;
   readonly errorsLast15m: number;
+  readonly alertsLast15m: number;
   readonly topVisitors: readonly ActivityVisitorSummary[];
   readonly recentEvents: readonly ActivityEvent[];
+  readonly recentAlerts: readonly ActivityAlertEvent[];
 }
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const MAX_BUCKETS = 180;
 const MAX_EVENTS = 150;
+const MAX_ALERTS = 100;
 const MAX_VISITORS = 5_000;
 const MAX_IPS_PER_BUCKET = 256;
 const MAX_EVENT_FIELD_LENGTH = 300;
@@ -138,6 +157,7 @@ function createEmptyBucket(bucketMs: number): MutableBucket {
 export class ActivityMonitor {
   private readonly buckets = new Map<number, MutableBucket>();
   private readonly events: ActivityEvent[] = [];
+  private readonly alerts: ActivityAlertEvent[] = [];
   private readonly visitors = new Map<string, VisitorEntry>();
   private readonly nowMs: () => number;
   private readonly trustProxyHops: number;
@@ -199,6 +219,15 @@ export class ActivityMonitor {
     res.once('finish', () => {
       const status = res.statusCode;
       if (status >= 400) bucket.errors += 1;
+      if (status >= 500) {
+        this.recordAlert({
+          kind: 'server_error',
+          ip: client.ip,
+          path: pathname,
+          status,
+          detail: `${method} ${pathname} → HTTP ${status}`,
+        });
+      }
       if (shouldLog) {
         this.pushEvent({
           at: new Date(startedMs).toISOString(),
@@ -213,6 +242,26 @@ export class ActivityMonitor {
         });
       }
     });
+  }
+
+  /** Records a security or server-error alert (rate limit, failed admin auth, muted chat, 5xx). */
+  recordAlert(input: {
+    readonly kind: ActivityAlertKind;
+    readonly ip: string;
+    readonly path: string;
+    readonly status: number;
+    readonly detail: string;
+  }): void {
+    const alert: ActivityAlertEvent = {
+      at: new Date(this.nowMs()).toISOString(),
+      kind: input.kind,
+      ip: input.ip.slice(0, 64) || 'unknown',
+      path: input.path.slice(0, 128),
+      status: input.status,
+      detail: input.detail.slice(0, MAX_EVENT_FIELD_LENGTH),
+    };
+    this.alerts.unshift(alert);
+    if (this.alerts.length > MAX_ALERTS) this.alerts.length = MAX_ALERTS;
   }
 
   /** Periodic gauges: online players (presence hub) and currently open SSE connections. */
@@ -246,13 +295,20 @@ export class ActivityMonitor {
       for (const ip of bucket.ipCounts.keys()) uniqueIps.add(ip);
     }
     const previousMinute = this.buckets.get(current - MINUTE_MS);
+    const alertsCutoff = now - 15 * MINUTE_MS;
+    let alertsLast15m = 0;
+    for (const a of this.alerts) {
+      if (Date.parse(a.at) >= alertsCutoff) alertsLast15m += 1;
+    }
     return {
       uniqueIps15m: uniqueIps.size,
       apiRequestsLastMinute: previousMinute?.apiRequests ?? 0,
       pageViewsLastMinute: previousMinute?.pageViews ?? 0,
       errorsLast15m: errors15m,
+      alertsLast15m,
       topVisitors: this.getTopVisitors(60, current),
       recentEvents: this.events.slice(0, 80),
+      recentAlerts: this.alerts.slice(0, 50),
     };
   }
 

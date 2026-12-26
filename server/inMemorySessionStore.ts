@@ -198,6 +198,10 @@ export class InMemorySessionStore implements SessionStore {
     }
   }
 
+  deleteSession(sessionId: string): boolean {
+    return this.rows.delete(sessionId);
+  }
+
   async syncSession(input: SyncSessionInput): Promise<SyncSessionResult> {
     return this.withSessionLock(input.sessionId, () => {
       const now = new Date().toISOString();

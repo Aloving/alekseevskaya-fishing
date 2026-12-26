@@ -4,10 +4,12 @@
  */
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Pool } from 'pg';
 import { ActivityMonitor } from './activityMonitor';
 import { renderActivityDashboardHtml } from './activityPage';
 import { buildActivityResponse, parseActivityWindow } from './activityReport';
 import type { ActivityRepository } from './activityRepository';
+import { handleAdminModerationRoute } from './adminModerationRoutes';
 import { renderAdminDashboardHtml } from './adminPage';
 import { AuthRateGuard, createDisabledAuthRateGuard } from './authRateGuard';
 import { parseTrustProxy, resolveClientIp } from './clientIp';
@@ -51,6 +53,8 @@ export interface RouterOptions {
   readonly activityMonitor?: ActivityMonitor;
   readonly activityRepository?: ActivityRepository;
   readonly updatesStore?: UpdatesStore;
+  /** Optional PG pool for live pool & latency metrics in /api/admin/activity. */
+  readonly pgPool?: Pool;
   /** Reverse-proxy hops whose X-Forwarded-For is trusted (default: TRUST_PROXY env, else 0). */
   readonly trustProxyHops?: number;
   /** Send HSTS (default: true in production). Enable only behind HTTPS. */
@@ -211,9 +215,28 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const adminFailures = new RateLimiter({ max: 10, windowMs: 15 * 60_000 });
   const checkAdmin = (r: IncomingMessage): boolean => {
     const ip = clientIp(r);
-    if (!adminFailures.peek(ip).allowed) return false;
+    const reqPath = (r.url ?? '/api/admin').split('?')[0] ?? '/api/admin';
+    if (!adminFailures.peek(ip).allowed) {
+      activity.recordAlert({
+        kind: 'admin_auth_fail',
+        ip,
+        path: reqPath,
+        status: 401,
+        detail: 'admin IP locked after repeated bad tokens',
+      });
+      return false;
+    }
     const ok = checkAdminAuth(r, adminToken, failClosedAdmin);
-    if (!ok) adminFailures.hit(ip);
+    if (!ok) {
+      adminFailures.hit(ip);
+      activity.recordAlert({
+        kind: 'admin_auth_fail',
+        ip,
+        path: reqPath,
+        status: 401,
+        detail: 'invalid or missing admin token',
+      });
+    }
     return ok;
   };
   hub.startTimers();
@@ -249,6 +272,14 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         mpStore,
         sendJson,
         readJsonBody,
+        onCatchRateLimited: (r, sid) =>
+          activity.recordAlert({
+            kind: 'catch_rate_limit',
+            ip: clientIp(r),
+            path: pathname,
+            status: 429,
+            detail: `catch rate limit on session ${sid.slice(0, 8)}`,
+          }),
       });
       if (handledEconomy) return;
 
@@ -259,12 +290,23 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         hasAdminToken: Boolean(adminToken),
         authGuard,
         clientIp,
+        recordAlert: (a) => activity.recordAlert(a),
         sendJson,
         readJsonBody,
         parseSummary,
         checkAdminAuth: (r) => checkAdmin(r),
       });
       if (handledMp) return;
+
+      const handledModeration = await handleAdminModerationRoute(req, res, url, {
+        store,
+        mpStore,
+        hub,
+        sendJson,
+        readJsonBody,
+        checkAdminAuth: (r) => checkAdmin(r),
+      });
+      if (handledModeration) return;
 
       const handledUpdates = await handleUpdatesRoute(req, res, url, {
         updatesStore,
@@ -343,6 +385,8 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
           monitor: activity,
           repository: opts.activityRepository ?? null,
           hub,
+          pool: opts.pgPool ?? null,
+          store,
           windowMinutes: window.windowMinutes,
           stepMinutes: window.stepMinutes,
         });

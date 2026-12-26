@@ -162,9 +162,29 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
               <th>Локация</th>
               <th>Первый вход</th>
               <th>Последняя активность</th>
+              <th>Действия</th>
             </tr>
           </thead>
           <tbody id="sessionsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="moderationSection" style="margin-top:16px;">
+      <div class="toolbar">
+        <div>
+          <h2 style="margin:0;">💬 Модерация чата и муты</h2>
+          <div class="sub">Удаление сообщений локационного чата и временная блокировка отправки (сохраняется в PostgreSQL)</div>
+        </div>
+        <button class="primary" type="button" id="refreshChatBtn">Обновить чат</button>
+      </div>
+      <div id="mutesList" style="margin-bottom:12px;"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Время</th><th>Локация</th><th>Игрок</th><th>Session ID</th><th>Сообщение</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="chatModBody"></tbody>
         </table>
       </div>
     </section>
@@ -371,9 +391,13 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
               '<td>' + esc(loc) + '</td>' +
               '<td class="mono">' + fmtDate(s.createdAt) + '</td>' +
               '<td class="mono">' + fmtDate(s.lastSeenAt) + '</td>' +
+              '<td style="display:flex;gap:4px;">' +
+                '<button type="button" data-mute-sid="' + esc(s.sessionId) + '" data-mute-name="' + esc(s.playerName) + '" style="padding:3px 7px;font-size:11px;">Мут</button>' +
+                '<button type="button" class="danger" data-del-sid="' + esc(s.sessionId) + '" data-del-name="' + esc(s.playerName) + '" data-del-reg="' + (s.isRegistered ? '1' : '0') + '" style="padding:3px 7px;font-size:11px;">Удалить</button>' +
+              '</td>' +
             '</tr>';
           }).join('')
-        : '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:24px;">Сессий пока нет — откройте игру в браузере, и первая запись появится здесь автоматически.</td></tr>';
+        : '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:24px;">Сессий пока нет — откройте игру в браузере, и первая запись появится здесь автоматически.</td></tr>';
     }
 
     $('refreshBtn').onclick = loadStats;
@@ -390,6 +414,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       loadEcosystem();
       loadHotspots();
       loadUpdates();
+      loadChatMod();
     };
 
     const UPD_CAT_LABELS = {
@@ -633,6 +658,102 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
         : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px;">Событий вылова пока нет.</td></tr>';
     }
 
+    async function loadChatMod() {
+      const headers = {};
+      if (token) headers['x-admin-token'] = token;
+      try {
+        const res = await fetch('/api/admin/chat?limit=60', { headers });
+        if (!res.ok) return;
+        const data = await res.json();
+        const mutes = data.mutes || [];
+        $('mutesList').innerHTML = mutes.length
+          ? '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;"><span class="mono" style="color:var(--gold);">Активные муты:</span>' +
+            mutes.map((m) =>
+              '<span class="badge" style="background:rgba(248,113,113,0.16);color:#fecaca;border:1px solid rgba(248,113,113,0.4);padding:4px 8px;">' +
+              '🔇 ' + esc(m.playerName || m.sessionId.slice(0, 8)) + ' до ' + fmtDate(m.mutedUntil) +
+              (m.reason ? ' (' + esc(m.reason) + ')' : '') +
+              ' <button type="button" data-unmute-sid="' + esc(m.sessionId) + '" style="margin-left:6px;padding:1px 6px;font-size:11px;">Снять</button></span>'
+            ).join('') + '</div>'
+          : '<div class="mono" style="color:var(--muted);">Активных мутов нет.</div>';
+
+        const msgs = data.messages || [];
+        $('chatModBody').innerHTML = msgs.length
+          ? msgs.map((m) => '<tr>' +
+              '<td class="mono">' + fmtDate(m.createdAt) + '</td>' +
+              '<td>' + esc(NODE_LABELS[m.nodeId] || m.nodeId) + '</td>' +
+              '<td><b>' + esc(m.playerName) + '</b></td>' +
+              '<td class="mono" title="' + esc(m.sessionId) + '">' + esc(m.sessionId.slice(0, 8)) + '</td>' +
+              '<td style="white-space:normal;max-width:440px;">' + esc(m.text) + '</td>' +
+              '<td style="display:flex;gap:4px;">' +
+                '<button type="button" class="danger" data-del-chat="' + m.id + '" style="padding:3px 7px;font-size:11px;">Удалить</button>' +
+                '<button type="button" data-mute-sid="' + esc(m.sessionId) + '" data-mute-name="' + esc(m.playerName) + '" style="padding:3px 7px;font-size:11px;">Мут</button>' +
+              '</td>' +
+            '</tr>').join('')
+          : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px;">Сообщений в чате пока нет.</td></tr>';
+      } catch {}
+    }
+
+    async function muteSessionPrompt(sid, name) {
+      const minsRaw = prompt('На сколько минут замутить "' + (name || sid.slice(0, 8)) + '" в чате?', '60');
+      if (minsRaw === null) return;
+      const minutes = Number(minsRaw);
+      if (!Number.isFinite(minutes) || minutes < 1) { alert('Укажите число минут >= 1.'); return; }
+      const reason = prompt('Причина мута (необязательно):', '') || '';
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['x-admin-token'] = token;
+      const res = await fetch('/api/admin/mute', {
+        method: 'POST', headers, body: JSON.stringify({ sessionId: sid, playerName: name, minutes, reason }),
+      });
+      if (!res.ok) { showError('Не удалось выдать мут (HTTP ' + res.status + ')'); return; }
+      loadChatMod();
+    }
+
+    $('refreshChatBtn').onclick = loadChatMod;
+    $('mutesList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-unmute-sid]');
+      if (!btn) return;
+      const headers = {};
+      if (token) headers['x-admin-token'] = token;
+      await fetch('/api/admin/mute/' + encodeURIComponent(btn.getAttribute('data-unmute-sid')), { method: 'DELETE', headers });
+      loadChatMod();
+    });
+    $('chatModBody').addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('button[data-del-chat]');
+      if (delBtn) {
+        const id = delBtn.getAttribute('data-del-chat');
+        if (!confirm('Удалить сообщение #' + id + ' из чата?')) return;
+        const headers = {};
+        if (token) headers['x-admin-token'] = token;
+        await fetch('/api/admin/chat/' + encodeURIComponent(id), { method: 'DELETE', headers });
+        loadChatMod();
+        return;
+      }
+      const muteBtn = e.target.closest('button[data-mute-sid]');
+      if (muteBtn) muteSessionPrompt(muteBtn.getAttribute('data-mute-sid'), muteBtn.getAttribute('data-mute-name') || '');
+    });
+    $('sessionsBody').addEventListener('click', async (e) => {
+      const muteBtn = e.target.closest('button[data-mute-sid]');
+      if (muteBtn) {
+        muteSessionPrompt(muteBtn.getAttribute('data-mute-sid'), muteBtn.getAttribute('data-mute-name') || '');
+        return;
+      }
+      const delBtn = e.target.closest('button[data-del-sid]');
+      if (!delBtn) return;
+      const sid = delBtn.getAttribute('data-del-sid');
+      const name = delBtn.getAttribute('data-del-name') || sid.slice(0, 8);
+      const isReg = delBtn.getAttribute('data-del-reg') === '1';
+      const msg = isReg
+        ? 'Удалить сессию, чат и зарегистрированный аккаунт «' + name + '» (' + sid.slice(0, 8) + ')? Действие необратимо.'
+        : 'Удалить гостевую сессию и её сообщения «' + name + '» (' + sid.slice(0, 8) + ')?';
+      if (!confirm(msg)) return;
+      const headers = {};
+      if (token) headers['x-admin-token'] = token;
+      const res = await fetch('/api/admin/sessions/' + encodeURIComponent(sid) + '?deleteAccount=true', { method: 'DELETE', headers });
+      if (!res.ok) { showError('Не удалось удалить сессию (HTTP ' + res.status + ')'); return; }
+      loadStats();
+      loadChatMod();
+    });
+
     $('ecoGrid').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-reset-wb]');
       if (btn) resetPool(btn.getAttribute('data-reset-wb'));
@@ -644,7 +765,8 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     loadEcosystem();
     loadHotspots();
     loadUpdates();
-    setInterval(() => { if ($('autoRefresh').checked) { loadStats(); loadEcosystem(); loadHotspots(); } }, 15000);
+    loadChatMod();
+    setInterval(() => { if ($('autoRefresh').checked) { loadStats(); loadEcosystem(); loadHotspots(); loadChatMod(); } }, 15000);
   </script>
 </body>
 </html>`;

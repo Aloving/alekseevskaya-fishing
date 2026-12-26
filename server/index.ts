@@ -96,6 +96,7 @@ async function main(): Promise<void> {
     activityMonitor: activity,
     activityRepository,
     updatesStore,
+    pgPool: pool,
   });
 
   // Gentle periodic ecosystem regeneration across shared waterbodies

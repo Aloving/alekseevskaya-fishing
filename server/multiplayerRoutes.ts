@@ -3,6 +3,7 @@
  * registered-only chat, network activity log, and shared waterbody fish pools.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ActivityAlertKind } from './activityMonitor';
 import { buildAdminHotspotsReport } from './adminHotspots';
 import { hashPasswordAsync, validatePassword, validateUsername } from './authCrypto';
 import type { AuthRateGuard } from './authRateGuard';
@@ -107,6 +108,13 @@ export interface MultiplayerRouteDeps {
   readonly checkAdminAuth: (req: IncomingMessage, url: URL) => boolean;
   readonly authGuard: AuthRateGuard;
   readonly clientIp: (req: IncomingMessage) => string;
+  readonly recordAlert?: (input: {
+    readonly kind: ActivityAlertKind;
+    readonly ip: string;
+    readonly path: string;
+    readonly status: number;
+    readonly detail: string;
+  }) => void;
 }
 
 function sendRateLimited(
@@ -159,13 +167,21 @@ export async function handleMultiplayerRoute(
 ): Promise<boolean> {
   const method = req.method ?? 'GET';
   const pathname = url.pathname;
-  const { store, mpStore, hub, hasAdminToken, sendJson, readJsonBody, parseSummary, checkAdminAuth, authGuard, clientIp } =
+  const { store, mpStore, hub, hasAdminToken, sendJson, readJsonBody, parseSummary, checkAdminAuth, authGuard, clientIp, recordAlert } =
     deps;
 
   // --- Auth (painless username + password, no external OAuth) ---
   if (method === 'POST' && pathname === '/api/auth/register') {
-    const registerLimit = authGuard.checkRegister(clientIp(req));
+    const ip = clientIp(req);
+    const registerLimit = authGuard.checkRegister(ip);
     if (!registerLimit.allowed) {
+      recordAlert?.({
+        kind: 'auth_rate_limit',
+        ip,
+        path: pathname,
+        status: 429,
+        detail: `register rate limit (retry ${registerLimit.retryAfterSec}s)`,
+      });
       sendRateLimited(res, sendJson, registerLimit);
       return true;
     }
@@ -230,8 +246,16 @@ export async function handleMultiplayerRoute(
       sendJson(res, 400, { ok: false, error: p.error });
       return true;
     }
-    const loginLimit = authGuard.checkLogin(clientIp(req), u.lower);
+    const ip = clientIp(req);
+    const loginLimit = authGuard.checkLogin(ip, u.lower);
     if (!loginLimit.allowed) {
+      recordAlert?.({
+        kind: 'auth_rate_limit',
+        ip,
+        path: pathname,
+        status: 429,
+        detail: `login blocked for "${u.lower}" (retry ${loginLimit.retryAfterSec}s)`,
+      });
       sendRateLimited(res, sendJson, loginLimit);
       return true;
     }
@@ -382,7 +406,34 @@ export async function handleMultiplayerRoute(
       sendJson(res, 400, { ok: false, error: 'EMPTY_MESSAGE' });
       return true;
     }
+    if (mpStore.getActiveChatMute) {
+      const mute = await mpStore.getActiveChatMute(sessionId);
+      if (mute) {
+        recordAlert?.({
+          kind: 'chat_muted',
+          ip: clientIp(req),
+          path: pathname,
+          status: 403,
+          detail: `muted session ${sessionId.slice(0, 8)} until ${mute.mutedUntil}${mute.reason ? ` (${mute.reason})` : ''}`,
+        });
+        sendJson(res, 403, {
+          ok: false,
+          error: 'CHAT_MUTED',
+          mutedUntil: mute.mutedUntil,
+          reason: mute.reason,
+          message: mute.reason ? `Чат заблокирован: ${mute.reason}` : 'Отправка сообщений временно ограничена администратором.',
+        });
+        return true;
+      }
+    }
     if (!checkChatRateLimit(sessionId)) {
+      recordAlert?.({
+        kind: 'chat_rate_limit',
+        ip: clientIp(req),
+        path: pathname,
+        status: 429,
+        detail: `chat flood from session ${sessionId.slice(0, 8)}`,
+      });
       sendJson(res, 429, {
         ok: false,
         error: 'RATE_LIMITED',

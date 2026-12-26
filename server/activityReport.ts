@@ -2,7 +2,9 @@
  * Builds the JSON payload for GET /api/admin/activity: live connections, online players,
  * recent connection events and a persisted minute/hour timeline for the dashboard charts.
  */
+import type { Pool } from 'pg';
 import type {
+  ActivityAlertEvent,
   ActivityEvent,
   ActivityMonitor,
   ActivityTimelinePoint,
@@ -11,6 +13,8 @@ import type {
 import type { ActivityRepository, ActivitySessionSummary } from './activityRepository';
 import type { MultiplayerHub } from './multiplayerHub';
 import type { OnlinePlayerPresence } from './multiplayerTypes';
+import { collectServerHealthMetrics, type ServerHealthMetrics } from './serverMetrics';
+import type { SessionStore } from './types';
 
 export interface ActivitySseStats {
   readonly total: number;
@@ -24,8 +28,10 @@ export interface ActivityLiveView {
   readonly apiRequestsLastMinute: number;
   readonly pageViewsLastMinute: number;
   readonly errorsLast15m: number;
+  readonly alertsLast15m: number;
   readonly topVisitors: readonly ActivityVisitorSummary[];
   readonly recentEvents: readonly ActivityEvent[];
+  readonly recentAlerts: readonly ActivityAlertEvent[];
 }
 
 export interface ActivityResponse {
@@ -35,6 +41,7 @@ export interface ActivityResponse {
   readonly live: ActivityLiveView;
   readonly timeline: readonly ActivityTimelinePoint[];
   readonly summary: ActivitySessionSummary | null;
+  readonly system: ServerHealthMetrics;
 }
 
 const ALLOWED_WINDOWS = [60, 360, 1440, 10080];
@@ -89,10 +96,12 @@ export async function buildActivityResponse(input: {
   readonly monitor: ActivityMonitor;
   readonly repository?: ActivityRepository | null;
   readonly hub: MultiplayerHub;
+  readonly pool?: Pool | null;
+  readonly store?: SessionStore;
   readonly windowMinutes: number;
   readonly stepMinutes: number;
 }): Promise<ActivityResponse> {
-  const { monitor, repository = null, hub, windowMinutes, stepMinutes } = input;
+  const { monitor, repository = null, hub, pool = null, store, windowMinutes, stepMinutes } = input;
   const nowMs = Date.now();
   // Polling the dashboard is also a free chance to refresh live peaks (the index timer samples every 10s).
   monitor.setGauges(hub.getOnlinePlayers().length, hub.getSseClientCount());
@@ -100,6 +109,7 @@ export async function buildActivityResponse(input: {
   let timeline: ActivityTimelinePoint[];
   let summary: ActivitySessionSummary | null = null;
 
+  const systemPromise = collectServerHealthMetrics(pool, store);
   if (repository) {
     // Persist the latest in-memory minutes first so the DB query includes the current minute.
     await repository.persist(monitor.getSampleRows(5));
@@ -108,6 +118,7 @@ export async function buildActivityResponse(input: {
   } else {
     timeline = monitor.getLocalTimeline(windowMinutes, stepMinutes);
   }
+  const system = await systemPromise;
 
   return {
     generatedAt: new Date(nowMs).toISOString(),
@@ -120,10 +131,13 @@ export async function buildActivityResponse(input: {
       apiRequestsLastMinute: snapshot.apiRequestsLastMinute,
       pageViewsLastMinute: snapshot.pageViewsLastMinute,
       errorsLast15m: snapshot.errorsLast15m,
+      alertsLast15m: snapshot.alertsLast15m,
       topVisitors: snapshot.topVisitors,
       recentEvents: snapshot.recentEvents,
+      recentAlerts: snapshot.recentAlerts,
     },
     timeline: fillTimelineGaps(timeline, windowMinutes, stepMinutes, nowMs),
     summary,
+    system,
   };
 }

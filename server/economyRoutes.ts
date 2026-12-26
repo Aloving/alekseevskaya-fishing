@@ -34,6 +34,7 @@ export interface EconomyRouteDeps {
   readonly mpStore: MultiplayerStore;
   readonly sendJson: (res: ServerResponse, status: number, payload: unknown) => void;
   readonly readJsonBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
+  readonly onCatchRateLimited?: (req: IncomingMessage, sessionId: string) => void;
 }
 
 function safeTokenEqual(a: string, b: string): boolean {
@@ -454,6 +455,7 @@ export async function handleEconomyRoute(
 
   if (action === 'catch') {
     if (!checkCatchRateLimit(sessionId)) {
+      deps.onCatchRateLimited?.(req, sessionId);
       sendJson(res, 429, { ok: false, error: 'CATCH_RATE_LIMITED' });
       return true;
     }

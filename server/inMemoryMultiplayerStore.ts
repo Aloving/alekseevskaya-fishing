@@ -6,11 +6,13 @@ import type {
   AccountProfile,
   AuthResult,
   ChatMessageRecord,
+  ChatMuteRecord,
   LeaderboardCatchRow,
   LeaderboardResponse,
   MultiplayerStore,
   NetworkEventRecord,
   PoolOutcomeInput,
+  SessionDeleteResult,
   SpeciesRecordRow,
   TopAnglerRow,
   WaterbodyAdminReport,
@@ -42,6 +44,7 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
   private readonly accountsByLower = new Map<string, StoredAccount>();
   private readonly tokens = new Map<string, { sessionId: string; accountId: string }>();
   private readonly chat: ChatMessageRecord[] = [];
+  private readonly mutes = new Map<string, ChatMuteRecord>();
   private readonly events: NetworkEventRecord[] = [];
   private readonly pools = new Map<string, WaterbodyPoolRecord>();
   private readonly catchLog: WaterbodyCatchLogEntry[] = [];
@@ -374,5 +377,79 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
       speciesRecords,
       topAnglers,
     };
+  }
+
+  async deleteChatMessage(id: number): Promise<boolean> {
+    const idx = this.chat.findIndex((m) => m.id === id);
+    if (idx < 0) return false;
+    this.chat.splice(idx, 1);
+    return true;
+  }
+
+  async getActiveChatMute(sessionId: string): Promise<ChatMuteRecord | null> {
+    const mute = this.mutes.get(sessionId);
+    if (!mute) return null;
+    if (Date.parse(mute.mutedUntil) <= Date.now()) {
+      this.mutes.delete(sessionId);
+      return null;
+    }
+    return mute;
+  }
+
+  async listActiveChatMutes(): Promise<ChatMuteRecord[]> {
+    const now = Date.now();
+    const active: ChatMuteRecord[] = [];
+    for (const [sid, m] of this.mutes) {
+      if (Date.parse(m.mutedUntil) <= now) this.mutes.delete(sid);
+      else active.push(m);
+    }
+    return active.sort((a, b) => Date.parse(b.mutedUntil) - Date.parse(a.mutedUntil));
+  }
+
+  async muteChatSession(input: {
+    sessionId: string;
+    playerName?: string;
+    minutes: number;
+    reason?: string;
+  }): Promise<ChatMuteRecord> {
+    const now = Date.now();
+    const mins = Math.max(1, Math.min(43_200, Math.round(input.minutes)));
+    const rec: ChatMuteRecord = {
+      sessionId: input.sessionId,
+      playerName: (input.playerName ?? '').trim().slice(0, 32),
+      mutedUntil: new Date(now + mins * 60_000).toISOString(),
+      reason: (input.reason ?? '').trim().slice(0, 160),
+      createdAt: new Date(now).toISOString(),
+    };
+    this.mutes.set(input.sessionId, rec);
+    return rec;
+  }
+
+  async unmuteChatSession(sessionId: string): Promise<boolean> {
+    return this.mutes.delete(sessionId);
+  }
+
+  async deleteSessionCascade(sessionId: string, deleteAccount: boolean): Promise<SessionDeleteResult> {
+    this.mutes.delete(sessionId);
+    for (let i = this.chat.length - 1; i >= 0; i -= 1) {
+      if (this.chat[i]?.sessionId === sessionId) this.chat.splice(i, 1);
+    }
+    for (let i = this.events.length - 1; i >= 0; i -= 1) {
+      if (this.events[i]?.sessionId === sessionId) this.events.splice(i, 1);
+    }
+    let deletedAccountId: string | null = null;
+    for (const [tok, info] of this.tokens) {
+      if (info.sessionId === sessionId) this.tokens.delete(tok);
+    }
+    if (deleteAccount) {
+      for (const [lower, acc] of this.accountsByLower) {
+        if (acc.sessionId === sessionId) {
+          this.accountsByLower.delete(lower);
+          deletedAccountId = acc.accountId;
+          break;
+        }
+      }
+    }
+    return { deletedSession: true, deletedAccountId };
   }
 }

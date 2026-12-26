@@ -142,8 +142,20 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
         </div>
       </div>
       <div class="card">
-        <h2><span>Сводка</span><span class="mono">PostgreSQL</span></h2>
+        <h2><span>Сводка и здоровье сервера</span><span class="mono" id="sysHealthHint">PostgreSQL</span></h2>
         <div class="summary-list" id="summaryBox"></div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 16px;">
+      <h2><span>🛡️ Ошибки 5xx и срабатывания защиты (429 / 401 / муты)</span><span class="mono" id="alertsHint"></span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Время</th><th>Тип</th><th>IP</th><th>Маршрут</th><th>Статус</th><th>Детали</th></tr>
+          </thead>
+          <tbody id="alertsBody"></tbody>
+        </table>
       </div>
     </section>
 
@@ -349,20 +361,59 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
         peakOnline = Math.max(peakOnline, Number(p.onlinePeak) || 0);
         peakSse = Math.max(peakSse, Number(p.ssePeak) || 0);
       }
+      const sys = data.system || null;
+      const db = sys && sys.db ? sys.db : null;
+      const poolText = db && db.poolTotal !== null
+        ? db.poolTotal + ' / ' + db.poolMax + ' (idle ' + db.poolIdle + ', wait ' + db.poolWaiting + ')'
+        : '—';
+      const memText = sys && sys.memory
+        ? sys.memory.rssMb + ' МБ RSS · ' + sys.memory.heapUsedMb + '/' + sys.memory.heapTotalMb + ' МБ heap'
+        : '—';
+      const dbText = db
+        ? (db.ok ? 'OK (' + (db.latencyMs !== null ? db.latencyMs + ' мс' : '—') + ')' : 'ОШИБКА')
+        : '—';
+      $('sysHealthHint').textContent = sys ? (sys.nodeVersion + ' · uptime ' + fmtDurationMs(sys.uptimeSec * 1000)) : 'PostgreSQL';
+
       const rows = [
+        ['PostgreSQL SELECT 1', dbText],
+        ['Пул соединений PG', poolText],
+        ['Память процесса', memText],
+        ['Алерты защиты / 5xx (15м)', fmtNum(data.live.alertsLast15m || 0)],
         ['Всего сессий в БД', summary ? fmtNum(summary.totalSessions) : '—'],
         ['Активны за 24ч (БД)', summary ? fmtNum(summary.activeLast24h) : '—'],
         ['Новых сессий за 24ч', summary ? fmtNum(summary.newLast24h) : '—'],
-        ['Пик онлайна за окно', fmtNum(peakOnline)],
-        ['Пик SSE за окно', fmtNum(peakSse)],
-        ['API-запросов за окно', fmtNum(api)],
-        ['Открытий страницы за окно', fmtNum(pages)],
-        ['SSE-подключений за окно', fmtNum(sseConnects)],
+        ['Пик онлайна / SSE за окно', fmtNum(peakOnline) + ' / ' + fmtNum(peakSse)],
+        ['API / Страницы / SSE', fmtNum(api) + ' / ' + fmtNum(pages) + ' / ' + fmtNum(sseConnects)],
         ['Ошибок 4xx–5xx за окно', fmtNum(errors)],
       ];
       $('summaryBox').innerHTML = rows.map(function (r) {
         return '<div class="summary-row"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
       }).join('');
+    }
+
+    function alertKindBadge(kind) {
+      if (kind === 'server_error') return '<span class="badge" style="background:rgba(248,113,113,0.2);color:#fecaca;border:1px solid rgba(248,113,113,0.45);">🔥 5xx</span>';
+      if (kind === 'auth_rate_limit') return '<span class="badge badge-funnel">🔒 Брутфорс / 429</span>';
+      if (kind === 'admin_auth_fail') return '<span class="badge badge-funnel">🚨 Админ 401</span>';
+      if (kind === 'chat_rate_limit') return '<span class="badge badge-src">💬 Флуд чата</span>';
+      if (kind === 'catch_rate_limit') return '<span class="badge badge-src">🐟 Лимит улова</span>';
+      if (kind === 'chat_muted') return '<span class="badge badge-local">🔇 Мут чата</span>';
+      return '<span class="badge badge-local">' + esc(kind) + '</span>';
+    }
+
+    function renderAlerts(data) {
+      const list = data.live.recentAlerts || [];
+      $('alertsHint').textContent = list.length ? 'последние ' + list.length : 'чисто';
+      $('alertsBody').innerHTML = list.length ? list.map(function (a) {
+        return '<tr>' +
+          '<td class="mono" title="' + esc(a.at) + '">' + esc(fmtClock(a.at)) + '</td>' +
+          '<td>' + alertKindBadge(a.kind) + '</td>' +
+          '<td class="mono">' + esc(a.ip) + '</td>' +
+          '<td class="mono" style="color:var(--text)">' + esc(a.path) + '</td>' +
+          '<td class="danger"><b>' + esc(a.status) + '</b></td>' +
+          '<td style="white-space:normal;max-width:420px;">' + esc(a.detail) + '</td>' +
+          '</tr>';
+      }).join('') : '<tr><td colspan="6" class="empty">Ошибок 5xx и срабатываний защиты не зафиксировано.</td></tr>';
     }
 
     function renderEvents(data) {
@@ -413,6 +464,7 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
       $('httpHint').textContent = stepLbl;
       renderOnlinePlayers(data);
       renderSummary(data);
+      renderAlerts(data);
       renderEvents(data);
       renderVisitors(data);
     }
