@@ -6,7 +6,7 @@
  * - DELETE /api/admin/updates/:id (admin delete)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { MultiplayerStore } from './multiplayerTypes';
+import { type AdminAuthChecker, sendAdminUnauthorized } from './adminAuth';
 import {
   VALID_UPDATE_CATEGORIES,
   type PatchPlayerUpdateInput,
@@ -27,36 +27,9 @@ function invalidateUpdatesCache(store: UpdatesStore): void {
 
 export interface UpdatesRouteDeps {
   readonly updatesStore: UpdatesStore;
-  readonly mpStore: MultiplayerStore;
   readonly sendJson: (res: ServerResponse, status: number, payload: unknown) => void;
   readonly readJsonBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
-  readonly checkAdminAuth: (req: IncomingMessage, url: URL) => boolean;
-}
-
-function extractBearer(req: IncomingMessage): string {
-  const auth = req.headers['authorization'];
-  if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
-    return auth.slice(7).trim();
-  }
-  return '';
-}
-
-async function authorizeAdmin(
-  req: IncomingMessage,
-  url: URL,
-  deps: UpdatesRouteDeps,
-): Promise<{ ok: true; author: string } | { ok: false }> {
-  if (deps.checkAdminAuth(req, url)) {
-    return { ok: true, author: 'Администрация' };
-  }
-  const bearer = extractBearer(req);
-  if (bearer) {
-    const verified = await deps.mpStore.verifyAuthToken(bearer);
-    if (verified?.account.isAdmin) {
-      return { ok: true, author: verified.account.username };
-    }
-  }
-  return { ok: false };
+  readonly checkAdminAuth: AdminAuthChecker;
 }
 
 function sanitizeLine(raw: unknown, maxLen: number): string {
@@ -116,9 +89,9 @@ export async function handleUpdatesRoute(
   }
 
   if (method === 'GET' && pathname === '/api/admin/updates') {
-    const auth = await authorizeAdmin(req, url, deps);
+    const auth = await deps.checkAdminAuth(req);
     if (!auth.ok) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const updates = await updatesStore.list(100);
@@ -127,9 +100,9 @@ export async function handleUpdatesRoute(
   }
 
   if (method === 'POST' && pathname === '/api/admin/updates') {
-    const auth = await authorizeAdmin(req, url, deps);
+    const auth = await deps.checkAdminAuth(req);
     if (!auth.ok) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const body = await readJsonBody(req);
@@ -159,9 +132,9 @@ export async function handleUpdatesRoute(
 
   const itemMatch = /^\/api\/admin\/updates\/(\d+)$/.exec(pathname);
   if (itemMatch && (method === 'PATCH' || method === 'DELETE')) {
-    const auth = await authorizeAdmin(req, url, deps);
+    const auth = await deps.checkAdminAuth(req);
     if (!auth.ok) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const id = Number(itemMatch[1]);

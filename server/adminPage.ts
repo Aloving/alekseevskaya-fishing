@@ -102,13 +102,22 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
           <input type="checkbox" id="autoRefresh" checked /> Авто (15с)
         </label>
         <button class="primary" id="refreshBtn">Обновить</button>
+        <button type="button" id="logoutBtn" style="display:none;">Выйти</button>
       </div>
     </header>
 
-    <div class="card auth-box" id="authBox">
-      <span style="font-size:13px;">🔐 Требуется ADMIN_TOKEN:</span>
-      <input type="password" id="tokenInput" placeholder="Введите токен администратора" style="min-width:240px;" />
-      <button class="primary" id="tokenSaveBtn">Войти</button>
+    <div class="card auth-box" id="authBox" style="flex-direction:column;align-items:stretch;gap:10px;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <span style="font-size:13px;min-width:175px;">🔐 Вход по ADMIN_TOKEN:</span>
+        <input type="password" id="tokenInput" placeholder="Введите ADMIN_TOKEN" style="min-width:240px;flex:1;max-width:360px;" autocomplete="off" />
+        <button type="button" class="primary" id="tokenSaveBtn">Войти по токену</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px dashed var(--border);padding-top:10px;">
+        <span style="font-size:13px;min-width:175px;">👤 Или админ-аккаунт:</span>
+        <input type="text" id="adminUserInput" placeholder="Логин (ADMIN_USERNAME)" style="min-width:160px;" autocomplete="username" />
+        <input type="password" id="adminPassInput" placeholder="Пароль" style="min-width:160px;" autocomplete="current-password" />
+        <button type="button" id="accountLoginBtn">Войти по аккаунту</button>
+      </div>
     </div>
 
     <div class="err" id="errBox"></div>
@@ -291,8 +300,65 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—';
     const isOnline = (iso) => iso && (Date.now() - new Date(iso).getTime()) < 15 * 60 * 1000;
 
-    let token = sessionStorage.getItem('af_admin_token') || '';
-    if (REQUIRES_TOKEN && !token) $('authBox').classList.add('visible');
+    const TOKEN_KEY = 'af_admin_token';
+    const BEARER_KEY = 'af_admin_bearer';
+    const GAME_SESSION_KEY = 'alekseevskaya_fishing_session_v1';
+
+    function readGameAdminBearer() {
+      try {
+        const raw = localStorage.getItem(GAME_SESSION_KEY);
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.isAdmin && typeof parsed.authToken === 'string' && parsed.authToken.trim()) {
+          return parsed.authToken.trim();
+        }
+      } catch {}
+      return '';
+    }
+
+    let token = sessionStorage.getItem(TOKEN_KEY) || '';
+    let bearerToken = sessionStorage.getItem(BEARER_KEY) || '';
+    let bearerFromGame = false;
+    if (!token && !bearerToken) {
+      const gameBearer = readGameAdminBearer();
+      if (gameBearer) {
+        bearerToken = gameBearer;
+        bearerFromGame = true;
+      }
+    }
+    let authOk = !REQUIRES_TOKEN;
+
+    function hasAdminAuth() {
+      return !REQUIRES_TOKEN || Boolean(token || bearerToken);
+    }
+
+    function adminHeaders(extra) {
+      const h = Object.assign({}, extra || {});
+      if (token) h['x-admin-token'] = token;
+      else if (bearerToken) h['Authorization'] = 'Bearer ' + bearerToken;
+      return h;
+    }
+
+    function syncAuthUi() {
+      $('authBox').classList.toggle('visible', REQUIRES_TOKEN && !authOk);
+      $('logoutBtn').style.display = (REQUIRES_TOKEN && authOk) ? '' : 'none';
+    }
+
+    async function handleUnauthorized(res) {
+      authOk = false;
+      if (bearerFromGame) {
+        bearerToken = '';
+        bearerFromGame = false;
+      }
+      syncAuthUi();
+      const body = await res.json().catch(() => ({}));
+      if (body && body.error === 'ADMIN_LOCKED') {
+        showError('Слишком много неверных попыток — доступ с этого IP временно заблокирован на ' + (body.retryAfterSec || 60) + ' с.');
+      } else {
+        showError('Нет доступа: введите корректный ADMIN_TOKEN или войдите под админ-аккаунтом.');
+      }
+      $('statusLine').textContent = '🔐 Требуется вход администратора';
+    }
 
     function showError(msg) {
       const box = $('errBox');
@@ -302,6 +368,11 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     }
 
     async function loadStats() {
+      if (!hasAdminAuth()) {
+        syncAuthUi();
+        $('statusLine').textContent = '🔐 Требуется вход администратора (ADMIN_TOKEN или админ-аккаунт)';
+        return false;
+      }
       const params = new URLSearchParams({
         sort: $('sortSelect').value,
         limit: '120',
@@ -309,24 +380,32 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       const q = $('searchInput').value.trim();
       if (q) params.set('search', q);
 
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
-
       try {
-        const res = await fetch('/api/admin/stats?' + params.toString(), { headers });
+        const res = await fetch('/api/admin/stats?' + params.toString(), { headers: adminHeaders() });
         if (res.status === 401) {
-          $('authBox').classList.add('visible');
-          showError('Нет доступа: укажите корректный ADMIN_TOKEN.');
-          return;
+          await handleUnauthorized(res);
+          return false;
         }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        $('authBox').classList.remove('visible');
+        authOk = true;
+        syncAuthUi();
         showError('');
         renderDashboard(data);
+        return true;
       } catch (err) {
         showError('Не удалось загрузить статистику: ' + (err && err.message ? err.message : err));
+        return false;
       }
+    }
+
+    async function loadAll(includeUpdates) {
+      const ok = await loadStats();
+      if (!ok) return;
+      loadEcosystem();
+      loadHotspots();
+      loadChatMod();
+      if (includeUpdates) loadUpdates();
     }
 
     function renderDashboard(data) {
@@ -400,21 +479,76 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
         : '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:24px;">Сессий пока нет — откройте игру в браузере, и первая запись появится здесь автоматически.</td></tr>';
     }
 
-    $('refreshBtn').onclick = loadStats;
-    $('sortSelect').onchange = loadStats;
+    $('refreshBtn').onclick = () => loadAll(true);
+    $('sortSelect').onchange = () => { if (authOk) loadStats(); };
     let searchTimer = null;
     $('searchInput').oninput = () => {
+      if (!authOk) return;
       clearTimeout(searchTimer);
       searchTimer = setTimeout(loadStats, 260);
     };
     $('tokenSaveBtn').onclick = () => {
-      token = $('tokenInput').value.trim();
-      sessionStorage.setItem('af_admin_token', token);
-      loadStats();
-      loadEcosystem();
-      loadHotspots();
-      loadUpdates();
-      loadChatMod();
+      const val = $('tokenInput').value.trim();
+      if (!val) { showError('Введите ADMIN_TOKEN.'); return; }
+      token = val;
+      bearerToken = '';
+      bearerFromGame = false;
+      sessionStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.removeItem(BEARER_KEY);
+      loadAll(true);
+    };
+    $('tokenInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') $('tokenSaveBtn').click();
+    });
+    async function loginByAccount() {
+      const username = $('adminUserInput').value.trim();
+      const password = $('adminPassInput').value;
+      if (!username || !password) {
+        showError('Введите логин и пароль админ-аккаунта.');
+        return;
+      }
+      showError('');
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          showError('Ошибка входа: ' + (data.error || ('HTTP ' + res.status)));
+          return;
+        }
+        if (!data.account || !data.account.isAdmin || !data.authToken) {
+          showError('У этого аккаунта нет прав администратора.');
+          return;
+        }
+        token = '';
+        bearerToken = data.authToken;
+        bearerFromGame = false;
+        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.setItem(BEARER_KEY, bearerToken);
+        $('adminPassInput').value = '';
+        loadAll(true);
+      } catch (err) {
+        showError('Ошибка сети при входе: ' + (err && err.message ? err.message : err));
+      }
+    }
+    $('accountLoginBtn').onclick = loginByAccount;
+    $('adminPassInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loginByAccount();
+    });
+    $('logoutBtn').onclick = () => {
+      token = '';
+      bearerToken = '';
+      bearerFromGame = false;
+      authOk = !REQUIRES_TOKEN;
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(BEARER_KEY);
+      $('tokenInput').value = '';
+      showError('');
+      syncAuthUi();
+      $('statusLine').textContent = '🔐 Вы вышли из админ-панели';
     };
 
     const UPD_CAT_LABELS = {
@@ -438,10 +572,10 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     }
 
     async function loadUpdates() {
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
+      if (!hasAdminAuth()) return;
       try {
-        const res = await fetch('/api/admin/updates', { headers });
+        const res = await fetch('/api/admin/updates', { headers: adminHeaders() });
+        if (res.status === 401) { await handleUnauthorized(res); return; }
         if (!res.ok) return;
         const data = await res.json();
         cachedUpdates = data.updates || [];
@@ -486,8 +620,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
         pinned: $('updPinned').checked,
         body: $('updBody').value.trim(),
       };
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers['x-admin-token'] = token;
+      const headers = adminHeaders({ 'Content-Type': 'application/json' });
       $('updStatus').textContent = 'Сохранение...';
       try {
         const res = await fetch(editId ? '/api/admin/updates/' + encodeURIComponent(editId) : '/api/admin/updates', {
@@ -534,10 +667,8 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
         const id = Number(pinBtn.getAttribute('data-upd-pin'));
         const item = cachedUpdates.find((u) => u.id === id);
         if (!item) return;
-        const headers = { 'Content-Type': 'application/json' };
-        if (token) headers['x-admin-token'] = token;
         const res = await fetch('/api/admin/updates/' + id, {
-          method: 'PATCH', headers, body: JSON.stringify({ pinned: !item.pinned }),
+          method: 'PATCH', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ pinned: !item.pinned }),
         });
         if (res.ok) await loadUpdates();
         return;
@@ -546,9 +677,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       if (delBtn) {
         const id = Number(delBtn.getAttribute('data-upd-del'));
         if (!confirm('Удалить эту запись с доски обновлений?')) return;
-        const headers = {};
-        if (token) headers['x-admin-token'] = token;
-        const res = await fetch('/api/admin/updates/' + id, { method: 'DELETE', headers });
+        const res = await fetch('/api/admin/updates/' + id, { method: 'DELETE', headers: adminHeaders() });
         if (res.ok) {
           if ($('updEditId').value === String(id)) resetUpdateForm();
           await loadUpdates();
@@ -557,10 +686,10 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     });
 
     async function loadEcosystem() {
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
+      if (!hasAdminAuth()) return;
       try {
-        const res = await fetch('/api/admin/ecosystem', { headers });
+        const res = await fetch('/api/admin/ecosystem', { headers: adminHeaders() });
+        if (res.status === 401) { await handleUnauthorized(res); return; }
         if (!res.ok) return;
         const data = await res.json();
         renderEcosystem(data);
@@ -570,11 +699,11 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     }
 
     async function tickEco(days) {
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers['x-admin-token'] = token;
+      if (!hasAdminAuth()) { syncAuthUi(); return; }
       const res = await fetch('/api/admin/ecosystem/tick', {
-        method: 'POST', headers, body: JSON.stringify({ days }),
+        method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ days }),
       });
+      if (res.status === 401) { await handleUnauthorized(res); return; }
       if (res.ok) {
         renderEcosystem(await res.json());
         loadHotspots();
@@ -582,11 +711,11 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     }
 
     async function resetPool(wbId) {
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
+      if (!hasAdminAuth()) { syncAuthUi(); return; }
       const res = await fetch('/api/admin/ecosystem/' + encodeURIComponent(wbId) + '/reset', {
-        method: 'POST', headers,
+        method: 'POST', headers: adminHeaders(),
       });
+      if (res.status === 401) { await handleUnauthorized(res); return; }
       if (res.ok) {
         renderEcosystem(await res.json());
         loadHotspots();
@@ -659,10 +788,10 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     }
 
     async function loadChatMod() {
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
+      if (!hasAdminAuth()) return;
       try {
-        const res = await fetch('/api/admin/chat?limit=60', { headers });
+        const res = await fetch('/api/admin/chat?limit=60', { headers: adminHeaders() });
+        if (res.status === 401) { await handleUnauthorized(res); return; }
         if (!res.ok) return;
         const data = await res.json();
         const mutes = data.mutes || [];
@@ -699,11 +828,10 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       const minutes = Number(minsRaw);
       if (!Number.isFinite(minutes) || minutes < 1) { alert('Укажите число минут >= 1.'); return; }
       const reason = prompt('Причина мута (необязательно):', '') || '';
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers['x-admin-token'] = token;
       const res = await fetch('/api/admin/mute', {
-        method: 'POST', headers, body: JSON.stringify({ sessionId: sid, playerName: name, minutes, reason }),
+        method: 'POST', headers: adminHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ sessionId: sid, playerName: name, minutes, reason }),
       });
+      if (res.status === 401) { await handleUnauthorized(res); return; }
       if (!res.ok) { showError('Не удалось выдать мут (HTTP ' + res.status + ')'); return; }
       loadChatMod();
     }
@@ -712,9 +840,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     $('mutesList').addEventListener('click', async (e) => {
       const btn = e.target.closest('button[data-unmute-sid]');
       if (!btn) return;
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
-      await fetch('/api/admin/mute/' + encodeURIComponent(btn.getAttribute('data-unmute-sid')), { method: 'DELETE', headers });
+      await fetch('/api/admin/mute/' + encodeURIComponent(btn.getAttribute('data-unmute-sid')), { method: 'DELETE', headers: adminHeaders() });
       loadChatMod();
     });
     $('chatModBody').addEventListener('click', async (e) => {
@@ -722,9 +848,7 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
       if (delBtn) {
         const id = delBtn.getAttribute('data-del-chat');
         if (!confirm('Удалить сообщение #' + id + ' из чата?')) return;
-        const headers = {};
-        if (token) headers['x-admin-token'] = token;
-        await fetch('/api/admin/chat/' + encodeURIComponent(id), { method: 'DELETE', headers });
+        await fetch('/api/admin/chat/' + encodeURIComponent(id), { method: 'DELETE', headers: adminHeaders() });
         loadChatMod();
         return;
       }
@@ -746,9 +870,8 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
         ? 'Удалить сессию, чат и зарегистрированный аккаунт «' + name + '» (' + sid.slice(0, 8) + ')? Действие необратимо.'
         : 'Удалить гостевую сессию и её сообщения «' + name + '» (' + sid.slice(0, 8) + ')?';
       if (!confirm(msg)) return;
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
-      const res = await fetch('/api/admin/sessions/' + encodeURIComponent(sid) + '?deleteAccount=true', { method: 'DELETE', headers });
+      const res = await fetch('/api/admin/sessions/' + encodeURIComponent(sid) + '?deleteAccount=true', { method: 'DELETE', headers: adminHeaders() });
+      if (res.status === 401) { await handleUnauthorized(res); return; }
       if (!res.ok) { showError('Не удалось удалить сессию (HTTP ' + res.status + ')'); return; }
       loadStats();
       loadChatMod();
@@ -761,12 +884,17 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
 
     ${renderAdminHotspotsScript()}
 
-    loadStats();
-    loadEcosystem();
-    loadHotspots();
-    loadUpdates();
-    loadChatMod();
-    setInterval(() => { if ($('autoRefresh').checked) { loadStats(); loadEcosystem(); loadHotspots(); loadChatMod(); } }, 15000);
+    syncAuthUi();
+    if (hasAdminAuth()) {
+      loadAll(true);
+    } else {
+      $('statusLine').textContent = '🔐 Требуется вход администратора (ADMIN_TOKEN или админ-аккаунт)';
+    }
+    setInterval(() => {
+      if ($('autoRefresh').checked && (!REQUIRES_TOKEN || authOk)) {
+        loadAll(false);
+      }
+    }, 15000);
   </script>
 </body>
 </html>`;

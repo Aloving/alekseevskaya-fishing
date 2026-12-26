@@ -4,6 +4,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ActivityAlertKind } from './activityMonitor';
+import { type AdminAuthChecker, sendAdminUnauthorized } from './adminAuth';
 import { buildAdminHotspotsReport } from './adminHotspots';
 import { hashPasswordAsync, validatePassword, validateUsername } from './authCrypto';
 import type { AuthRateGuard } from './authRateGuard';
@@ -105,7 +106,8 @@ export interface MultiplayerRouteDeps {
   readonly sendJson: (res: ServerResponse, status: number, payload: unknown) => void;
   readonly readJsonBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
   readonly parseSummary: (raw: unknown) => SessionProgressSummary | null;
-  readonly checkAdminAuth: (req: IncomingMessage, url: URL) => boolean;
+  readonly checkAdminAuth: AdminAuthChecker;
+  readonly checkAdminTokenAuth: AdminAuthChecker;
   readonly authGuard: AuthRateGuard;
   readonly clientIp: (req: IncomingMessage) => string;
   readonly recordAlert?: (input: {
@@ -570,8 +572,9 @@ export async function handleMultiplayerRoute(
       sendJson(res, 403, { ok: false, error: 'ADMIN_TOKEN_NOT_CONFIGURED' });
       return true;
     }
-    if (!checkAdminAuth(req, url)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await deps.checkAdminTokenAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const sessionId = decodeURIComponent(grantMatch[1] ?? '');
@@ -619,8 +622,9 @@ export async function handleMultiplayerRoute(
 
   // --- Admin Ecosystem Analytics & Simulator ---
   if (method === 'GET' && pathname === '/api/admin/ecosystem') {
-    if (!checkAdminAuth(req, url)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const report = await mpStore.getAdminEcosystemReport();
@@ -629,8 +633,9 @@ export async function handleMultiplayerRoute(
   }
 
   if (method === 'GET' && pathname === '/api/admin/hotspots') {
-    if (!checkAdminAuth(req, url)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const ecoReport = await mpStore.getAdminEcosystemReport();
@@ -640,8 +645,9 @@ export async function handleMultiplayerRoute(
   }
 
   if (method === 'POST' && pathname === '/api/admin/ecosystem/tick') {
-    if (!checkAdminAuth(req, url)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const body = await readJsonBody(req);
@@ -658,8 +664,9 @@ export async function handleMultiplayerRoute(
 
   const resetMatch = /^\/api\/admin\/ecosystem\/([^/]+)\/reset$/.exec(pathname);
   if (method === 'POST' && resetMatch) {
-    if (!checkAdminAuth(req, url)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const wbId = decodeURIComponent(resetMatch[1] ?? '');

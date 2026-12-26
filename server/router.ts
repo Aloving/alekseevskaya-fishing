@@ -2,13 +2,13 @@
  * HTTP router for Alekseevskaya Fishing session API, /admin dashboard, and optional static dist/ hosting.
  * Framework-free Node HTTP handler for minimal footprint and direct unit testing.
  */
-import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Pool } from 'pg';
 import { ActivityMonitor } from './activityMonitor';
 import { renderActivityDashboardHtml } from './activityPage';
 import { buildActivityResponse, parseActivityWindow } from './activityReport';
 import type { ActivityRepository } from './activityRepository';
+import { createAdminAuthorizer, sendAdminUnauthorized } from './adminAuth';
 import { handleAdminModerationRoute } from './adminModerationRoutes';
 import { renderAdminDashboardHtml } from './adminPage';
 import { AuthRateGuard, createDisabledAuthRateGuard } from './authRateGuard';
@@ -18,7 +18,6 @@ import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
 import { MultiplayerHub } from './multiplayerHub';
 import { handleMultiplayerRoute } from './multiplayerRoutes';
 import type { MultiplayerStore } from './multiplayerTypes';
-import { RateLimiter } from './rateLimiter';
 import { ADMIN_CSP, applyCors, applySecurityHeaders, parseCorsOrigins } from './securityHeaders';
 import { acceptsGzip, gzipAsync, StaticFileCache } from './staticCache';
 import { handleUpdatesRoute } from './updatesRoutes';
@@ -70,14 +69,6 @@ function normalizeAdminPath(raw?: string): string | null {
   }
   const withSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   return withSlash.length > 1 ? withSlash.replace(/\/+$/, '') : '/admin';
-}
-
-function safeEqualSecret(provided: string, expected: string): boolean {
-  if (!provided || !expected) return false;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
 }
 
 const GZIP_MIN_BYTES = 1024;
@@ -180,21 +171,6 @@ function extractVisitMeta(req: IncomingMessage, body: Record<string, unknown>) {
   };
 }
 
-function checkAdminAuth(
-  req: IncomingMessage,
-  adminToken?: string,
-  failClosed = false,
-): boolean {
-  if (!adminToken) return !failClosed;
-  const headerToken = req.headers['x-admin-token'];
-  if (typeof headerToken === 'string' && safeEqualSecret(headerToken.trim(), adminToken)) return true;
-  const auth = req.headers['authorization'];
-  if (typeof auth === 'string' && auth.startsWith('Bearer ') && safeEqualSecret(auth.slice(7).trim(), adminToken)) {
-    return true;
-  }
-  return false;
-}
-
 export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) {
   const corsOrigins = parseCorsOrigins(opts.corsOrigin ?? '*');
   const adminToken = opts.adminToken?.trim() || undefined;
@@ -211,34 +187,13 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const clientIp = (r: IncomingMessage): string => resolveClientIp(r, trustProxyHops);
   const authGuard =
     opts.authGuard === false ? createDisabledAuthRateGuard() : (opts.authGuard ?? new AuthRateGuard());
-  // Repeated wrong admin tokens from one IP lock admin endpoints for that IP (brute-force guard).
-  const adminFailures = new RateLimiter({ max: 10, windowMs: 15 * 60_000 });
-  const checkAdmin = (r: IncomingMessage): boolean => {
-    const ip = clientIp(r);
-    const reqPath = (r.url ?? '/api/admin').split('?')[0] ?? '/api/admin';
-    if (!adminFailures.peek(ip).allowed) {
-      activity.recordAlert({
-        kind: 'admin_auth_fail',
-        ip,
-        path: reqPath,
-        status: 401,
-        detail: 'admin IP locked after repeated bad tokens',
-      });
-      return false;
-    }
-    const ok = checkAdminAuth(r, adminToken, failClosedAdmin);
-    if (!ok) {
-      adminFailures.hit(ip);
-      activity.recordAlert({
-        kind: 'admin_auth_fail',
-        ip,
-        path: reqPath,
-        status: 401,
-        detail: 'invalid or missing admin token',
-      });
-    }
-    return ok;
-  };
+  const { checkAdmin, checkAdminTokenOnly } = createAdminAuthorizer({
+    adminToken,
+    failClosedAdmin,
+    mpStore,
+    clientIp,
+    recordAlert: (a) => activity.recordAlert(a),
+  });
   hub.startTimers();
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -294,7 +249,8 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         sendJson,
         readJsonBody,
         parseSummary,
-        checkAdminAuth: (r) => checkAdmin(r),
+        checkAdminAuth: checkAdmin,
+        checkAdminTokenAuth: checkAdminTokenOnly,
       });
       if (handledMp) return;
 
@@ -304,26 +260,29 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         hub,
         sendJson,
         readJsonBody,
-        checkAdminAuth: (r) => checkAdmin(r),
+        checkAdminAuth: checkAdmin,
       });
       if (handledModeration) return;
 
       const handledUpdates = await handleUpdatesRoute(req, res, url, {
         updatesStore,
-        mpStore,
         sendJson,
         readJsonBody,
-        checkAdminAuth: (r) => checkAdmin(r),
+        checkAdminAuth: checkAdmin,
       });
       if (handledUpdates) return;
 
-      if (adminPath && method === 'GET' && (pathname === adminPath || pathname === `${adminPath}/`)) {
+      if (adminPath && (method === 'GET' || method === 'HEAD') && (pathname === adminPath || pathname === `${adminPath}/`)) {
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           'X-Robots-Tag': 'noindex, nofollow',
           'Content-Security-Policy': ADMIN_CSP,
         });
+        if (method === 'HEAD') {
+          res.end();
+          return;
+        }
         res.end(
           renderAdminDashboardHtml(Boolean(adminToken) || failClosedAdmin, {
             activityHref: `${adminPath}/activity`,
@@ -334,7 +293,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
 
       if (
         adminPath &&
-        method === 'GET' &&
+        (method === 'GET' || method === 'HEAD') &&
         (pathname === `${adminPath}/activity` || pathname === `${adminPath}/activity/`)
       ) {
         res.writeHead(200, {
@@ -343,6 +302,10 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
           'X-Robots-Tag': 'noindex, nofollow',
           'Content-Security-Policy': ADMIN_CSP,
         });
+        if (method === 'HEAD') {
+          res.end();
+          return;
+        }
         res.end(
           renderActivityDashboardHtml({
             requiresToken: Boolean(adminToken) || failClosedAdmin,
@@ -358,8 +321,9 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
       }
 
       if (method === 'GET' && pathname === '/api/admin/stats') {
-        if (!checkAdmin(req)) {
-          sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+        const auth = await checkAdmin(req);
+        if (!auth.ok) {
+          sendAdminUnauthorized(sendJson, res, auth);
           return;
         }
         const sortParam = url.searchParams.get('sort') as AdminSortField | null;
@@ -376,8 +340,9 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
       }
 
       if (method === 'GET' && pathname === '/api/admin/activity') {
-        if (!checkAdmin(req)) {
-          sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+        const auth = await checkAdmin(req);
+        if (!auth.ok) {
+          sendAdminUnauthorized(sendJson, res, auth);
           return;
         }
         const window = parseActivityWindow(url.searchParams.get('minutes'));

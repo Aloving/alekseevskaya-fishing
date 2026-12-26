@@ -472,10 +472,10 @@ export function renderAdminHotspotsScript(): string {
     }
 
     async function loadHotspots() {
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
+      if (!hasAdminAuth()) return;
       try {
-        const res = await fetch('/api/admin/hotspots', { headers });
+        const res = await fetch('/api/admin/hotspots', { headers: adminHeaders() });
+        if (res.status === 401) { await handleUnauthorized(res); return; }
         if (!res.ok) return;
         hotspotsData = await res.json();
         if (!hotspotsData.locations.some((l) => l.id === selectedWbId) && hotspotsData.locations[0]) {

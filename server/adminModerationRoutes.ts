@@ -3,6 +3,7 @@
  * and cascade session/account deletion (GDPR / PRIVACY.md requests).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { type AdminAuthChecker, sendAdminUnauthorized } from './adminAuth';
 import { InMemorySessionStore } from './inMemorySessionStore';
 import type { MultiplayerHub } from './multiplayerHub';
 import type { MultiplayerStore } from './multiplayerTypes';
@@ -16,7 +17,7 @@ export interface AdminModerationDeps {
   readonly hub: MultiplayerHub;
   readonly sendJson: (res: ServerResponse, status: number, payload: unknown) => void;
   readonly readJsonBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
-  readonly checkAdminAuth: (req: IncomingMessage) => boolean;
+  readonly checkAdminAuth: AdminAuthChecker;
 }
 
 export async function handleAdminModerationRoute(
@@ -30,8 +31,9 @@ export async function handleAdminModerationRoute(
   const { store, mpStore, hub, sendJson, readJsonBody, checkAdminAuth } = deps;
 
   if (method === 'GET' && pathname === '/api/admin/chat') {
-    if (!checkAdminAuth(req)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const rawLimit = Number(url.searchParams.get('limit') ?? '60');
@@ -47,8 +49,9 @@ export async function handleAdminModerationRoute(
 
   const chatDelMatch = /^\/api\/admin\/chat\/(\d+)$/.exec(pathname);
   if (method === 'DELETE' && chatDelMatch) {
-    if (!checkAdminAuth(req)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const id = Number(chatDelMatch[1]);
@@ -63,8 +66,9 @@ export async function handleAdminModerationRoute(
   }
 
   if (method === 'POST' && pathname === '/api/admin/mute') {
-    if (!checkAdminAuth(req)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     if (!mpStore.muteChatSession) {
@@ -91,8 +95,9 @@ export async function handleAdminModerationRoute(
 
   const unmuteMatch = /^\/api\/admin\/mute\/([^/]+)$/.exec(pathname);
   if (method === 'DELETE' && unmuteMatch) {
-    if (!checkAdminAuth(req)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const sessionId = unmuteMatch[1] ?? '';
@@ -107,8 +112,9 @@ export async function handleAdminModerationRoute(
 
   const sessDelMatch = /^\/api\/admin\/sessions\/([^/]+)$/.exec(pathname);
   if (method === 'DELETE' && sessDelMatch) {
-    if (!checkAdminAuth(req)) {
-      sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
+    const auth = await checkAdminAuth(req);
+    if (!auth.ok) {
+      sendAdminUnauthorized(sendJson, res, auth);
       return true;
     }
     const sessionId = sessDelMatch[1] ?? '';

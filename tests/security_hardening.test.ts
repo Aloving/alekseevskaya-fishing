@@ -1,9 +1,11 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashPassword } from '../server/authCrypto';
 import { AuthRateGuard } from '../server/authRateGuard';
 import { parseTrustProxy, resolveClientIp } from '../server/clientIp';
 import { resolvePgConnectionOptions } from '../server/db';
+import { InMemoryMultiplayerStore } from '../server/inMemoryMultiplayerStore';
 import { InMemorySessionStore } from '../server/inMemorySessionStore';
 import { assertProductionConfig, validateProductionConfig } from '../server/productionConfig';
 import { RateLimiter } from '../server/rateLimiter';
@@ -214,8 +216,8 @@ describe('HTTP hardening (headers, CORS, auth throttling, admin token)', () => {
   });
 });
 
-describe('admin brute-force lockout', () => {
-  it('locks admin endpoints for an IP after repeated wrong tokens', async () => {
+describe('admin brute-force lockout & admin account access', () => {
+  it('locks admin endpoints for an IP after repeated wrong tokens and reports ADMIN_LOCKED', async () => {
     const handler = createAppHandler(new InMemorySessionStore(), { adminToken: 'y'.repeat(32) });
     const server = createServer((req, res) => void handler(req, res));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -227,6 +229,89 @@ describe('admin brute-force lockout', () => {
       }
       const locked = await fetch(`${base}/api/admin/stats`, { headers: { 'x-admin-token': 'y'.repeat(32) } });
       expect(locked.status).toBe(401);
+      const body = (await locked.json()) as { error: string; retryAfterSec: number };
+      expect(body.error).toBe('ADMIN_LOCKED');
+      expect(body.retryAfterSec).toBeGreaterThan(0);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('does not lock out an IP for missing credentials and allows verified isAdmin accounts on dashboard routes', async () => {
+    const mpStore = new InMemoryMultiplayerStore();
+    await mpStore.ensureAdminAccount({
+      username: 'ChiefAdmin',
+      usernameLower: 'chiefadmin',
+      passwordHash: hashPassword('StrongAdminPass123'),
+    });
+    const adminLogin = await mpStore.loginAccount({ usernameLower: 'chiefadmin', password: 'StrongAdminPass123' });
+    expect(adminLogin.ok).toBe(true);
+    if (!adminLogin.ok) return;
+
+    const regularUser = await mpStore.registerAccount({
+      sessionId: '22222222-3333-4444-8555-666666666666',
+      username: 'PlainAngler',
+      usernameLower: 'plainangler',
+      passwordHash: hashPassword('PlainPass123'),
+    });
+    expect(regularUser.ok).toBe(true);
+    if (!regularUser.ok) return;
+
+    const token = 'w'.repeat(32);
+    const handler = createAppHandler(new InMemorySessionStore(), {
+      adminToken: token,
+      adminPath: '/_ops-test-path',
+      failClosedAdmin: true,
+      multiplayerStore: mpStore,
+    });
+    const server = createServer((req, res) => void handler(req, res));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      // Missing credentials return 401 but never lock out the IP
+      for (let i = 0; i < 15; i++) {
+        const missing = await fetch(`${base}/api/admin/stats`);
+        expect(missing.status).toBe(401);
+      }
+
+      // Valid ADMIN_TOKEN still works right away
+      expect((await fetch(`${base}/api/admin/stats`, { headers: { 'x-admin-token': token } })).status).toBe(200);
+
+      // Verified admin account Bearer works across dashboard endpoints
+      const adminBearer = { Authorization: `Bearer ${adminLogin.authToken}` };
+      for (const p of ['/api/admin/stats', '/api/admin/activity', '/api/admin/ecosystem', '/api/admin/hotspots', '/api/admin/chat', '/api/admin/updates']) {
+        const r = await fetch(`${base}${p}`, { headers: adminBearer });
+        expect(r.status).toBe(200);
+      }
+
+      // /grant remains strictly ADMIN_TOKEN-only
+      const grantByAccount = await fetch(`${base}/api/admin/sessions/22222222-3333-4444-8555-666666666666/grant`, {
+        method: 'POST',
+        headers: { ...adminBearer, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: 100 }),
+      });
+      expect(grantByAccount.status).toBe(401);
+
+      // Regular non-admin account is rejected
+      const regularRes = await fetch(`${base}/api/admin/stats`, {
+        headers: { Authorization: `Bearer ${regularUser.authToken}` },
+      });
+      expect(regularRes.status).toBe(401);
+
+      // HEAD on ADMIN_PATH and {ADMIN_PATH}/activity returns 200 with ADMIN_CSP and valid inline JS on GET
+      for (const p of ['/_ops-test-path', '/_ops-test-path/activity']) {
+        const headRes = await fetch(`${base}${p}`, { method: 'HEAD' });
+        expect(headRes.status).toBe(200);
+        expect(headRes.headers.get('content-security-policy')).toContain("script-src 'self' 'unsafe-inline'");
+
+        const getRes = await fetch(`${base}${p}`);
+        expect(getRes.status).toBe(200);
+        const html = await getRes.text();
+        const match = /<script>([\s\S]*?)<\/script>/.exec(html);
+        expect(match).toBeTruthy();
+        expect(() => new Function(match![1]!)).not.toThrow();
+        expect(html).toContain('hasAdminAuth()');
+      }
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

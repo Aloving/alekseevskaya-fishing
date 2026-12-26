@@ -103,13 +103,22 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
           <input type="checkbox" id="autoRefresh" checked /> Авто (5с)
         </label>
         <button class="primary" id="refreshBtn">Обновить</button>
+        <button type="button" id="logoutBtn" style="display:none;">Выйти</button>
       </div>
     </header>
 
-    <div class="card auth-box" id="authBox">
-      <span style="font-size:13px;">🔐 Требуется ADMIN_TOKEN:</span>
-      <input type="password" id="tokenInput" placeholder="Введите токен администратора" style="min-width:240px;" />
-      <button class="primary" id="tokenSaveBtn">Войти</button>
+    <div class="card auth-box" id="authBox" style="flex-direction:column;align-items:stretch;gap:10px;">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <span style="font-size:13px;min-width:175px;">🔐 Вход по ADMIN_TOKEN:</span>
+        <input type="password" id="tokenInput" placeholder="Введите ADMIN_TOKEN" style="min-width:240px;flex:1;max-width:360px;" autocomplete="off" />
+        <button type="button" class="primary" id="tokenSaveBtn">Войти по токену</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px dashed var(--border);padding-top:10px;">
+        <span style="font-size:13px;min-width:175px;">👤 Или админ-аккаунт:</span>
+        <input type="text" id="adminUserInput" placeholder="Логин (ADMIN_USERNAME)" style="min-width:160px;" autocomplete="username" />
+        <input type="password" id="adminPassInput" placeholder="Пароль" style="min-width:160px;" autocomplete="current-password" />
+        <button type="button" id="accountLoginBtn">Войти по аккаунту</button>
+      </div>
     </div>
 
     <div class="err" id="errBox"></div>
@@ -200,11 +209,50 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
       spot_ostroluchka_2: 'Остролучка 2 (Пристань)',
     };
     const TOKEN_KEY = 'af_admin_token';
+    const BEARER_KEY = 'af_admin_bearer';
+    const GAME_SESSION_KEY = 'alekseevskaya_fishing_session_v1';
     const $ = function (id) { return document.getElementById(id); };
     const esc = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
+    function readGameAdminBearer() {
+      try {
+        const raw = localStorage.getItem(GAME_SESSION_KEY);
+        if (!raw) return '';
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.isAdmin && typeof parsed.authToken === 'string' && parsed.authToken.trim()) {
+          return parsed.authToken.trim();
+        }
+      } catch (e) {}
+      return '';
+    }
+
     let token = sessionStorage.getItem(TOKEN_KEY) || '';
-    if (REQUIRES_TOKEN && !token) $('authBox').classList.add('visible');
+    let bearerToken = sessionStorage.getItem(BEARER_KEY) || '';
+    let bearerFromGame = false;
+    if (!token && !bearerToken) {
+      const gameBearer = readGameAdminBearer();
+      if (gameBearer) {
+        bearerToken = gameBearer;
+        bearerFromGame = true;
+      }
+    }
+    let authOk = !REQUIRES_TOKEN;
+
+    function hasAdminAuth() {
+      return !REQUIRES_TOKEN || Boolean(token || bearerToken);
+    }
+
+    function adminHeaders() {
+      const h = {};
+      if (token) h['x-admin-token'] = token;
+      else if (bearerToken) h['Authorization'] = 'Bearer ' + bearerToken;
+      return h;
+    }
+
+    function syncAuthUi() {
+      $('authBox').classList.toggle('visible', REQUIRES_TOKEN && !authOk);
+      $('logoutBtn').style.display = (REQUIRES_TOKEN && authOk) ? '' : 'none';
+    }
 
     let windowMinutes = 1440;
     let loading = false;
@@ -470,20 +518,35 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
     }
 
     async function loadActivity() {
+      if (!hasAdminAuth()) {
+        syncAuthUi();
+        $('statusLine').textContent = '🔐 Требуется вход администратора (ADMIN_TOKEN или админ-аккаунт)';
+        return;
+      }
       if (loading) return;
       loading = true;
-      const headers = {};
-      if (token) headers['x-admin-token'] = token;
       try {
-        const res = await fetch('/api/admin/activity?minutes=' + encodeURIComponent(windowMinutes), { headers });
+        const res = await fetch('/api/admin/activity?minutes=' + encodeURIComponent(windowMinutes), { headers: adminHeaders() });
         if (res.status === 401) {
-          $('authBox').classList.add('visible');
-          showError('Нет доступа: укажите корректный ADMIN_TOKEN.');
+          authOk = false;
+          if (bearerFromGame) {
+            bearerToken = '';
+            bearerFromGame = false;
+          }
+          syncAuthUi();
+          const body = await res.json().catch(function () { return {}; });
+          if (body && body.error === 'ADMIN_LOCKED') {
+            showError('Слишком много неверных попыток — доступ с этого IP временно заблокирован на ' + (body.retryAfterSec || 60) + ' с.');
+          } else {
+            showError('Нет доступа: введите корректный ADMIN_TOKEN или войдите под админ-аккаунтом.');
+          }
+          $('statusLine').textContent = '🔐 Требуется вход администратора';
           return;
         }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        $('authBox').classList.remove('visible');
+        authOk = true;
+        syncAuthUi();
         showError('');
         render(data);
       } catch (err) {
@@ -496,27 +559,85 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
     $('refreshBtn').onclick = function () { loadActivity(); };
     $('windowSelect').onchange = function () {
       windowMinutes = Number(this.value) || 1440;
-      loadActivity();
+      if (authOk) loadActivity();
     };
     $('tokenSaveBtn').onclick = function () {
-      token = $('tokenInput').value.trim();
-      if (token) sessionStorage.setItem(TOKEN_KEY, token);
-      else sessionStorage.removeItem(TOKEN_KEY);
-      $('authBox').classList.remove('visible');
+      const val = $('tokenInput').value.trim();
+      if (!val) { showError('Введите ADMIN_TOKEN.'); return; }
+      token = val;
+      bearerToken = '';
+      bearerFromGame = false;
+      sessionStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.removeItem(BEARER_KEY);
       loadActivity();
     };
     $('tokenInput').addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') $('tokenSaveBtn').click();
     });
+    async function loginByAccount() {
+      const username = $('adminUserInput').value.trim();
+      const password = $('adminPassInput').value;
+      if (!username || !password) {
+        showError('Введите логин и пароль админ-аккаунта.');
+        return;
+      }
+      showError('');
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: username, password: password }),
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data.ok) {
+          showError('Ошибка входа: ' + (data.error || ('HTTP ' + res.status)));
+          return;
+        }
+        if (!data.account || !data.account.isAdmin || !data.authToken) {
+          showError('У этого аккаунта нет прав администратора.');
+          return;
+        }
+        token = '';
+        bearerToken = data.authToken;
+        bearerFromGame = false;
+        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.setItem(BEARER_KEY, bearerToken);
+        $('adminPassInput').value = '';
+        loadActivity();
+      } catch (err) {
+        showError('Ошибка сети при входе: ' + (err && err.message ? err.message : err));
+      }
+    }
+    $('accountLoginBtn').onclick = loginByAccount;
+    $('adminPassInput').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') loginByAccount();
+    });
+    $('logoutBtn').onclick = function () {
+      token = '';
+      bearerToken = '';
+      bearerFromGame = false;
+      authOk = !REQUIRES_TOKEN;
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(BEARER_KEY);
+      $('tokenInput').value = '';
+      showError('');
+      syncAuthUi();
+      $('statusLine').textContent = '🔐 Вы вышли из админ-панели';
+    };
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && $('autoRefresh').checked) loadActivity();
+      if (!document.hidden && $('autoRefresh').checked && (!REQUIRES_TOKEN || authOk)) loadActivity();
     });
     setInterval(function () {
-      if ($('autoRefresh').checked && !document.hidden) loadActivity();
+      if ($('autoRefresh').checked && !document.hidden && (!REQUIRES_TOKEN || authOk)) loadActivity();
     }, 5000);
 
     windowMinutes = Number($('windowSelect').value) || 1440;
-    loadActivity();
+    syncAuthUi();
+    if (hasAdminAuth()) {
+      loadActivity();
+    } else {
+      $('statusLine').textContent = '🔐 Требуется вход администратора (ADMIN_TOKEN или админ-аккаунт)';
+    }
   </script>
 </body>
 </html>`;
