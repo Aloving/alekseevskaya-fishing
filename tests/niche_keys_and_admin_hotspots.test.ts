@@ -9,7 +9,8 @@ import { craftGroundbaitMix, createInitialGameState } from '../src/core/inventor
 import { throwSelectedGroundbait } from '../src/core/simulation';
 import type { WeatherState } from '../src/core/types';
 import { loadGameData } from '../src/data/catalogs';
-import { collectWaterbodyRumors } from '../src/ui/rumorBoardPanel';
+import { collectWaterbodyRumors, RUMORS_PER_SLIDE } from '../src/ui/rumorBoardPanel';
+import { resolveRumorAuthor } from '../src/ui/rumorAuthors';
 import { buildAdminHotspotsReport } from '../server/adminHotspots';
 import { renderAdminDashboardHtml } from '../server/adminPage';
 import { InMemoryMultiplayerStore } from '../server/inMemoryMultiplayerStore';
@@ -199,14 +200,29 @@ describe('Niche Keys, Bait Size Selectivity, Groundbait Synergy & Admin Hotspots
     expect(corianderRudd.trophyBiasBonus!).toBeGreaterThan(plainRudd.trophyBiasBonus! + 0.12);
   });
 
-  it('Rumor Board collects all 9 hotspot rumors data-driven across all 7 waterbodies', () => {
+  it('Rumor Board collects all 9 hotspot rumors data-driven across all 7 waterbodies with 2x3 carousel & angler avatars', () => {
     const state = createInitialGameState(catalogs, waterbodies, 303);
     const all = collectWaterbodyRumors(state, catalogs);
     expect(all.length).toBe(9);
+    expect(RUMORS_PER_SLIDE).toBe(6);
+
+    const names = new Set<string>();
     for (const r of all) {
       expect(r.rumorText.length).toBeGreaterThan(30);
       expect(r.rumorSource.length).toBeGreaterThan(3);
+      const author = resolveRumorAuthor(r.rumorSource);
+      expect(author.name.length).toBeGreaterThan(2);
+      expect(author.role.length).toBeGreaterThan(2);
+      expect(author.avatarSvg).toContain('<svg');
+      expect(author.avatarSvg).toContain('viewBox="0 0 40 40"');
+      names.add(author.name);
     }
+    expect(names.size).toBe(9);
+
+    const customAuthor = resolveRumorAuthor('Гость из соседней станицы');
+    expect(customAuthor.name).toBe('Гость из соседней станицы');
+    expect(customAuthor.avatarSvg).toContain('<svg');
+
     const os1Only = collectWaterbodyRumors(state, catalogs, 'ostroluchka_1');
     expect(os1Only.length).toBe(2);
     expect(os1Only.every((r) => r.waterbodyId === 'ostroluchka_1')).toBe(true);
