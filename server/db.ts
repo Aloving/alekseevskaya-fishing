@@ -138,6 +138,7 @@ export async function ensureSchema(pool: Pool): Promise<void> {
     '009_performance_indexes.sql',
     '010_rls_lockdown.sql',
     '011_chat_mutes.sql',
+    '012_feedback_board.sql',
   ];
   for (const filename of migrations) {
     if (applied.has(filename)) continue;
