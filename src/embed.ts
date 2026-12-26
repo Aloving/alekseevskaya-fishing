@@ -9,7 +9,7 @@ import { createGameUiFacade } from './app/gameUiFacade';
 import { createMultiplayerWiring } from './app/mountMultiplayerWiring';
 import { getBestEchoSounder } from './core/inventory';
 import { loadGameData } from './data/catalogs';
-import { preloadMenuWarmup, preloadWaterbodyContext } from './renderer/assetPreloader';
+import { installAssetLoadTracker, preloadMenuWarmup, preloadWaterbodyContext } from './renderer/assetPreloader';
 import { renderFishingScene, type SceneHoverState } from './renderer/fishingSceneRenderer';
 import { SessionManager } from './session/sessionManager';
 import { UpdatesClient } from './session/updatesClient';
@@ -56,6 +56,7 @@ export function mountAlekseevskayaFishing(
   });
 
   // Outer framed 4:3 cabinet shell & fishing canvas stage
+  installAssetLoadTracker();
   container.innerHTML = '';
   const shell = Object.assign(document.createElement('div'), { className: 'af-shell' });
   const frame = Object.assign(document.createElement('div'), { className: 'af-frame' });

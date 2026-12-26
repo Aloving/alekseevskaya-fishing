@@ -105,8 +105,6 @@ export function renderFishVisual(
         alt="${alt}"
         class="af-art-photo af-fish-img"
         decoding="${decoding}"
-        onload="this.parentElement&&this.parentElement.classList.add('is-loaded')"
-        onerror="this.parentElement&&this.parentElement.classList.add('is-error')"
       />
     </div>`;
   }

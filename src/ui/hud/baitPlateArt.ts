@@ -36,7 +36,7 @@ export function renderBaitVisualByMeta(
     const svg = renderBaitDishSvg(meta.id, meta.category);
     return `<div class="af-art-frame af-bait-svg af-bait-svg--${variant}${loadedCls}">` +
       `<div class="af-art-fallback" aria-hidden="true">${svg}</div>` +
-      `<img src="${meta.image}" data-af-asset="${meta.image}" alt="${alt}" class="af-art-photo af-bait-img af-bait-img--${variant}" decoding="${decoding}" onload="this.parentElement&&this.parentElement.classList.add('is-loaded')" onerror="this.parentElement&&this.parentElement.classList.add('is-error')" />` +
+      `<img src="${meta.image}" data-af-asset="${meta.image}" alt="${alt}" class="af-art-photo af-bait-img af-bait-img--${variant}" decoding="${decoding}" />` +
       `</div>`;
   }
   return `<div class="af-bait-svg af-bait-svg--${variant}">${renderBaitDishSvg(meta.id, meta.category)}</div>`;

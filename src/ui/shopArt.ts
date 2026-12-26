@@ -22,7 +22,7 @@ export function renderPhotoArtFrame(params: {
   const decoding = loaded ? 'sync' : 'async';
   return `<div class="af-art-frame ${frameClass}${loadedCls}">` +
     `<div class="af-art-fallback" aria-hidden="true">${fallbackSvg}</div>` +
-    `<img class="af-art-photo ${imgClass}" src="${src}" data-af-asset="${src}" alt="${safeAlt}" decoding="${decoding}" onload="this.parentElement&&this.parentElement.classList.add('is-loaded')" onerror="this.parentElement&&this.parentElement.classList.add('is-error')" />` +
+    `<img class="af-art-photo ${imgClass}" src="${src}" data-af-asset="${src}" alt="${safeAlt}" decoding="${decoding}" />` +
     `</div>`;
 }
 
