@@ -33,6 +33,7 @@ export interface SceneHoverState {
   readonly waterX: number;
   readonly waterY: number;
   readonly inWater: boolean;
+  readonly movedAtMs?: number;
 }
 
 export interface FishingSceneRenderParams {
@@ -219,6 +220,8 @@ export function renderFishingScene(params: FishingSceneRenderParams): void {
         catalogs,
         hoverX: hover.waterX,
         hoverY: hover.waterY,
+        nowMs,
+        hoverMovedAtMs: hover.movedAtMs,
       });
     }
   }

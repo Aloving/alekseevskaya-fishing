@@ -39,7 +39,11 @@ export function bindFishingCanvasInput(params: {
     onSync,
   } = params;
   let pointerDownOnCanvas = false;
+  let suppressedCastPt: { x: number; y: number } | null = null;
   let cachedRect: DOMRect | null = null;
+  const clearHover = (waterX = 0.5, waterY = 0.5): void => {
+    onHover({ waterX, waterY, inWater: false });
+  };
   const invalidateRect = (): void => { cachedRect = null; };
   const rectObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(invalidateRect) : null;
   rectObs?.observe(canvas);
@@ -62,9 +66,21 @@ export function bindFishingCanvasInput(params: {
   };
 
   const onMove = (e: PointerEvent): void => {
+    // Touch screens have no hover cursor — ignore touch pointermove so no cast circle lingers after tapping
+    if (e.pointerType === 'touch') return;
+    if (suppressedCastPt) {
+      if (Math.hypot(e.clientX - suppressedCastPt.x, e.clientY - suppressedCastPt.y) < 12) return;
+      suppressedCastPt = null;
+    }
     const res = samplePointer(e);
     canvas.style.cursor = res.inWater ? 'crosshair' : 'default';
-    onHover({ waterX: res.nx, waterY: res.ny, inWater: res.inWater });
+    onHover({ waterX: res.nx, waterY: res.ny, inWater: res.inWater, movedAtMs: performance.now() });
+  };
+
+  const onLeave = (): void => {
+    suppressedCastPt = null;
+    canvas.style.cursor = 'default';
+    clearHover();
   };
 
   const onDown = (e: PointerEvent): void => {
@@ -86,6 +102,7 @@ export function bindFishingCanvasInput(params: {
     }
     if (activeRs.phase === 'strike' || activeRs.phase === 'nibble') {
       if (isChumMode() || isPinMode()) onCancelModes();
+      clearHover(res.nx, res.ny);
       ctrl.strike();
       if (ctrl.state.rodStates[ctrl.state.activeSlotIndex].phase === 'fighting') {
         pointerDownOnCanvas = true;
@@ -96,11 +113,12 @@ export function bindFishingCanvasInput(params: {
     }
 
     if (!res.inWater) {
-      onHover({ waterX: res.nx, waterY: res.ny, inWater: false });
+      clearHover(res.nx, res.ny);
       return;
     }
 
     if (isChumMode()) {
+      clearHover(res.nx, res.ny);
       onChumSpotClick(res.nx, res.ny);
       onSync();
       return;
@@ -108,6 +126,7 @@ export function bindFishingCanvasInput(params: {
 
     if (isPinMode()) {
       // Tapping an existing pin removes it; tapping empty water places a new one.
+      clearHover(res.nx, res.ny);
       const wbId = ctrl.getActiveWaterbodyId();
       const removed = wbId ? removePinNear(ctrl.state.userPins, wbId, res.nx, res.ny) : null;
       if (removed) {
@@ -121,6 +140,9 @@ export function bindFishingCanvasInput(params: {
       return;
     }
 
+    // Clear aiming circle immediately on cast and suppress micro-jitter until mouse moves away
+    suppressedCastPt = { x: e.clientX, y: e.clientY };
+    clearHover(res.nx, res.ny);
     ctrl.castAt(res.nx, res.ny);
     onSync();
   };
@@ -145,6 +167,7 @@ export function bindFishingCanvasInput(params: {
   };
 
   canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('contextmenu', onContextMenu);
   window.addEventListener('pointerup', onUp);
@@ -155,6 +178,7 @@ export function bindFishingCanvasInput(params: {
     window.removeEventListener('resize', invalidateRect);
     window.removeEventListener('scroll', invalidateRect, true);
     canvas.removeEventListener('pointermove', onMove);
+    canvas.removeEventListener('pointerleave', onLeave);
     canvas.removeEventListener('pointerdown', onDown);
     canvas.removeEventListener('contextmenu', onContextMenu);
     window.removeEventListener('pointerup', onUp);

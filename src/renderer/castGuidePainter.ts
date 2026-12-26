@@ -10,7 +10,7 @@ import {
   CAST_X_SCALE,
   evaluateCastTarget,
 } from '../core/simulation';
-import type { BakedBathymetry, GameCatalogs, GameState } from '../core/types';
+import type { BakedBathymetry, GameCatalogs, GameState, RodRuntimeState } from '../core/types';
 import { waterNormToScreen } from './sceneMath';
 
 export interface CastGuideParams {
@@ -23,6 +23,23 @@ export interface CastGuideParams {
   readonly catalogs: GameCatalogs;
   readonly hoverX: number;
   readonly hoverY: number;
+  readonly nowMs?: number;
+  readonly hoverMovedAtMs?: number;
+}
+
+const WAITING_HOVER_HOLD_MS = 1700;
+const WAITING_HOVER_FADE_MS = 700;
+
+export function computeCastGuideAlpha(
+  phase: RodRuntimeState['phase'],
+  nowMs?: number,
+  hoverMovedAtMs?: number,
+): number {
+  if (phase !== 'idle' && phase !== 'waiting') return 0;
+  if (phase === 'idle' || nowMs === undefined || hoverMovedAtMs === undefined) return 1;
+  const idleMs = nowMs - hoverMovedAtMs;
+  if (idleMs <= WAITING_HOVER_HOLD_MS) return 1;
+  return clamp(1 - (idleMs - WAITING_HOVER_HOLD_MS) / WAITING_HOVER_FADE_MS, 0, 1);
 }
 
 function drawPillTag(
@@ -34,19 +51,22 @@ function drawPillTag(
   borderColor: string,
   textColor: string,
 ): void {
-  ctx.font = '700 10.5px "Segoe UI", system-ui, sans-serif';
-  const tw = ctx.measureText(text).width + 12;
+  ctx.font = '600 9.5px "Segoe UI", system-ui, sans-serif';
+  const tw = ctx.measureText(text).width + 10;
+  const th = 15;
   const x = clamp(cx - tw * 0.5, 8, Math.max(8, width - tw - 8));
-  const ty = Math.max(22, y);
-  ctx.fillStyle = 'rgba(22, 32, 16, 0.86)';
+  const ty = Math.max(20, y);
+  ctx.fillStyle = 'rgba(20, 30, 16, 0.78)';
   ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 1.1;
-  ctx.fillRect(x, ty, tw, 17);
-  ctx.strokeRect(x, ty, tw, 17);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.roundRect(x, ty, tw, th, 4);
+  ctx.fill();
+  ctx.stroke();
   ctx.fillStyle = textColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + tw * 0.5, ty + 8.5);
+  ctx.fillText(text, x + tw * 0.5, ty + th * 0.5 + 0.3);
   ctx.textAlign = 'start';
   ctx.textBaseline = 'alphabetic';
 }
@@ -58,6 +78,7 @@ function drawMaxRangeArc(
   waterTopRatio: number,
   maxNormRadius: number,
   highlight: boolean,
+  showLabel: boolean,
   effectiveRangeMeters: number,
   windPenaltyRatio: number,
 ): void {
@@ -78,39 +99,44 @@ function drawMaxRangeArc(
   for (let i = 1; i < pts.length; i++) {
     ctx.lineTo(pts[i]!.sx, pts[i]!.sy);
   }
-  ctx.strokeStyle = highlight ? 'rgba(253, 224, 71, 0.52)' : 'rgba(253, 224, 71, 0.24)';
-  ctx.lineWidth = highlight ? 1.7 : 1.25;
+  ctx.strokeStyle = highlight ? 'rgba(253, 224, 71, 0.5)' : 'rgba(253, 224, 71, 0.22)';
+  ctx.lineWidth = highlight ? 1.6 : 1.15;
   ctx.setLineDash([7, 6]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  const mid = pts[Math.floor(pts.length / 2)]!;
-  const windNote = windPenaltyRatio >= 0.03 ? ` · ветер -${Math.round(windPenaltyRatio * 100)}%` : '';
-  ctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = highlight ? 'rgba(254, 240, 138, 0.88)' : 'rgba(254, 249, 195, 0.62)';
-  ctx.textAlign = 'center';
-  ctx.fillText(`Предел заброса ${effectiveRangeMeters.toFixed(1)} м${windNote}`, mid.sx, mid.sy - 5);
+  if (showLabel) {
+    const mid = pts[Math.floor(pts.length / 2)]!;
+    const windNote = windPenaltyRatio >= 0.03 ? ` · ветер -${Math.round(windPenaltyRatio * 100)}%` : '';
+    ctx.font = '600 9.5px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = highlight ? 'rgba(254, 240, 138, 0.86)' : 'rgba(254, 249, 195, 0.58)';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Предел ${effectiveRangeMeters.toFixed(1)} м${windNote}`, mid.sx, mid.sy - 5);
+  }
   ctx.restore();
 }
 
 export function paintCastGuide(params: CastGuideParams): void {
-  const { ctx, width, height, waterTopRatio, state, baked, catalogs, hoverX, hoverY } = params;
+  const {
+    ctx,
+    width,
+    height,
+    waterTopRatio,
+    state,
+    baked,
+    catalogs,
+    hoverX,
+    hoverY,
+    nowMs,
+    hoverMovedAtMs,
+  } = params;
   const activeSlot = state.rigSlots[state.activeSlotIndex];
   const activeRs = state.rodStates[state.activeSlotIndex];
   const strengths = computeRigStrengths(activeSlot, state.inventory, catalogs.shop);
+  const guideAlpha = computeCastGuideAlpha(activeRs.phase, nowMs, hoverMovedAtMs);
+  if (!strengths || guideAlpha <= 0.02) return;
+
   const { sx, sy } = waterNormToScreen(hoverX, hoverY, width, height, waterTopRatio);
-
-  if (!strengths || activeRs.phase === 'fighting' || activeRs.phase === 'snagged') {
-    ctx.beginPath();
-    ctx.ellipse(sx, sy, 13, 5.5, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.72)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 3]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    return;
-  }
-
   const ev = evaluateCastTarget({
     targetX: hoverX,
     targetY: hoverY,
@@ -120,6 +146,9 @@ export function paintCastGuide(params: CastGuideParams): void {
     waterSpanMeters: baked.waterSpanMeters,
   });
 
+  ctx.save();
+  ctx.globalAlpha = guideAlpha;
+
   if (!ev.coversWholeWaterbody) {
     drawMaxRangeArc(
       ctx,
@@ -128,74 +157,60 @@ export function paintCastGuide(params: CastGuideParams): void {
       waterTopRatio,
       ev.maxNormRadius,
       ev.outOfRange,
+      activeRs.phase === 'idle' || ev.outOfRange,
       ev.effectiveRangeMeters,
       ev.windPenaltyRatio,
     );
   }
 
-  const rigLabel =
-    strengths.rigType === 'feeder'
-      ? 'Донка'
-      : strengths.rigType === 'spin'
-        ? 'Спиннинг'
-        : 'Поплавок';
-
   if (ev.outOfRange) {
     const land = waterNormToScreen(ev.landX, ev.landY, width, height, waterTopRatio);
 
-    // Connector line showing actual landing spot on the arc
-    ctx.save();
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.lineTo(land.sx, land.sy);
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.52)';
+    ctx.lineWidth = 1.15;
     ctx.setLineDash([4, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Actual landing ring on the arc
     ctx.beginPath();
-    ctx.ellipse(land.sx, land.sy, 11, 4.5, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
-    ctx.lineWidth = 1.6;
+    ctx.ellipse(land.sx, land.sy, 10, 4.2, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.88)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Out-of-range reticle at cursor
     ctx.beginPath();
-    ctx.ellipse(sx, sy, 13, 5.5, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.88)';
-    ctx.lineWidth = 1.7;
+    ctx.ellipse(sx, sy, 12, 5, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.84)';
+    ctx.lineWidth = 1.5;
     ctx.setLineDash([4, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    const hint =
-      strengths.rigType === 'float'
-        ? `${ev.targetDistanceMeters.toFixed(1)} м · макс. ${ev.effectiveRangeMeters.toFixed(1)} м (нужна донка/матч)`
-        : `${ev.targetDistanceMeters.toFixed(1)} м · макс. ${ev.effectiveRangeMeters.toFixed(1)} м`;
-    drawPillTag(ctx, sx, sy - 27, width, hint, '#f87171', '#fecaca');
+    const hint = `${ev.targetDistanceMeters.toFixed(1)} м · макс. ${ev.effectiveRangeMeters.toFixed(1)} м`;
+    drawPillTag(ctx, sx, sy - 23, width, hint, '#f87171', '#fecaca');
     ctx.restore();
     return;
   }
 
-  ctx.save();
   ctx.beginPath();
-  ctx.ellipse(sx, sy, 13, 5.5, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = strengths.rigType === 'feeder' ? 'rgba(134, 239, 172, 0.88)' : 'rgba(254, 240, 138, 0.86)';
-  ctx.lineWidth = 1.6;
+  ctx.ellipse(sx, sy, 12, 5, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = strengths.rigType === 'feeder' ? 'rgba(134, 239, 172, 0.82)' : 'rgba(254, 240, 138, 0.8)';
+  ctx.lineWidth = 1.4;
   ctx.setLineDash([4, 3]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  const tag = `${ev.targetDistanceMeters.toFixed(1)} м · ${rigLabel}`;
+  const tag = `${ev.targetDistanceMeters.toFixed(1)} м`;
   drawPillTag(
     ctx,
     sx,
-    sy - 26,
+    sy - 22,
     width,
     tag,
-    strengths.rigType === 'feeder' ? '#86efac' : '#fde047',
+    strengths.rigType === 'feeder' ? 'rgba(134, 239, 172, 0.72)' : 'rgba(253, 224, 71, 0.72)',
     '#fef9c3',
   );
   ctx.restore();

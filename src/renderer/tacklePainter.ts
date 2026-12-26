@@ -8,8 +8,9 @@ import {
   getWaterScreenBoundsAtX,
   type PhotoDimensions,
 } from '../core/shoreline';
-import type { GameCatalogs, GameState, WaterbodyConfig } from '../core/types';
+import type { GameCatalogs, GameState, RodRuntimeState, WaterbodyConfig } from '../core/types';
 import { stepSlotVisualPose } from './castVisualState';
+import { computeFloatPullOffsetX, computeFloatRenderOffsetY } from './floatMarkerPainter';
 import { paintVerticalRR16Rod } from './rodBlankPainter';
 import { WATER_TOP_RATIO, waterNormToScreen } from './sceneMath';
 import {
@@ -72,6 +73,25 @@ function drawFlyingTackle(
   }
 }
 
+export function computeRodTargetBendPx(
+  rs: Pick<RodRuntimeState, 'phase' | 'rodLoadRatio'>,
+  isFeeder: boolean,
+  nowMs: number,
+): number {
+  if (rs.phase === 'fighting') return 18 + rs.rodLoadRatio * 74;
+  if (rs.phase === 'strike') {
+    return isFeeder
+      ? 13.5 + Math.sin(nowMs * 0.009) * 2.0
+      : 4.5 + Math.sin(nowMs * 0.006) * 1.0;
+  }
+  if (rs.phase === 'nibble') {
+    return isFeeder
+      ? 5.5 + Math.sin(nowMs * 0.0075) * 1.1
+      : 0.6 + Math.sin(nowMs * 0.004) * 0.35;
+  }
+  return isFeeder && rs.phase === 'waiting' ? 4.5 : 0;
+}
+
 export function paintShorelineAndRods(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -99,16 +119,7 @@ export function paintShorelineAndRods(
     const baseX = w * anchor.x;
     const rodBaseY = h * clamp(anchor.bottomRatio ?? 1, 0.78, 1);
     const castPt = waterNormToScreen(rs.castX, rs.castY, w, h, waterTopRatio);
-    const targetBend =
-      rs.phase === 'fighting'
-        ? 18 + rs.rodLoadRatio * 74
-        : rs.phase === 'strike'
-          ? (isFeeder ? 24 : 14) + Math.sin(nowMs * (isFeeder ? 0.042 : 0.025)) * (isFeeder ? 10 : 6)
-          : rs.phase === 'nibble'
-            ? (isFeeder ? 7 : 0) + Math.sin(nowMs * (isFeeder ? 0.028 : 0.015)) * (isFeeder ? 5.5 : 3)
-            : isFeeder && rs.phase === 'waiting'
-              ? 4.5
-              : 0;
+    const targetBend = computeRodTargetBendPx(rs, isFeeder, nowMs);
     const targetLeanX = rs.phase !== 'idle' ? Math.sign(castPt.sx - baseX) * 4 : -2;
     const pose = stepSlotVisualPose({
       slotIndex: idx,
@@ -168,18 +179,18 @@ export function paintShorelineAndRods(
     const fightDistNorm = rs.hooked
       ? clamp(rs.hooked.distanceMeters / Math.max(8, rs.hooked.initialDistanceMeters), 0.14, 1)
       : 1;
-    const bobX = rs.phase === 'fighting' ? lerp(baseX, castPt.sx, fightDistNorm) : castPt.sx;
+    const pullDx = isFeeder || strengths.rigType === 'spin' ? 0 : computeFloatPullOffsetX(rs);
+    const bobX = rs.phase === 'fighting' ? lerp(baseX, castPt.sx, fightDistNorm) : castPt.sx + pullDx;
     let shoreEdgeY = h - 24;
     if (waterbody) {
       const bounds = getWaterScreenBoundsAtX(bobX, w, h, waterbody, photoDims, waterTopRatio);
       shoreEdgeY = Math.max(bounds.topY + 10, bounds.bottomY - 12);
     }
-    const bobY =
-      rs.phase === 'fighting'
-        ? lerp(shoreEdgeY, castPt.sy, fightDistNorm)
-        : isFeeder
-          ? castPt.sy
-          : castPt.sy + (rs.bite?.floatOffsetY ?? 0);
+    const markerY = rs.phase === 'fighting' ? lerp(shoreEdgeY, castPt.sy, fightDistNorm) : castPt.sy;
+    const lineEndY =
+      rs.phase === 'fighting' || isFeeder || strengths.rigType === 'spin'
+        ? markerY
+        : Math.min(markerY + 1, markerY + computeFloatRenderOffsetY(rs, nowMs));
 
     const lineSag = rs.phase === 'fighting' ? 0 : isFeeder ? 5 : 18;
     ctx.strokeStyle =
@@ -191,9 +202,26 @@ export function paintShorelineAndRods(
     ctx.lineWidth = rs.phase === 'fighting' ? 1.5 : isFeeder ? 1.1 : 0.95;
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
-    ctx.quadraticCurveTo((tipX + bobX) * 0.5, (tipY + bobY) * 0.5 + lineSag, bobX, bobY);
+    ctx.quadraticCurveTo((tipX + bobX) * 0.5, (tipY + lineEndY) * 0.5 + lineSag, bobX, lineEndY);
     ctx.stroke();
 
-    paintTackleMarker(ctx, bobX, bobY, rs, strengths.rigType, isSelected, nowMs, strengths.floatDef, state.player.simHour);
+    const isOverDepth =
+      strengths.rigType === 'float' &&
+      rs.waterDepthAtCast > 0 &&
+      slot.floatDepthMeters > rs.waterDepthAtCast + 0.1;
+
+    paintTackleMarker(
+      ctx,
+      bobX,
+      markerY,
+      rs,
+      strengths.rigType,
+      isSelected,
+      nowMs,
+      strengths.floatDef,
+      state.player.simHour,
+      isOverDepth,
+      pose.castLabelAlpha,
+    );
   }
 }

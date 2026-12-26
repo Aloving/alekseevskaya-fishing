@@ -2,8 +2,8 @@
  * Water surface tackle markers (distinct modular float styles with night glow,
  * feeder submerged entry, spinning lure ripple), user pins, and feeder alarms (bells & LED).
  */
-import { getNightBlend } from '../core/ecology';
 import type { BiteAlarmDef, FloatDef, RigType, RodRuntimeState, UserMapPin } from '../core/types';
+import { paintFloatMarker, paintPostCastDistanceBadge } from './floatMarkerPainter';
 import { WATER_TOP_RATIO, waterNormToScreen } from './sceneMath';
 
 export function paintRodBankstick(ctx: CanvasRenderingContext2D, baseX: number, rodBaseY: number): void {
@@ -76,7 +76,7 @@ export function paintFeederBell(
   const isElectronic = alarmDef?.soundStyle === 'electronic';
   const isSingle = alarmDef?.soundStyle === 'single_bell';
   const hasGlow = Boolean(alarmDef?.nightGlow);
-  const jitter = isStrike ? Math.sin(nowMs * 0.055) * 0.42 : isNibble ? Math.sin(nowMs * 0.036) * 0.16 : 0;
+  const jitter = isStrike ? Math.sin(nowMs * 0.015) * 0.16 : isNibble ? Math.sin(nowMs * 0.01) * 0.06 : 0;
 
   ctx.save();
   ctx.translate(tipX, tipY + 12);
@@ -173,9 +173,11 @@ export function paintTackleMarker(
   nowMs: number,
   floatDef?: FloatDef | null,
   simHour = 12,
+  isOverDepth = false,
+  castLabelAlpha = 0,
 ): void {
   if (rs.phase === 'fighting') {
-    const r = 10 + Math.sin(nowMs * 0.018) * 6;
+    const r = 10 + Math.sin(nowMs * 0.014) * 4.5;
     ctx.beginPath();
     ctx.ellipse(x, y, r * 1.65, r * 0.65, 0, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255,255,255,0.88)';
@@ -194,8 +196,8 @@ export function paintTackleMarker(
   }
 
   if (rigType === 'feeder' || rigType === 'spin') {
-    const pulse = rs.phase === 'strike' ? 1.9 : rs.phase === 'nibble' ? 1.3 : 1;
-    const ringR = (6.5 + Math.sin(nowMs * 0.009) * 2.0) * pulse;
+    const pulse = rs.phase === 'strike' ? 1.75 : rs.phase === 'nibble' ? 1.25 : 1;
+    const ringR = (6.5 + Math.sin(nowMs * 0.006) * 1.5) * pulse;
     ctx.beginPath();
     ctx.ellipse(x, y, ringR, ringR * 0.36, 0, 0, Math.PI * 2);
     ctx.strokeStyle =
@@ -210,6 +212,10 @@ export function paintTackleMarker(
     ctx.arc(x, y, rigType === 'spin' ? 3 : 2.2, 0, Math.PI * 2);
     ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : rigType === 'spin' ? '#38bdf8' : 'rgba(226, 232, 240, 0.72)';
     ctx.fill();
+    if (rs.phase === 'waiting' && castLabelAlpha > 0.02) {
+      paintPostCastDistanceBadge(ctx, x, y - 24, rs.lineOutMeters, castLabelAlpha);
+      return;
+    }
     if (rs.phase === 'strike' || isSelected) {
       ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : 'rgba(226, 232, 240, 0.85)';
       ctx.font = 'bold 10px system-ui, sans-serif';
@@ -220,50 +226,16 @@ export function paintTackleMarker(
     return;
   }
 
-  const style = floatDef?.visualStyle ?? 'classic';
-  const night = getNightBlend(simHour);
-  const pulse = rs.phase === 'strike' ? 1.85 : rs.phase === 'nibble' ? 1.25 : 1;
-  const ringR = (8 + Math.sin(nowMs * 0.008) * 2.2) * pulse;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 2, ringR, ringR * 0.35, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = rs.phase === 'strike' ? 'rgba(251, 191, 36, 0.95)' : 'rgba(255,255,255,0.5)';
-  ctx.lineWidth = rs.phase === 'strike' ? 2.2 : 1.1;
-  ctx.stroke();
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rs.bite?.floatTilt ?? (style === 'quill' ? 0.14 : 0));
-  if (style === 'glow') {
-    const glowAlpha = 0.28 + night * 0.45 + Math.sin(nowMs * 0.01) * 0.08;
-    ctx.fillStyle = `rgba(74, 222, 128, ${glowAlpha})`;
-    ctx.beginPath();
-    ctx.arc(0, -12, 9 + night * 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const tipCol = rs.phase === 'strike' ? '#fde047' : style === 'glow' ? '#4ade80' : style === 'waggler' ? '#f97316' : style === 'bolognese' ? '#facc15' : '#ef4444';
-  const antH = style === 'waggler' ? 16 : style === 'needle' ? 14 : 11;
-  ctx.fillStyle = tipCol;
-  ctx.fillRect(-1.3, -antH - 4, 2.6, antH);
-  ctx.beginPath();
-  ctx.ellipse(0, -3, style === 'needle' || style === 'quill' ? 2.5 : 4.2, style === 'quill' ? 7 : 6, 0, 0, Math.PI * 2);
-  ctx.fillStyle = style === 'waggler' || style === 'glow' ? '#1e293b' : style === 'bolognese' ? '#0284c7' : '#f8fafc';
-  ctx.fill();
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 0.9;
-  ctx.stroke();
-  if (style === 'classic' || style === 'quill') {
-    ctx.beginPath();
-    ctx.ellipse(0, -5.5, style === 'quill' ? 2.2 : 3.8, 3, 0, Math.PI, 0);
-    ctx.fillStyle = '#dc2626';
-    ctx.fill();
-  }
-  ctx.restore();
-
-  if (rs.phase === 'strike' || isSelected) {
-    ctx.fillStyle = rs.phase === 'strike' ? '#fde047' : 'rgba(255,255,255,0.85)';
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(rs.phase === 'strike' ? `[${rs.slotIndex + 1}] !` : `${rs.slotIndex + 1}`, x, y - 20);
-    ctx.textAlign = 'start';
-  }
+  paintFloatMarker({
+    ctx,
+    x,
+    waterY: y,
+    rs,
+    isSelected,
+    nowMs,
+    floatDef,
+    simHour,
+    isOverDepth,
+    castLabelAlpha,
+  });
 }

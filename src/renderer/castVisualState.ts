@@ -25,12 +25,16 @@ interface SlotVisualState {
   splashStartMs: number;
   splashX: number;
   splashY: number;
+  castLabelStartMs: number;
 }
 
 const CAST_DURATION_MS = 400;
 const RECAST_DURATION_MS = 460;
 const RETRIEVE_DURATION_MS = 220;
 const SPLASH_DURATION_MS = 560;
+const CAST_LABEL_HOLD_MS = 1450;
+const CAST_LABEL_FADE_MS = 850;
+const CAST_LABEL_TOTAL_MS = CAST_LABEL_HOLD_MS + CAST_LABEL_FADE_MS;
 
 function createSlotVisual(): SlotVisualState {
   return {
@@ -53,6 +57,7 @@ function createSlotVisual(): SlotVisualState {
     splashStartMs: -1,
     splashX: 0.5,
     splashY: 0.5,
+    castLabelStartMs: -1,
   };
 }
 
@@ -74,6 +79,7 @@ export interface RodVisualPose {
   readonly retrieveOriginNorm: { readonly nx: number; readonly ny: number };
   readonly splashProgress: number | null;
   readonly splashNorm: { readonly nx: number; readonly ny: number };
+  readonly castLabelAlpha: number;
 }
 
 export function stepSlotVisualPose(params: {
@@ -99,6 +105,7 @@ export function stepSlotVisualPose(params: {
     vis.castStartMs = -1;
     vis.retrieveStartMs = -1;
     vis.splashStartMs = -1;
+    vis.castLabelStartMs = -1;
   }
 
   const dtSec = clamp((nowMs - vis.lastFrameMs) / 1000, 0.001, 0.08);
@@ -120,14 +127,17 @@ export function stepSlotVisualPose(params: {
     vis.castDurationMs = wasInWater ? RECAST_DURATION_MS : CAST_DURATION_MS;
     vis.retrieveStartMs = -1;
     vis.splashStartMs = -1;
+    vis.castLabelStartMs = -1;
   } else if (rs.phase === 'idle' && vis.lastPhase !== 'idle') {
     vis.retrieveStartMs = nowMs;
     vis.retrieveFromX = vis.lastCastX;
     vis.retrieveFromY = vis.lastCastY;
     vis.castStartMs = -1;
+    vis.castLabelStartMs = -1;
   } else if (rs.phase !== 'waiting' && rs.phase !== 'idle') {
     vis.castStartMs = -1;
     vis.retrieveStartMs = -1;
+    vis.castLabelStartMs = -1;
   }
 
   vis.lastPhase = rs.phase;
@@ -149,11 +159,12 @@ export function stepSlotVisualPose(params: {
         extraWhipBend = Math.sin((p / whipSplit) * Math.PI) * 28;
       } else {
         const settle = (p - whipSplit) / (1 - whipSplit);
-        extraWhipBend = Math.sin(settle * 9) * Math.exp(-settle * 4.8) * 7;
+        extraWhipBend = Math.sin(settle * 6) * Math.exp(-settle * 5.2) * 5;
       }
     } else {
       vis.castStartMs = -1;
       vis.splashStartMs = nowMs;
+      vis.castLabelStartMs = nowMs;
       vis.splashX = rs.castX;
       vis.splashY = rs.castY;
     }
@@ -178,7 +189,22 @@ export function stepSlotVisualPose(params: {
     else vis.splashStartMs = -1;
   }
 
-  const ease = 1 - Math.exp(-18 * dtSec);
+  let castLabelAlpha = 0;
+  if (vis.castLabelStartMs >= 0 && rs.phase === 'waiting') {
+    const elapsed = nowMs - vis.castLabelStartMs;
+    if (elapsed >= 0 && elapsed < CAST_LABEL_TOTAL_MS) {
+      castLabelAlpha =
+        elapsed <= CAST_LABEL_HOLD_MS
+          ? 1
+          : clamp(1 - (elapsed - CAST_LABEL_HOLD_MS) / CAST_LABEL_FADE_MS, 0, 1);
+    } else {
+      vis.castLabelStartMs = -1;
+    }
+  } else if (rs.phase !== 'waiting') {
+    vis.castLabelStartMs = -1;
+  }
+
+  const ease = 1 - Math.exp(-10 * dtSec);
   vis.smoothedBend = lerp(vis.smoothedBend, targetBendPx, ease);
   vis.smoothedLeanX = lerp(vis.smoothedLeanX, targetLeanX, ease);
 
@@ -194,5 +220,6 @@ export function stepSlotVisualPose(params: {
     retrieveOriginNorm: { nx: vis.retrieveFromX, ny: vis.retrieveFromY },
     splashProgress,
     splashNorm: { nx: vis.splashX, ny: vis.splashY },
+    castLabelAlpha,
   };
 }
