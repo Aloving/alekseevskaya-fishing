@@ -182,6 +182,10 @@ function findTackleImage(cat: TackleBoxCategory, itemId: string, catalogs: GameC
   if (cat === 'line') return findLineDef(catalogs.shop, itemId)?.image;
   if (cat === 'leader') return findLeaderDef(catalogs.shop, itemId)?.image;
   if (cat === 'hook') return findHookOrToolDef(catalogs.shop, itemId)?.image;
+  if (cat === 'float') return findFloatDef(catalogs.shop, itemId)?.image;
+  if (cat === 'feeder_weight') return findFeederWeightDef(catalogs.shop, itemId)?.image;
+  if (cat === 'bite_alarm') return findBiteAlarmDef(catalogs.shop, itemId)?.image;
+  if (cat === 'feeder_gum') return findFeederGumDef(catalogs.shop, itemId)?.image;
   if (cat === 'bait') return findBaitDef(catalogs.shop, itemId)?.image;
   return undefined;
 }

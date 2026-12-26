@@ -4,7 +4,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildAdminHotspotsReport } from './adminHotspots';
-import { hashPassword, validatePassword, validateUsername } from './authCrypto';
+import { hashPasswordAsync, validatePassword, validateUsername } from './authCrypto';
 import {
   cloneServerEconomy,
   createInitialServerEconomy,
@@ -15,20 +15,65 @@ import {
 import { InMemorySessionStore } from './inMemorySessionStore';
 import type { MultiplayerHub } from './multiplayerHub';
 import type {
+  LeaderboardResponse,
   MultiplayerStore,
   NetworkEventKind,
   ScreenKind,
   WaterbodyPoolRecord,
 } from './multiplayerTypes';
 import type { SessionProgressSummary, SessionStore } from './types';
+import { loadServerCatalogBundle } from './waterbodyPoolLogic';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHAT_WINDOW_MS = 60_000;
 const MAX_CHAT_PER_MINUTE = 20;
+const MAX_CHAT_LIMITER_ENTRIES = 5_000;
 const chatTimestampsBySession = new Map<string, number[]>();
+
+const LEADERBOARD_CACHE_TTL_MS = 20_000;
+const POOLS_CACHE_TTL_MS = 10_000;
+
+interface StoreReadCache {
+  leaderboard?: { data: LeaderboardResponse; expiresAtMs: number };
+  pools?: { data: WaterbodyPoolRecord[]; expiresAtMs: number };
+}
+
+const readCacheByStore = new WeakMap<MultiplayerStore, StoreReadCache>();
+
+function getStoreCache(mpStore: MultiplayerStore): StoreReadCache {
+  let c = readCacheByStore.get(mpStore);
+  if (!c) {
+    c = {};
+    readCacheByStore.set(mpStore, c);
+  }
+  return c;
+}
+
+function invalidatePoolsCache(mpStore: MultiplayerStore, invalidateLeaderboard = false): void {
+  const c = readCacheByStore.get(mpStore);
+  if (!c) return;
+  c.pools = undefined;
+  if (invalidateLeaderboard) c.leaderboard = undefined;
+}
+
+async function getCachedPools(mpStore: MultiplayerStore): Promise<WaterbodyPoolRecord[]> {
+  const c = getStoreCache(mpStore);
+  const now = Date.now();
+  if (c.pools && c.pools.expiresAtMs > now) return c.pools.data;
+  const data = await mpStore.getAllWaterbodyPools();
+  c.pools = { data, expiresAtMs: now + POOLS_CACHE_TTL_MS };
+  return data;
+}
 
 function checkChatRateLimit(sessionId: string): boolean {
   const now = Date.now();
+  if (chatTimestampsBySession.size > MAX_CHAT_LIMITER_ENTRIES) {
+    for (const [k, ts] of chatTimestampsBySession) {
+      if (ts.length === 0 || now - ts[ts.length - 1]! >= CHAT_WINDOW_MS) {
+        chatTimestampsBySession.delete(k);
+      }
+    }
+  }
   const prev = chatTimestampsBySession.get(sessionId) ?? [];
   const recent = prev.filter((t) => now - t < CHAT_WINDOW_MS);
   if (recent.length >= MAX_CHAT_PER_MINUTE) {
@@ -135,7 +180,7 @@ export async function handleMultiplayerRoute(
       sessionId,
       username: u.username,
       usernameLower: u.lower,
-      passwordHash: hashPassword(p.password),
+      passwordHash: await hashPasswordAsync(p.password),
       stateJson: sanitizedState,
       summary: safeSummary,
     });
@@ -146,6 +191,7 @@ export async function handleMultiplayerRoute(
     if (store instanceof InMemorySessionStore) {
       store.bindRegisteredAccount(sessionId, result.account.accountId, result.account.username, result.authToken);
     }
+    invalidatePoolsCache(mpStore, true);
     sendJson(res, 201, {
       ...result,
       economy: result.economy ?? cloneServerEconomy(reconciledEco),
@@ -223,11 +269,17 @@ export async function handleMultiplayerRoute(
       totalCaughtCount: Number.isFinite(Number(body['totalCaughtCount'])) ? Math.max(0, Math.round(Number(body['totalCaughtCount']))) : 0,
       personalBestWeightKg: Number.isFinite(Number(body['personalBestWeightKg'])) ? Math.max(0, Number(body['personalBestWeightKg'])) : 0,
     });
+    const compact = body['compact'] === true;
+    if (compact) {
+      sendJson(res, 200, { ok: true, presence });
+      return true;
+    }
+    const onlinePlayers = hub.getOnlinePlayers();
     sendJson(res, 200, {
       ok: true,
       presence,
-      onlinePlayers: hub.getOnlinePlayers(),
-      nearbyPlayers: hub.getNearbyPlayers(sessionId),
+      onlinePlayers,
+      nearbyPlayers: hub.getNearbyPlayers(sessionId, undefined, undefined, onlinePlayers),
     });
     return true;
   }
@@ -248,7 +300,7 @@ export async function handleMultiplayerRoute(
     const [chatMessages, networkEvents, pools] = await Promise.all([
       mpStore.getRecentChat(50, nodeId),
       mpStore.getRecentEvents(60, nodeId),
-      mpStore.getAllWaterbodyPools(),
+      getCachedPools(mpStore),
     ]);
     sendJson(res, 200, {
       ok: true,
@@ -264,6 +316,7 @@ export async function handleMultiplayerRoute(
   if (method === 'GET' && pathname === '/api/multiplayer/stream') {
     const rawNodeId = url.searchParams.get('nodeId');
     const nodeId = rawNodeId ? sanitizeShortText(rawNodeId, '', 64) || undefined : undefined;
+    const waterbodyId = nodeId ? (loadServerCatalogBundle().nodeToWaterbody[nodeId] ?? null) : null;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
@@ -271,11 +324,11 @@ export async function handleMultiplayerRoute(
       'X-Accel-Buffering': 'no',
     });
     res.flushHeaders?.();
-    hub.addSseClient(res, nodeId ?? null);
+    hub.addSseClient(res, nodeId ?? null, waterbodyId);
     const [chatMessages, networkEvents, pools] = await Promise.all([
       mpStore.getRecentChat(50, nodeId),
       mpStore.getRecentEvents(60, nodeId),
-      mpStore.getAllWaterbodyPools(),
+      getCachedPools(mpStore),
     ]);
     hub.sendSseEvent(res, 'snapshot', {
       nodeId: nodeId ?? null,
@@ -404,7 +457,8 @@ export async function handleMultiplayerRoute(
         });
         if (resPool) {
           updatedPool = resPool.pool;
-          hub.broadcast('pool_update', serializePoolForClient(updatedPool));
+          invalidatePoolsCache(mpStore, outcome === 'caught');
+          hub.broadcastPoolUpdate(serializePoolForClient(updatedPool));
         }
       }
     }
@@ -419,7 +473,15 @@ export async function handleMultiplayerRoute(
 
   // --- Global Leaderboard ---
   if (method === 'GET' && pathname === '/api/leaderboard') {
-    const lb = await mpStore.getLeaderboard();
+    const cache = getStoreCache(mpStore);
+    const now = Date.now();
+    let lb: LeaderboardResponse;
+    if (cache.leaderboard && cache.leaderboard.expiresAtMs > now) {
+      lb = cache.leaderboard.data;
+    } else {
+      lb = await mpStore.getLeaderboard();
+      cache.leaderboard = { data: lb, expiresAtMs: now + LEADERBOARD_CACHE_TTL_MS };
+    }
     sendJson(res, 200, { ok: true, ...lb });
     return true;
   }
@@ -473,7 +535,7 @@ export async function handleMultiplayerRoute(
 
   // --- Shared Waterbody Fish Pools ---
   if (method === 'GET' && pathname === '/api/waterbodies/pools') {
-    const pools = await mpStore.getAllWaterbodyPools();
+    const pools = await getCachedPools(mpStore);
     sendJson(res, 200, { ok: true, pools: pools.map(serializePoolForClient) });
     return true;
   }
@@ -508,8 +570,9 @@ export async function handleMultiplayerRoute(
     const body = await readJsonBody(req);
     const days = Math.max(0.05, Math.min(365, Number(body['days']) || 1));
     const updated = await mpStore.advanceAllPools(days);
+    invalidatePoolsCache(mpStore, false);
     for (const p of updated) {
-      hub.broadcast('pool_update', serializePoolForClient(p));
+      hub.broadcastPoolUpdate(serializePoolForClient(p));
     }
     const report = await mpStore.getAdminEcosystemReport();
     sendJson(res, 200, { ok: true, ...report });
@@ -528,7 +591,8 @@ export async function handleMultiplayerRoute(
       sendJson(res, 404, { ok: false, error: 'WATERBODY_NOT_FOUND' });
       return true;
     }
-    hub.broadcast('pool_update', serializePoolForClient(reset));
+    invalidatePoolsCache(mpStore, true);
+    hub.broadcastPoolUpdate(serializePoolForClient(reset));
     const report = await mpStore.getAdminEcosystemReport();
     sendJson(res, 200, { ok: true, ...report });
     return true;

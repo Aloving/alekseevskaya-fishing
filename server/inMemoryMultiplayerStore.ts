@@ -1,7 +1,7 @@
 /**
  * In-memory implementation of MultiplayerStore for unit tests and local fallback.
  */
-import { generateAuthToken, generateUuid, verifyPassword } from './authCrypto';
+import { generateAuthToken, generateUuid, verifyPasswordAsync } from './authCrypto';
 import type {
   AccountProfile,
   AuthResult,
@@ -92,7 +92,7 @@ export class InMemoryMultiplayerStore implements MultiplayerStore {
 
   async loginAccount(input: { usernameLower: string; password: string }): Promise<AuthResult> {
     const acc = this.accountsByLower.get(input.usernameLower);
-    if (!acc || !verifyPassword(input.password, acc.passwordHash)) {
+    if (!acc || !(await verifyPasswordAsync(input.password, acc.passwordHash))) {
       return { ok: false, error: 'INVALID_CREDENTIALS' };
     }
     acc.lastLoginAt = new Date().toISOString();

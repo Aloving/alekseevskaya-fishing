@@ -2,7 +2,7 @@
  * Non-blocking HTTP client for syncing browser sessions and player progress to the PostgreSQL backend.
  */
 import type { GameState } from '../core/types';
-import { serializeGameState } from '../storage';
+import { serializeGameStateToObject } from '../storage';
 import type { AuthoritativeEconomySnapshot, EconomyAuthCredentials } from './economyApiClient';
 import type { LocalSessionMeta, SessionSource } from './sessionIdentity';
 
@@ -103,7 +103,7 @@ export class SessionApiClient {
         playerName: state.player.name || meta.defaultName,
         source: meta.source,
         summary: extractProgressSummary(state),
-        state: JSON.parse(serializeGameState(state)) as unknown,
+        state: serializeGameStateToObject(state),
         includeState,
         meta: collectBrowserMeta(),
       };
@@ -140,7 +140,7 @@ export class SessionApiClient {
         source,
         playSecondsDelta: Math.max(0, Math.round(playSecondsDelta)),
         summary: extractProgressSummary(state),
-        state: JSON.parse(serializeGameState(state)) as unknown,
+        state: serializeGameStateToObject(state),
         meta: collectBrowserMeta(),
       };
       const res = await this.fetchFn(this.url(`/api/sessions/${encodeURIComponent(sessionId)}/sync`), {
@@ -169,7 +169,7 @@ export class SessionApiClient {
         source,
         playSecondsDelta: Math.max(0, Math.round(playSecondsDelta)),
         summary: extractProgressSummary(state),
-        state: JSON.parse(serializeGameState(state)) as unknown,
+        state: serializeGameStateToObject(state),
         meta: collectBrowserMeta(),
         ...(creds?.authToken ? { authToken: creds.authToken } : {}),
         ...(creds?.sessionSecret ? { sessionSecret: creds.sessionSecret } : {}),

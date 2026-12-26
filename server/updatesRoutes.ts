@@ -11,8 +11,19 @@ import {
   VALID_UPDATE_CATEGORIES,
   type PatchPlayerUpdateInput,
   type PlayerUpdateCategory,
+  type PlayerUpdateRecord,
   type UpdatesStore,
 } from './updatesStore';
+
+const UPDATES_CACHE_TTL_MS = 30_000;
+const updatesCacheByStore = new WeakMap<
+  UpdatesStore,
+  Map<number, { updates: PlayerUpdateRecord[]; latestId: number | null; expiresAtMs: number }>
+>();
+
+function invalidateUpdatesCache(store: UpdatesStore): void {
+  updatesCacheByStore.delete(store);
+}
 
 export interface UpdatesRouteDeps {
   readonly updatesStore: UpdatesStore;
@@ -80,12 +91,26 @@ export async function handleUpdatesRoute(
   const { updatesStore, sendJson, readJsonBody } = deps;
 
   if (method === 'GET' && pathname === '/api/updates') {
-    const limit = Number(url.searchParams.get('limit') ?? '50');
-    const updates = await updatesStore.list(Number.isFinite(limit) ? limit : 50);
+    const rawLimit = Number(url.searchParams.get('limit') ?? '50');
+    const safeLimit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.round(rawLimit))) : 50;
+    const now = Date.now();
+    let byLimit = updatesCacheByStore.get(updatesStore);
+    const hit = byLimit?.get(safeLimit);
+    if (hit && hit.expiresAtMs > now) {
+      sendJson(res, 200, { ok: true, updates: hit.updates, latestId: hit.latestId });
+      return true;
+    }
+    const updates = await updatesStore.list(safeLimit);
     const latestId = updates.reduce<number | null>(
       (max, item) => (max === null || item.id > max ? item.id : max),
       null,
     );
+    if (!byLimit) {
+      byLimit = new Map();
+      updatesCacheByStore.set(updatesStore, byLimit);
+    }
+    if (byLimit.size > 16) byLimit.clear();
+    byLimit.set(safeLimit, { updates, latestId, expiresAtMs: now + UPDATES_CACHE_TTL_MS });
     sendJson(res, 200, { ok: true, updates, latestId });
     return true;
   }
@@ -127,6 +152,7 @@ export async function handleUpdatesRoute(
       pinned: Boolean(body['pinned']),
       author: authorOverride || auth.author,
     });
+    invalidateUpdatesCache(updatesStore);
     sendJson(res, 201, { ok: true, update: record });
     return true;
   }
@@ -149,6 +175,7 @@ export async function handleUpdatesRoute(
         sendJson(res, 404, { ok: false, error: 'UPDATE_NOT_FOUND' });
         return true;
       }
+      invalidateUpdatesCache(updatesStore);
       sendJson(res, 200, { ok: true, deletedId: id });
       return true;
     }
@@ -186,6 +213,7 @@ export async function handleUpdatesRoute(
       sendJson(res, 404, { ok: false, error: 'UPDATE_NOT_FOUND' });
       return true;
     }
+    invalidateUpdatesCache(updatesStore);
     sendJson(res, 200, { ok: true, update: updated });
     return true;
   }

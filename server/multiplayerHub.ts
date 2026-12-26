@@ -9,6 +9,24 @@ import type { OnlinePlayerPresence, ScreenKind, TimeSlot } from './multiplayerTy
 const PRESENCE_TTL_MS = 45_000;
 const PRUNE_INTERVAL_MS = 10_000;
 const KEEPALIVE_INTERVAL_MS = 20_000;
+const PRESENCE_COALESCE_MS = 1_500;
+const MAX_SSE_BUFFER_BYTES = 256 * 1024;
+const RU_COLLATOR = new Intl.Collator('ru');
+
+function hasMaterialPresenceChange(prev: OnlinePlayerPresence, next: OnlinePlayerPresence): boolean {
+  return (
+    prev.playerName !== next.playerName ||
+    prev.isRegistered !== next.isRegistered ||
+    prev.currentNodeId !== next.currentNodeId ||
+    prev.screen !== next.screen ||
+    prev.simDay !== next.simDay ||
+    Math.floor(prev.simHour) !== Math.floor(next.simHour) ||
+    prev.timeSlot !== next.timeSlot ||
+    prev.rodPhase !== next.rodPhase ||
+    prev.totalCaughtCount !== next.totalCaughtCount ||
+    prev.personalBestWeightKg !== next.personalBestWeightKg
+  );
+}
 
 export function getTimeSlot(simHour: number): TimeSlot {
   const h = ((simHour % 24) + 24) % 24;
@@ -51,9 +69,11 @@ interface PresenceEntry {
 
 export class MultiplayerHub {
   private readonly players = new Map<string, PresenceEntry>();
-  private readonly sseClients = new Map<ServerResponse, { nodeId: string | null }>();
+  private readonly sseClients = new Map<ServerResponse, { nodeId: string | null; waterbodyId: string | null }>();
   private pruneTimer: ReturnType<typeof setInterval> | null = null;
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+  private presenceFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  private cachedOnlinePlayers: OnlinePlayerPresence[] | null = null;
 
   startTimers(): void {
     if (!this.pruneTimer) {
@@ -75,10 +95,26 @@ export class MultiplayerHub {
       clearInterval(this.keepaliveTimer);
       this.keepaliveTimer = null;
     }
+    if (this.presenceFlushTimer) {
+      clearTimeout(this.presenceFlushTimer);
+      this.presenceFlushTimer = null;
+    }
+  }
+
+  private schedulePresenceBroadcast(): void {
+    if (this.sseClients.size === 0 || this.presenceFlushTimer) return;
+    this.presenceFlushTimer = setTimeout(() => {
+      this.presenceFlushTimer = null;
+      if (this.sseClients.size > 0) {
+        this.broadcast('presence', this.getOnlinePlayers());
+      }
+    }, PRESENCE_COALESCE_MS);
+    this.presenceFlushTimer.unref?.();
   }
 
   upsertPresence(input: HeartbeatInput): OnlinePlayerPresence {
     const now = Date.now();
+    const prev = this.players.get(input.sessionId)?.presence;
     const presence: OnlinePlayerPresence = {
       sessionId: input.sessionId,
       playerName: input.playerName,
@@ -94,25 +130,39 @@ export class MultiplayerHub {
       lastHeartbeatAt: new Date(now).toISOString(),
     };
     this.players.set(input.sessionId, { presence, expiresAtMs: now + PRESENCE_TTL_MS });
-    this.broadcast('presence', this.getOnlinePlayers());
+    this.cachedOnlinePlayers = null;
+    if (!prev || hasMaterialPresenceChange(prev, presence)) {
+      this.schedulePresenceBroadcast();
+    }
     return presence;
   }
 
   removePresence(sessionId: string): void {
     if (this.players.delete(sessionId)) {
-      this.broadcast('presence', this.getOnlinePlayers());
+      this.cachedOnlinePlayers = null;
+      this.schedulePresenceBroadcast();
     }
   }
 
   getOnlinePlayers(): OnlinePlayerPresence[] {
-    this.pruneExpiredSilent();
-    return Array.from(this.players.values())
-      .map((entry) => entry.presence)
-      .sort((a, b) => a.playerName.localeCompare(b.playerName, 'ru'));
+    if (this.pruneExpiredSilent()) {
+      this.cachedOnlinePlayers = null;
+    }
+    if (!this.cachedOnlinePlayers) {
+      this.cachedOnlinePlayers = Array.from(this.players.values())
+        .map((entry) => entry.presence)
+        .sort((a, b) => RU_COLLATOR.compare(a.playerName, b.playerName));
+    }
+    return this.cachedOnlinePlayers;
   }
 
-  getNearbyPlayers(sessionId: string, nodeId?: string, simHour?: number): OnlinePlayerPresence[] {
-    const all = this.getOnlinePlayers();
+  getNearbyPlayers(
+    sessionId: string,
+    nodeId?: string,
+    simHour?: number,
+    precomputedAll?: readonly OnlinePlayerPresence[],
+  ): OnlinePlayerPresence[] {
+    const all = precomputedAll ?? this.getOnlinePlayers();
     const self = this.players.get(sessionId)?.presence;
     const ref: OnlinePlayerPresence = self ?? {
       sessionId,
@@ -131,8 +181,8 @@ export class MultiplayerHub {
     return all.filter((p) => arePlayersNearby(ref, p));
   }
 
-  addSseClient(res: ServerResponse, nodeId: string | null = null): void {
-    this.sseClients.set(res, { nodeId });
+  addSseClient(res: ServerResponse, nodeId: string | null = null, waterbodyId: string | null = null): void {
+    this.sseClients.set(res, { nodeId, waterbodyId });
     res.on('close', () => {
       this.sseClients.delete(res);
     });
@@ -160,33 +210,44 @@ export class MultiplayerHub {
     return { total, byNode };
   }
 
-  sendSseEvent(res: ServerResponse, event: string, data: unknown): void {
-    if (res.writableEnded || res.destroyed) {
-      this.sseClients.delete(res);
+  private safeWriteSse(client: ServerResponse, payload: string): void {
+    if (client.writableEnded || client.destroyed || client.writableLength > MAX_SSE_BUFFER_BYTES) {
+      this.sseClients.delete(client);
+      if (!client.destroyed && client.writableLength > MAX_SSE_BUFFER_BYTES) {
+        client.destroy();
+      }
       return;
     }
     try {
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      client.write(payload);
     } catch {
-      this.sseClients.delete(res);
+      this.sseClients.delete(client);
     }
   }
 
+  sendSseEvent(res: ServerResponse, event: string, data: unknown): void {
+    this.safeWriteSse(res, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  }
+
   broadcast(event: string, data: unknown, targetNodeId?: string | null): void {
+    if (this.sseClients.size === 0) return;
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const [client, meta] of this.sseClients) {
       if (targetNodeId && meta.nodeId && meta.nodeId !== targetNodeId) {
         continue;
       }
-      if (client.writableEnded || client.destroyed) {
-        this.sseClients.delete(client);
+      this.safeWriteSse(client, payload);
+    }
+  }
+
+  broadcastPoolUpdate(pool: { readonly waterbodyId: string } & Record<string, unknown>): void {
+    if (this.sseClients.size === 0) return;
+    const payload = `event: pool_update\ndata: ${JSON.stringify(pool)}\n\n`;
+    for (const [client, meta] of this.sseClients) {
+      if (meta.waterbodyId && meta.waterbodyId !== pool.waterbodyId) {
         continue;
       }
-      try {
-        client.write(payload);
-      } catch {
-        this.sseClients.delete(client);
-      }
+      this.safeWriteSse(client, payload);
     }
   }
 
@@ -204,21 +265,14 @@ export class MultiplayerHub {
 
   private pruneExpired(): void {
     if (this.pruneExpiredSilent()) {
-      this.broadcast('presence', this.getOnlinePlayers());
+      this.cachedOnlinePlayers = null;
+      this.schedulePresenceBroadcast();
     }
   }
 
   private sendKeepalive(): void {
     for (const client of this.sseClients.keys()) {
-      if (client.writableEnded || client.destroyed) {
-        this.sseClients.delete(client);
-        continue;
-      }
-      try {
-        client.write(': keepalive\n\n');
-      } catch {
-        this.sseClients.delete(client);
-      }
+      this.safeWriteSse(client, ': keepalive\n\n');
     }
   }
 }

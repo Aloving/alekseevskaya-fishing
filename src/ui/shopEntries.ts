@@ -126,6 +126,7 @@ export function getShopEntriesForTab(
         price: f.price,
         spec: `Ветер ${Math.round(f.windStability * 100)}%${f.nightVisibility >= 0.9 ? ' · 🌙 Светлячок' : ''}${f.castRangeBonus > 0.1 ? ` · +${Math.round(f.castRangeBonus * 100)}% дальн.` : ''}`,
         desc: f.desc,
+        image: f.image,
       }));
     case 'feeder_rig':
       return [
@@ -136,6 +137,7 @@ export function getShopEntriesForTab(
           price: w.price,
           spec: `${w.weightGrams} г · ${w.isCage ? 'Кормушка' : 'Грузило'}${w.allowsMethod ? ' · Метод' : ''}`,
           desc: w.desc,
+          image: w.image,
         })),
         ...(s.biteAlarms ?? []).map((a) => ({
           id: a.id,
@@ -144,6 +146,7 @@ export function getShopEntriesForTab(
           price: a.price,
           spec: `${a.soundStyle === 'electronic' ? '⚡ Электронный LED' : '🔔 Колокольчик'} · +${a.biteWindowBonusSec}с`,
           desc: a.desc,
+          image: a.image,
         })),
         ...(s.feederGums ?? []).map((g) => ({
           id: g.id,
@@ -152,6 +155,7 @@ export function getShopEntriesForTab(
           price: g.price,
           spec: `Аморт. +${Math.round(g.shockAbsorptionBonus * 100)}% · −${Math.round(g.escapeReduction * 100)}% сходов`,
           desc: g.desc,
+          image: g.image,
         })),
       ];
     case 'hooks':

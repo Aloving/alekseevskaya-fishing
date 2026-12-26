@@ -146,6 +146,10 @@ function buildShopImageMap(catalogs: GameCatalogs): Map<string, string | undefin
     catalogs.shop.lines,
     catalogs.shop.leaders,
     catalogs.shop.hooksAndTools,
+    catalogs.shop.floats ?? [],
+    catalogs.shop.feederWeights ?? [],
+    catalogs.shop.biteAlarms ?? [],
+    catalogs.shop.feederGums ?? [],
     catalogs.shop.baits,
     catalogs.shop.groundbaits,
     catalogs.shop.campingAndFood,
@@ -165,7 +169,17 @@ function collectOwnedTackleImages(state: GameState, catalogs: GameCatalogs): (st
 
   for (const slot of state.rigSlots) {
     if (slot.baitItemId) urls.push(imgById.get(slot.baitItemId));
-    for (const instId of [slot.rodInstanceId, slot.reelInstanceId, slot.lineInstanceId, slot.leaderInstanceId, slot.hookInstanceId]) {
+    for (const instId of [
+      slot.rodInstanceId,
+      slot.reelInstanceId,
+      slot.lineInstanceId,
+      slot.leaderInstanceId,
+      slot.hookInstanceId,
+      slot.floatInstanceId,
+      slot.feederWeightInstanceId,
+      slot.biteAlarmInstanceId,
+      slot.feederGumInstanceId,
+    ]) {
       if (!instId) continue;
       const itemId = instById.get(instId);
       if (itemId) urls.push(imgById.get(itemId));

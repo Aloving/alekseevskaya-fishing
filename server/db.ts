@@ -41,9 +41,10 @@ export function createPgPool(connectionString = process.env['DATABASE_URL']): Po
   return new Pool({
     connectionString,
     ssl: useSsl ? { rejectUnauthorized: false } : undefined,
-    max: Number(process.env['PG_POOL_MAX'] ?? 10),
+    max: Number(process.env['PG_POOL_MAX'] ?? 20),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    statement_timeout: Number(process.env['PG_STATEMENT_TIMEOUT_MS'] ?? 10_000),
   });
 }
 
@@ -79,6 +80,15 @@ export async function safeRollback(client: PoolClient): Promise<void> {
 }
 
 export async function ensureSchema(pool: Pool): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      filename TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  const appliedRes = await pool.query<{ filename: string }>('SELECT filename FROM schema_migrations');
+  const applied = new Set(appliedRes.rows.map((r) => r.filename));
+
   const migrations = [
     '001_player_sessions.sql',
     '002_multiplayer_and_pools.sql',
@@ -88,12 +98,18 @@ export async function ensureSchema(pool: Pool): Promise<void> {
     '006_remove_legacy_spots.sql',
     '007_activity_monitor.sql',
     '008_player_updates.sql',
+    '009_performance_indexes.sql',
   ];
   for (const filename of migrations) {
+    if (applied.has(filename)) continue;
     const localPath = join(__dirname, 'migrations', filename);
     const fallbackPath = join(process.cwd(), 'server', 'migrations', filename);
     const migrationPath = existsSync(localPath) ? localPath : fallbackPath;
     const sql = readFileSync(migrationPath, 'utf8');
     await pool.query(sql);
+    await pool.query(
+      'INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT (filename) DO NOTHING',
+      [filename],
+    );
   }
 }

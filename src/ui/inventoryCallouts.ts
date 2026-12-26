@@ -146,19 +146,21 @@ export function buildRigCalloutsColumn(params: {
     return box;
   };
 
+  const calloutArt = (image: string | undefined, alt: string, fallbackSvg: string, boxEl?: HTMLElement): string => {
+    if (!image) return fallbackSvg;
+    if (boxEl) boxEl.style.padding = '0';
+    return renderPhotoArtFrame({
+      src: image, alt, frameClass: 'af-art-frame--fill', imgClass: 'rr-inv-callout-img', fallbackSvg,
+    });
+  };
+
   // Shared Box: Reel
   const buildReelBox = (): HTMLElement => {
     const { box, inner } = makeBox(view.activeCategory === 'reel', () => selectCat('reel'));
     const reelItem = getInventoryItem(state, slot.reelInstanceId);
     const reelDef = reelItem ? findReelDef(catalogs.shop, reelItem.itemId) : null;
     if (reelItem && reelDef) {
-      const vis = reelDef.image
-        ? renderPhotoArtFrame({
-            src: reelDef.image, alt: reelDef.name, frameClass: 'af-art-frame--fill',
-            imgClass: 'rr-inv-callout-img', fallbackSvg: renderSmallReelSvg(reelItem.itemId),
-          })
-        : renderSmallReelSvg(reelItem.itemId);
-      if (reelDef.image) inner.style.padding = '0';
+      const vis = calloutArt(reelDef.image, reelDef.name, renderSmallReelSvg(reelItem.itemId), inner);
       inner.innerHTML = `${vis}<div class="rr-inv-callout-cap">${reelDef.dragPowerKg}кг · ${Math.round(reelItem.durability * 100)}%</div>`;
       addDetach(inner, 'reel');
     } else {
@@ -209,7 +211,8 @@ export function buildRigCalloutsColumn(params: {
     const fwItem = getInventoryItem(state, slot.feederWeightInstanceId ?? null);
     const fwDef = fwItem ? findFeederWeightDef(catalogs.shop, fwItem.itemId) : null;
     if (fwItem && fwDef) {
-      fwBox.inner.innerHTML = `${renderRigPartSvg('feeder_weight', fwDef.id, true) ?? ''}<div class="rr-inv-callout-cap">${fwDef.weightGrams}г · ${fwDef.isCage ? 'Корм.' : 'Груз'}</div>`;
+      const vis = calloutArt(fwDef.image, fwDef.name, renderRigPartSvg('feeder_weight', fwDef.id, true) ?? '', fwBox.inner);
+      fwBox.inner.innerHTML = `${vis}<div class="rr-inv-callout-cap">${fwDef.weightGrams}г · ${fwDef.isCage ? 'Корм.' : 'Груз'}</div>`;
       addDetach(fwBox.inner, 'feeder_weight');
     } else {
       fwBox.inner.innerHTML = '<span style="font-size:10px;color:#b45309;font-weight:700;">+ Кормушка / Груз</span>';
@@ -223,7 +226,8 @@ export function buildRigCalloutsColumn(params: {
     const alTop = document.createElement('div');
     alTop.style.cssText = 'flex:1;width:100%;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;';
     if (alItem && alDef) {
-      alTop.innerHTML = `${renderRigPartSvg('bite_alarm', alDef.id, true) ?? ''}<div class="rr-inv-callout-cap">${alDef.soundStyle === 'electronic' ? 'LED Сигн.' : 'Бубенчик'}</div>`;
+      const vis = calloutArt(alDef.image, alDef.name, renderRigPartSvg('bite_alarm', alDef.id, true) ?? '');
+      alTop.innerHTML = `${vis}<div class="rr-inv-callout-cap">${alDef.soundStyle === 'electronic' ? 'LED Сигн.' : 'Бубенчик'}</div>`;
       addDetach(alTop, 'bite_alarm');
     } else {
       alTop.innerHTML = '<span style="font-size:9.5px;color:#64748b;">Колокольчик</span>';
@@ -247,7 +251,8 @@ export function buildRigCalloutsColumn(params: {
     const flItem = getInventoryItem(state, slot.floatInstanceId ?? null);
     const flDef = flItem ? findFloatDef(catalogs.shop, flItem.itemId) : null;
     if (flItem && flDef) {
-      flBox.inner.innerHTML = `${renderRigPartSvg('float', flDef.id, true) ?? ''}<div class="rr-inv-callout-cap">${flDef.name.split(' ')[0]}${flDef.nightVisibility >= 0.9 ? ' 🌙' : ''}</div>`;
+      const vis = calloutArt(flDef.image, flDef.name, renderRigPartSvg('float', flDef.id, true) ?? '', flBox.inner);
+      flBox.inner.innerHTML = `${vis}<div class="rr-inv-callout-cap">${flDef.name.split(' ')[0]}${flDef.nightVisibility >= 0.9 ? ' 🌙' : ''}</div>`;
       addDetach(flBox.inner, 'float');
     } else {
       flBox.inner.innerHTML = '<span style="font-size:10px;color:#b45309;font-weight:700;">+ Поплавок</span>';
@@ -257,13 +262,7 @@ export function buildRigCalloutsColumn(params: {
     const hkItem = getInventoryItem(state, slot.hookInstanceId);
     const hkDef = hkItem ? findHookOrToolDef(catalogs.shop, hkItem.itemId) : null;
     if (hkItem && hkDef) {
-      const vis = hkDef.image
-        ? renderPhotoArtFrame({
-            src: hkDef.image, alt: hkDef.name, frameClass: 'af-art-frame--fill',
-            imgClass: 'rr-inv-callout-img', fallbackSvg: renderSmallHookSvg(hkItem.itemId),
-          })
-        : renderSmallHookSvg(hkItem.itemId);
-      if (hkDef.image) hkBox.inner.style.padding = '0';
+      const vis = calloutArt(hkDef.image, hkDef.name, renderSmallHookSvg(hkItem.itemId), hkBox.inner);
       hkBox.inner.innerHTML = `${vis}<div class="rr-inv-callout-cap">№${hkDef.size ?? '?'} ×${hkItem.quantity}</div>`;
       addDetach(hkBox.inner, 'hook');
     } else {

@@ -26,6 +26,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 // Anti-abuse sliding window for catch registration (prevents rapid fake-catch farming)
 const CATCH_WINDOW_MS = 60_000;
 const MAX_CATCHES_PER_MINUTE = 18;
+const MAX_CATCH_LIMITER_ENTRIES = 5_000;
 const catchTimestampsBySession = new Map<string, number[]>();
 
 export interface EconomyRouteDeps {
@@ -74,10 +75,17 @@ export async function authorizeSessionAccess(params: {
     extractBearerToken(req) ||
     (body && typeof body['authToken'] === 'string' ? body['authToken'].trim() : '');
 
-  // Check if registered account via mpStore or sessionStore
-  const verifiedBearer = bearer ? await mpStore.verifyAuthToken(bearer) : null;
-  if (verifiedBearer && verifiedBearer.sessionId === sessionId) {
+  // Fast path: match bearer directly against the session row's authToken (avoids a redundant second DB query)
+  if (authInfo?.isRegistered && bearer && authInfo.authToken && safeTokenEqual(bearer, authInfo.authToken)) {
     return { ok: true };
+  }
+
+  // Fallback for multi-token or in-memory test setups where authToken lives in mpStore
+  if (bearer && (!authInfo || authInfo.isRegistered)) {
+    const verifiedBearer = await mpStore.verifyAuthToken(bearer);
+    if (verifiedBearer && verifiedBearer.sessionId === sessionId) {
+      return { ok: true };
+    }
   }
 
   if (!authInfo) {
@@ -85,9 +93,6 @@ export async function authorizeSessionAccess(params: {
   }
 
   if (authInfo.isRegistered) {
-    if (authInfo.authToken && safeTokenEqual(bearer, authInfo.authToken)) {
-      return { ok: true };
-    }
     return { ok: false, status: 401, error: 'AUTH_TOKEN_REQUIRED' };
   }
 
@@ -109,6 +114,13 @@ export async function authorizeSessionAccess(params: {
 
 function checkCatchRateLimit(sessionId: string): boolean {
   const now = Date.now();
+  if (catchTimestampsBySession.size > MAX_CATCH_LIMITER_ENTRIES) {
+    for (const [k, ts] of catchTimestampsBySession) {
+      if (ts.length === 0 || now - ts[ts.length - 1]! >= CATCH_WINDOW_MS) {
+        catchTimestampsBySession.delete(k);
+      }
+    }
+  }
   const prev = catchTimestampsBySession.get(sessionId) ?? [];
   const recent = prev.filter((t) => now - t < CATCH_WINDOW_MS);
   if (recent.length >= MAX_CATCHES_PER_MINUTE) {

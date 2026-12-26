@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { ActivityMonitor } from './activityMonitor';
 import { ActivityRepository } from './activityRepository';
-import { hashPassword, validatePassword, validateUsername } from './authCrypto';
+import { hashPasswordAsync, validatePassword, validateUsername } from './authCrypto';
 import { createPgPool, ensureSchema, loadDotEnv } from './db';
 import { MultiplayerHub } from './multiplayerHub';
 import { PostgresMultiplayerStore } from './postgresMultiplayerStore';
@@ -70,7 +70,7 @@ async function main(): Promise<void> {
       const seededAdmin = await mpStore.ensureAdminAccount({
         username: u.username,
         usernameLower: u.lower,
-        passwordHash: hashPassword(p.password),
+        passwordHash: await hashPasswordAsync(p.password),
       });
       console.log(
         `[alekseevskaya-server] admin account ready: ${seededAdmin.username} (${seededAdmin.created ? 'created' : 'existing'})`,
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
   const ecoTimer = setInterval(() => {
     void mpStore.advanceAllPools(0.05).then((updated) => {
       for (const p of updated) {
-        hub.broadcast('pool_update', {
+        hub.broadcastPoolUpdate({
           waterbodyId: p.waterbodyId,
           name: p.name,
           simDay: p.simDay,

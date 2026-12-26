@@ -2,6 +2,7 @@
  * World-map spot icons for both Canvas 2D medallions and the HTML sidebar list.
  * Custom font-independent vector icons:
  * - tsaplino_lake: grey heron standing on one leg in blue water (Озеро Цаплино)
+ * - mokhovets_deep: 2.5D mossy-green lake basin with miniature pines (Озеро Моховец)
  * - buzuluk_bridge: sleek concrete girder road bridge over open river water (Бузулук под мостом)
  * - chiganak: single leafless tilted velvety cattail rising from blue water (рогоз — Чиганак)
  * - chiganak_oxbow: wind-swept golden reed plumes rising from water (золотые метёлки камыша — Старица Чиганак)
@@ -13,14 +14,22 @@ import {
   drawOxbowReedsIcon,
   drawTreeOverWaterIcon,
 } from './mapSpotIconPainters';
-import { drawBuzulukBridgeIcon, drawTsaplinoHeronIcon } from './mapSpotLandmarkPainters';
+import {
+  drawBuzulukBridgeIcon,
+  drawMokhovetsLakeIcon,
+  drawTsaplinoHeronIcon,
+} from './mapSpotLandmarkPainters';
 
 export {
   drawChiganakCattailIcon,
   drawOxbowReedsIcon,
   drawTreeOverWaterIcon,
 } from './mapSpotIconPainters';
-export { drawBuzulukBridgeIcon, drawTsaplinoHeronIcon } from './mapSpotLandmarkPainters';
+export {
+  drawBuzulukBridgeIcon,
+  drawMokhovetsLakeIcon,
+  drawTsaplinoHeronIcon,
+} from './mapSpotLandmarkPainters';
 
 const SPOT_ICONS: Readonly<Record<string, string>> = {
   tsaplino_lake: '🦆',
@@ -124,8 +133,22 @@ export const MAP_ICON_TSAPLINO_SVG =
   '<circle cx="15.1" cy="4.65" r="0.55" fill="#0f172a"/>' +
   '</svg>';
 
+export const MAP_ICON_MOKHOVETS_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">' +
+  '<ellipse cx="12.0" cy="16.0" rx="10.2" ry="5.6" fill="#15803d" stroke="#14532d" stroke-width="0.95"/>' +
+  '<ellipse cx="12.0" cy="14.6" rx="10.1" ry="5.2" fill="#22c55e" stroke="#14532d" stroke-width="0.9"/>' +
+  '<ellipse cx="12.0" cy="14.9" rx="7.2" ry="3.3" fill="#0ea5e9" stroke="#0369a1" stroke-width="0.9"/>' +
+  '<ellipse cx="12.6" cy="15.3" rx="4.4" ry="1.8" fill="#0284c7" opacity="0.65"/>' +
+  '<path d="M7.4 14.6 Q10.0 13.8 12.6 14.6 T16.6 14.6" fill="none" stroke="#e0f2fe" stroke-width="1.1" stroke-linecap="round"/>' +
+  '<path d="M9.6 16.4 Q12.0 15.9 14.4 16.4" fill="none" stroke="#bae6fd" stroke-width="0.95" stroke-linecap="round"/>' +
+  '<path d="M8.4 5.0 L5.8 10.6 L11.0 10.6 Z" fill="#16a34a" stroke="#14532d" stroke-width="0.85" stroke-linejoin="round"/>' +
+  '<path d="M12.6 3.6 L9.6 10.2 L15.6 10.2 Z" fill="#22c55e" stroke="#14532d" stroke-width="0.85" stroke-linejoin="round"/>' +
+  '<path d="M16.4 6.2 L14.2 10.8 L18.6 10.8 Z" fill="#16a34a" stroke="#14532d" stroke-width="0.8" stroke-linejoin="round"/>' +
+  '</svg>';
+
 const CUSTOM_LIST_SVGS: Readonly<Record<string, string>> = {
   tsaplino_lake: MAP_ICON_TSAPLINO_SVG,
+  mokhovets_deep: MAP_ICON_MOKHOVETS_SVG,
   buzuluk_bridge: MAP_ICON_BUZULUK_BRIDGE_SVG,
   chiganak: MAP_ICON_CHIGANAK_SVG,
   chiganak_oxbow: MAP_ICON_OXBOW_SVG,
@@ -134,6 +157,7 @@ const CUSTOM_LIST_SVGS: Readonly<Record<string, string>> = {
 
 const CUSTOM_CANVAS_PAINTERS: Readonly<Record<string, (ctx: CanvasRenderingContext2D, x: number, y: number, size: number) => void>> = {
   tsaplino_lake: drawTsaplinoHeronIcon,
+  mokhovets_deep: drawMokhovetsLakeIcon,
   buzuluk_bridge: drawBuzulukBridgeIcon,
   chiganak: drawChiganakCattailIcon,
   chiganak_oxbow: drawOxbowReedsIcon,

@@ -3,7 +3,7 @@
  * network activity log, and authoritative shared waterbody fish pools.
  */
 import type { Pool } from 'pg';
-import { generateAuthToken, generateUuid, verifyPassword } from './authCrypto';
+import { generateAuthToken, generateUuid, verifyPasswordAsync } from './authCrypto';
 import { safeRollback, withPgClient } from './db';
 import {
   cloneServerEconomy,
@@ -83,8 +83,24 @@ function mapPoolRow(row: PoolDbRow): WaterbodyPoolRecord {
   };
 }
 
+const AUTH_TOKEN_CACHE_TTL_MS = 30_000;
+const AUTH_TOKEN_CACHE_MAX = 2_000;
+const UUID_TEXT_RE = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+
 export class PostgresMultiplayerStore implements MultiplayerStore {
+  private readonly authCache = new Map<string, { value: { sessionId: string; account: AccountProfile }; expiresAtMs: number }>();
+
   constructor(private readonly pool: Pool) {}
+
+  private invalidateAuthToken(token: string): void {
+    this.authCache.delete(token);
+  }
+
+  private invalidateSessionAuthTokens(sessionId: string): void {
+    for (const [k, entry] of this.authCache) {
+      if (entry.value.sessionId === sessionId) this.authCache.delete(k);
+    }
+  }
 
   async registerAccount(input: Parameters<MultiplayerStore['registerAccount']>[0]): Promise<AuthResult> {
     return withPgClient(this.pool, async (client) => {
@@ -222,7 +238,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         [input.usernameLower],
       );
       const acc = accRes.rows[0];
-      if (!acc || !verifyPassword(input.password, acc.password_hash)) {
+      if (!acc || !(await verifyPasswordAsync(input.password, acc.password_hash))) {
         await client.query('ROLLBACK');
         return { ok: false, error: 'INVALID_CREDENTIALS' };
       }
@@ -272,6 +288,7 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         );
       }
       await client.query('COMMIT');
+      this.invalidateSessionAuthTokens(sessionId);
       return {
         ok: true,
         sessionId,
@@ -296,6 +313,13 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
 
   async verifyAuthToken(token: string): Promise<{ sessionId: string; account: AccountProfile } | null> {
     if (!token) return null;
+    const now = Date.now();
+    const cached = this.authCache.get(token);
+    if (cached && cached.expiresAtMs > now) {
+      return cached.value;
+    }
+    if (cached) this.authCache.delete(token);
+
     const res = await this.pool.query<{
       session_id: string;
       account_id: string;
@@ -306,14 +330,14 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
     }>(
       `SELECT s.session_id, a.account_id, a.username, a.is_admin, a.created_at, a.last_login_at
        FROM player_sessions s
-       JOIN player_accounts a ON a.account_id::text = s.account_id
+       JOIN player_accounts a ON s.account_id ~* '${UUID_TEXT_RE}' AND a.account_id = s.account_id::uuid
        WHERE s.auth_token = $1 AND s.is_registered = TRUE
        LIMIT 1`,
       [token],
     );
     const r = res.rows[0];
     if (!r) return null;
-    return {
+    const result = {
       sessionId: r.session_id,
       account: {
         accountId: r.account_id,
@@ -323,10 +347,17 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
         lastLoginAt: toIso(r.last_login_at),
       },
     };
+    if (this.authCache.size >= AUTH_TOKEN_CACHE_MAX) {
+      const oldest = this.authCache.keys().next().value;
+      if (oldest !== undefined) this.authCache.delete(oldest);
+    }
+    this.authCache.set(token, { value: result, expiresAtMs: now + AUTH_TOKEN_CACHE_TTL_MS });
+    return result;
   }
 
   async logoutSession(token: string): Promise<void> {
     if (!token) return;
+    this.invalidateAuthToken(token);
     await this.pool.query(`UPDATE player_sessions SET auth_token = NULL WHERE auth_token = $1`, [token]);
   }
 
@@ -649,12 +680,12 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
           biomassAfterKg,
         ],
       );
+      await client.query('COMMIT');
+      // Update player_sessions stats OUTSIDE the waterbody_pools FOR UPDATE lock to avoid lock contention & deadlocks
       if (input.outcome === 'caught') {
         await client.query(
           `UPDATE player_sessions
-           SET total_caught_count = GREATEST(total_caught_count + 1, (
-                 SELECT COUNT(*)::int FROM waterbody_catch_log WHERE session_id = $1 AND outcome = 'caught'
-               )),
+           SET total_caught_count = total_caught_count + 1,
                personal_best_weight_kg = CASE WHEN $2 > personal_best_weight_kg THEN $2 ELSE personal_best_weight_kg END,
                personal_best_species_id = CASE WHEN $2 > personal_best_weight_kg THEN $3 ELSE personal_best_species_id END,
                last_seen_at = NOW()
@@ -662,7 +693,6 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
           [input.sessionId, input.weightKg, input.speciesId],
         );
       }
-      await client.query('COMMIT');
       return { pool: record, biomassBeforeKg, biomassAfterKg };
       } catch (err) {
         await safeRollback(client);
@@ -672,17 +702,38 @@ export class PostgresMultiplayerStore implements MultiplayerStore {
   }
 
   async advanceAllPools(dtDays: number): Promise<WaterbodyPoolRecord[]> {
-    const pools = await this.getAllWaterbodyPools();
-    for (const p of pools) {
-      advancePoolDays(p, dtDays);
-      await this.pool.query(
-        `UPDATE waterbody_pools
-         SET sim_day = $2, cohorts_json = $3::jsonb, tracked_fish_json = $4::jsonb, updated_at = NOW()
-         WHERE waterbody_id = $1`,
-        [p.waterbodyId, p.simDay, JSON.stringify(p.cohorts), JSON.stringify(p.trackedFish)],
-      );
+    const activeIds = loadServerCatalogBundle().waterbodies.map((w) => w.id);
+    const updated: WaterbodyPoolRecord[] = [];
+    for (const wbId of activeIds) {
+      const rec = await withPgClient(this.pool, async (client) => {
+        try {
+          await client.query('BEGIN');
+          const res = await client.query<PoolDbRow>(
+            `SELECT * FROM waterbody_pools WHERE waterbody_id = $1 FOR UPDATE`,
+            [wbId],
+          );
+          if (!res.rows[0]) {
+            await client.query('ROLLBACK');
+            return null;
+          }
+          const p = mapPoolRow(res.rows[0]);
+          advancePoolDays(p, dtDays);
+          await client.query(
+            `UPDATE waterbody_pools
+             SET sim_day = $2, cohorts_json = $3::jsonb, tracked_fish_json = $4::jsonb, updated_at = NOW()
+             WHERE waterbody_id = $1`,
+            [p.waterbodyId, p.simDay, JSON.stringify(p.cohorts), JSON.stringify(p.trackedFish)],
+          );
+          await client.query('COMMIT');
+          return p;
+        } catch (err) {
+          await safeRollback(client);
+          throw err;
+        }
+      });
+      if (rec) updated.push(rec);
     }
-    return pools;
+    return updated;
   }
 
   async resetWaterbodyPool(waterbodyId: string): Promise<WaterbodyPoolRecord | null> {

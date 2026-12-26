@@ -75,15 +75,29 @@ describe('Visuals & Data-Driven Assets', () => {
       assertPublicAssetExists(bait.image, `bait:${bait.id}`);
     }
     for (const fl of catalogs.shop.floats ?? []) {
+      assertPublicAssetExists(fl.image, `float:${fl.id}`);
+      expect(renderShopItemArt('float', fl.id, fl.image, fl.name)).toContain(fl.image!);
       expect(renderShopItemArt('float', fl.id, undefined, fl.name)).toContain('<svg');
     }
     for (const fw of catalogs.shop.feederWeights ?? []) {
+      if (fw.image) {
+        assertPublicAssetExists(fw.image, `feeder_weight:${fw.id}`);
+        expect(renderShopItemArt('feeder_weight', fw.id, fw.image, fw.name)).toContain(fw.image);
+      }
       expect(renderShopItemArt('feeder_weight', fw.id, undefined, fw.name)).toContain('<svg');
     }
     for (const al of catalogs.shop.biteAlarms ?? []) {
+      if (al.image) {
+        assertPublicAssetExists(al.image, `bite_alarm:${al.id}`);
+        expect(renderShopItemArt('bite_alarm', al.id, al.image, al.name)).toContain(al.image);
+      }
       expect(renderShopItemArt('bite_alarm', al.id, undefined, al.name)).toContain('<svg');
     }
     for (const gm of catalogs.shop.feederGums ?? []) {
+      if (gm.image) {
+        assertPublicAssetExists(gm.image, `feeder_gum:${gm.id}`);
+        expect(renderShopItemArt('feeder_gum', gm.id, gm.image, gm.name)).toContain(gm.image);
+      }
       expect(renderShopItemArt('feeder_gum', gm.id, undefined, gm.name)).toContain('<svg');
     }
   });

@@ -53,6 +53,7 @@ export interface ServerCatalogBundle {
   readonly species: readonly ServerSpeciesDef[];
   readonly speciesMap: Readonly<Record<string, ServerSpeciesDef>>;
   readonly waterbodies: readonly RawWaterbodyConfig[];
+  readonly nodeToWaterbody: Readonly<Record<string, string>>;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -85,6 +86,7 @@ function weightKgFromLengthCm(sp: ServerSpeciesDef, lengthCm: number): number {
 }
 
 let cachedBundle: ServerCatalogBundle | null = null;
+const baseSpeciesBiomassCache = new Map<string, ReadonlyMap<string, number>>();
 
 export function loadServerCatalogBundle(cwd = process.cwd()): ServerCatalogBundle {
   if (cachedBundle) return cachedBundle;
@@ -96,12 +98,19 @@ export function loadServerCatalogBundle(cwd = process.cwd()): ServerCatalogBundl
     : join(cwd, '..', 'data', 'maps', 'alekseevskaya_region.json');
 
   const spRaw = JSON.parse(readFileSync(spPath, 'utf8')) as { species: ServerSpeciesDef[] };
-  const wbRaw = JSON.parse(readFileSync(wbPath, 'utf8')) as { waterbodies: RawWaterbodyConfig[] };
+  const wbRaw = JSON.parse(readFileSync(wbPath, 'utf8')) as {
+    regionMap?: { nodes?: Array<{ id: string; waterbodyId?: string }> };
+    waterbodies: RawWaterbodyConfig[];
+  };
   const speciesMap: Record<string, ServerSpeciesDef> = {};
   for (const sp of spRaw.species) {
     speciesMap[sp.id] = sp;
   }
-  cachedBundle = { species: spRaw.species, speciesMap, waterbodies: wbRaw.waterbodies };
+  const nodeToWaterbody: Record<string, string> = {};
+  for (const node of wbRaw.regionMap?.nodes ?? []) {
+    if (node.waterbodyId) nodeToWaterbody[node.id] = node.waterbodyId;
+  }
+  cachedBundle = { species: spRaw.species, speciesMap, waterbodies: wbRaw.waterbodies, nodeToWaterbody };
   return cachedBundle;
 }
 
@@ -270,18 +279,23 @@ export function computePoolTotals(pool: WaterbodyPoolRecord, bundle = loadServer
   const foodAvail = Math.round(clamp(1.15 - 0.55 * (raw.totalKg / capacityKg), 0.4, 1.18) * 1000) / 1000;
   const predatorSharePct = raw.totalKg > 0 ? Math.round((raw.predKg / raw.totalKg) * 1000) / 10 : 0;
 
-  const wb = bundle.waterbodies.find((w) => w.id === pool.waterbodyId);
-  const baseBySpecies = new Map<string, number>();
-  if (wb) {
-    const seedPool = seedSingleWaterbodyPool(wb.id, bundle);
-    if (seedPool) {
-      for (const c of seedPool.cohorts) {
-        baseBySpecies.set(c.speciesId, (baseBySpecies.get(c.speciesId) ?? 0) + c.count * c.avgWeightKg);
-      }
-      for (const tf of seedPool.trackedFish) {
-        baseBySpecies.set(tf.speciesId, (baseBySpecies.get(tf.speciesId) ?? 0) + tf.weightKg);
+  let baseBySpecies = baseSpeciesBiomassCache.get(pool.waterbodyId);
+  if (!baseBySpecies) {
+    const computed = new Map<string, number>();
+    const wb = bundle.waterbodies.find((w) => w.id === pool.waterbodyId);
+    if (wb) {
+      const seedPool = seedSingleWaterbodyPool(wb.id, bundle);
+      if (seedPool) {
+        for (const c of seedPool.cohorts) {
+          computed.set(c.speciesId, (computed.get(c.speciesId) ?? 0) + c.count * c.avgWeightKg);
+        }
+        for (const tf of seedPool.trackedFish) {
+          computed.set(tf.speciesId, (computed.get(tf.speciesId) ?? 0) + tf.weightKg);
+        }
       }
     }
+    baseBySpecies = computed;
+    baseSpeciesBiomassCache.set(pool.waterbodyId, computed);
   }
 
   const curBySpecies = new Map<string, { count: number; biomassKg: number }>();

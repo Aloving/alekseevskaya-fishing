@@ -713,7 +713,8 @@
       "castRangeBonus": 0,
       "currentBonus": 0,
       "desc": "Классический лёгкий поплавок. Простой и надёжный на тихой воде, но боится ветра и плохо виден ночью.",
-      "price": 25
+      "price": 25,
+      "image": "./assets/shop/float_quill.jpg"
     },
     {
       "id": "float_classic",
@@ -726,7 +727,8 @@
       "castRangeBonus": 0.05,
       "currentBonus": 0.04,
       "desc": "Яркая красно-белая антенна, уверенно держит мелкую рябь и продлевает окно подсечки (+0.4 с).",
-      "price": 80
+      "price": 80,
+      "image": "./assets/shop/float_classic.jpg"
     },
     {
       "id": "float_needle_sport",
@@ -739,7 +741,8 @@
       "castRangeBonus": 0.04,
       "currentBonus": 0.05,
       "desc": "Сверхчуткий тонкий поплавок: снижает осторожность плотвы, краснопёрки и леща на 25%!",
-      "price": 210
+      "price": 210,
+      "image": "./assets/shop/float_needle_sport.jpg"
     },
     {
       "id": "float_glow_night",
@@ -752,7 +755,8 @@
       "castRangeBonus": 0.06,
       "currentBonus": 0.05,
       "desc": "Фосфорная неоновая антенна ярко светится в сумерках и ночью — незаменим для ночного леща и судака.",
-      "price": 310
+      "price": 310,
+      "image": "./assets/shop/float_glow_night.jpg"
     },
     {
       "id": "float_bolognese_river",
@@ -765,7 +769,8 @@
       "castRangeBonus": 0.1,
       "currentBonus": 0.16,
       "desc": "Каплевидное тело и длинный киль: стабильно держит речное течение (+16% клёв на течении) и режет ветер.",
-      "price": 390
+      "price": 390,
+      "image": "./assets/shop/float_bolognese_river.jpg"
     },
     {
       "id": "float_waggler_match",
@@ -778,7 +783,8 @@
       "castRangeBonus": 0.22,
       "currentBonus": 0.1,
       "desc": "Огруженный дальнобойный поплавок: +22% к дальности заброса и почти полный иммунитет к ветру!",
-      "price": 520
+      "price": 520,
+      "image": "./assets/shop/float_waggler_match.jpg"
     }
   ],
   "feederWeights": [
@@ -794,7 +800,8 @@
       "trophyBias": 0,
       "visualStyle": "spoon",
       "desc": "Простое донное грузило без прикормки. Превращает даже обычную телескопичку в донку!",
-      "price": 45
+      "price": 45,
+      "image": "./assets/shop/sinker_spoon_30.jpg"
     },
     {
       "id": "feeder_spring_40",
@@ -822,7 +829,8 @@
       "trophyBias": 0.07,
       "visualStyle": "cage",
       "desc": "Речная сетчатая кормушка: надёжно держит течение и создаёт мощный кормовой стол на бровке.",
-      "price": 240
+      "price": 240,
+      "image": "./assets/shop/feeder_cage_60.jpg"
     },
     {
       "id": "feeder_bullet_80",

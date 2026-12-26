@@ -43,15 +43,17 @@ describe('map view helpers', () => {
     expect(150 + (80 - 150) * v.zoom + v.panY).toBeCloseTo(150, 5);
   });
 
-  it('renders custom vector/SVG icons for Tsaplino, Buzuluk Bridge, Chiganak, Oxbow, and Ostroluchka 1', () => {
+  it('renders custom vector/SVG icons for Tsaplino, Mokhovets, Buzuluk Bridge, Chiganak, Oxbow, and Ostroluchka 1', () => {
     const { catalogs } = loadGameData();
     const tsaplino = catalogs.region.nodes.find((n) => n.waterbodyId === 'tsaplino_lake')!;
+    const mokhovets = catalogs.region.nodes.find((n) => n.waterbodyId === 'mokhovets_deep')!;
     const bridge = catalogs.region.nodes.find((n) => n.waterbodyId === 'buzuluk_bridge')!;
     const chiganak = catalogs.region.nodes.find((n) => n.waterbodyId === 'chiganak')!;
     const oxbow = catalogs.region.nodes.find((n) => n.waterbodyId === 'chiganak_oxbow')!;
     const ostroluchka1 = catalogs.region.nodes.find((n) => n.waterbodyId === 'ostroluchka_1')!;
     const ostroluchka2 = catalogs.region.nodes.find((n) => n.waterbodyId === 'ostroluchka_2')!;
     expect(isCustomVectorNodeIcon(tsaplino)).toBe(true);
+    expect(isCustomVectorNodeIcon(mokhovets)).toBe(true);
     expect(isCustomVectorNodeIcon(bridge)).toBe(true);
     expect(isCustomVectorNodeIcon(chiganak)).toBe(true);
     expect(isCustomVectorNodeIcon(oxbow)).toBe(true);
@@ -63,6 +65,12 @@ describe('map view helpers', () => {
     expect(tsaplinoIcon).toContain('#f59e0b');
     expect(tsaplinoIcon).toContain('#0ea5e9');
     expect(tsaplinoIcon).not.toContain('🦆');
+
+    const mokhovetsIcon = getNodeListIconHtml(mokhovets);
+    expect(mokhovetsIcon).toContain('<svg');
+    expect(mokhovetsIcon).toContain('#22c55e');
+    expect(mokhovetsIcon).toContain('#0ea5e9');
+    expect(mokhovetsIcon).not.toContain('🐚');
 
     const bridgeIcon = getNodeListIconHtml(bridge);
     expect(bridgeIcon).toContain('<svg');
@@ -128,7 +136,7 @@ describe('map view helpers', () => {
       textBaseline: 'middle',
     } as unknown as CanvasRenderingContext2D;
 
-    for (const node of [tsaplino, bridge, chiganak, oxbow, ostroluchka1]) {
+    for (const node of [tsaplino, mokhovets, bridge, chiganak, oxbow, ostroluchka1]) {
       const before = vectorDraws;
       drawMapNodeIcon(mockCtx, node, 100, 100, 18);
       expect(vectorDraws - before).toBeGreaterThanOrEqual(8);

@@ -105,6 +105,7 @@ export interface HookOrToolDef {
 export interface FloatDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly visualStyle: 'quill' | 'classic' | 'needle' | 'glow' | 'bolognese' | 'waggler';
   readonly windStability: number;
   readonly nightVisibility: number;
@@ -119,6 +120,7 @@ export interface FloatDef {
 export interface FeederWeightDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly weightGrams: number;
   readonly isCage: boolean;
   readonly allowsMethod?: boolean;
@@ -134,6 +136,7 @@ export interface FeederWeightDef {
 export interface BiteAlarmDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly soundStyle: 'single_bell' | 'twin_bell' | 'electronic';
   readonly alertsOnNibble: boolean;
   readonly nightGlow: boolean;
@@ -145,6 +148,7 @@ export interface BiteAlarmDef {
 export interface FeederGumDef {
   readonly id: string;
   readonly name: string;
+  readonly image?: string;
   readonly shockAbsorptionBonus: number;
   readonly escapeReduction: number;
   readonly desc: string;

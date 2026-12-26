@@ -49,32 +49,52 @@ export function bakeBathymetry(config: WaterbodyConfig): BakedBathymetry {
   const defaultCode = SUBSTRATE_TO_CODE[config.defaultSubstrate];
   const shorePower = config.shoreDropPower ?? 0.88;
 
-  for (let gy = 0; gy < GRID_H; gy++) {
-    const ny = gy / (GRID_H - 1);
-    for (let gx = 0; gx < GRID_W; gx++) {
-      const nx = gx / (GRID_W - 1);
-      const idx = gy * GRID_W + gx;
+  const invGridW = 1 / (GRID_W - 1);
+  const invGridH = 1 / (GRID_H - 1);
+  const nearNyByCol = new Float32Array(GRID_W);
+  for (let gx = 0; gx < GRID_W; gx++) {
+    nearNyByCol[gx] = getCanonicalNearShoreNormY(gx * invGridW, config);
+  }
 
-      const nearNy = getCanonicalNearShoreNormY(nx, config);
+  const featureCount = config.features.length;
+  const featInvRx = new Float32Array(featureCount);
+  const featInvRy = new Float32Array(featureCount);
+  const featSubCode = new Uint8Array(featureCount);
+  for (let i = 0; i < featureCount; i++) {
+    const feat = config.features[i]!;
+    featInvRx[i] = 1 / Math.max(0.01, feat.rx);
+    featInvRy[i] = 1 / Math.max(0.01, feat.ry);
+    featSubCode[i] = SUBSTRATE_TO_CODE[feat.substrate];
+  }
+
+  for (let gy = 0; gy < GRID_H; gy++) {
+    const ny = gy * invGridH;
+    const rowOffset = gy * GRID_W;
+    for (let gx = 0; gx < GRID_W; gx++) {
+      const nx = gx * invGridW;
+      const idx = rowOffset + gx;
+
+      const nearNy = nearNyByCol[gx]!;
       const shoreDist = clamp((nearNy - ny) / Math.max(0.15, nearNy), 0, 1);
       let depth = 0.55 + Math.pow(shoreDist, shorePower) * config.baseShoreSlopeMeters;
       let substrate = defaultCode;
       let cover = 0;
 
-      for (const feat of config.features) {
-        const dx = (nx - feat.x) / Math.max(0.01, feat.rx);
-        const dy = (ny - feat.y) / Math.max(0.01, feat.ry);
-        const dist = Math.hypot(dx, dy);
-        if (dist >= 1) continue;
+      for (let i = 0; i < featureCount; i++) {
+        const feat = config.features[i]!;
+        const dx = (nx - feat.x) * featInvRx[i]!;
+        const dy = (ny - feat.y) * featInvRy[i]!;
+        const dist2 = dx * dx + dy * dy;
+        if (dist2 >= 1) continue;
 
-        const t = 1 - dist;
+        const t = 1 - Math.sqrt(dist2);
         const power = feat.edgeSharpness ?? 2.0;
         const smooth = power <= 2
           ? t * t * (3 - 2 * t)
           : Math.pow(clamp(t * 1.15, 0, 1), 1 / Math.max(1.2, power * 0.55));
         depth += feat.depthOffset * smooth;
 
-        if (t > 0.28) substrate = SUBSTRATE_TO_CODE[feat.substrate];
+        if (t > 0.28) substrate = featSubCode[i]!;
         if (feat.coverBonus > 0) {
           cover = Math.max(cover, feat.coverBonus * clamp(t * 1.4, 0, 1));
         }

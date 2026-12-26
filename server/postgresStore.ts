@@ -309,8 +309,8 @@ export class PostgresSessionStore implements SessionStore {
     return withPgClient(this.pool, async (client) => {
       try {
         await client.query('BEGIN');
-      const res = await client.query<{ money: number; economy_json: unknown; state_json: unknown }>(
-        `SELECT money, economy_json, state_json FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
+      const res = await client.query<{ money: number; economy_json: unknown }>(
+        `SELECT money, economy_json FROM player_sessions WHERE session_id = $1 FOR UPDATE`,
         [sessionId],
       );
       const row = res.rows[0];
@@ -322,18 +322,16 @@ export class PostgresSessionStore implements SessionStore {
       const eco = hydrateServerEconomy(row.economy_json, Number(row.money));
       const { result, tx } = mutator(eco);
       if (!result.ok) {
-        // Still backfill economy_json if legacy row lacked it, then commit/return authoritative snapshot
         await client.query('ROLLBACK');
         return result;
       }
 
-      const stampedState = row.state_json ? stampEconomyOntoStateJson(row.state_json, eco) : null;
+      // Skip rewriting heavy state_json here; initSession/getSession/loginAccount always stamp economy_json on read.
       await client.query(
         `UPDATE player_sessions
          SET money = $2,
              keepnet_count = $3,
              economy_json = $4::jsonb,
-             state_json = COALESCE($5::jsonb, state_json),
              state_updated_at = NOW(),
              last_seen_at = NOW()
          WHERE session_id = $1`,
@@ -342,7 +340,6 @@ export class PostgresSessionStore implements SessionStore {
           eco.money,
           eco.keepnet.length,
           JSON.stringify(eco),
-          stampedState !== null ? JSON.stringify(stampedState) : null,
         ],
       );
 

@@ -2,16 +2,37 @@
  * LocalStorage persistence adapter with base64 fog_of_depth_mask serialization.
  */
 import { decodeFogMaskBase64, encodeFogMaskBase64 } from './core/bathymetry';
-import type { GameState, StorageAdapter, WaterbodyEcosystem } from './core/types';
+import type { GameState, StorageAdapter, WaterbodyConfig, WaterbodyEcosystem } from './core/types';
+import { loadGameData } from './data/catalogs';
 
 const DEFAULT_SAVE_KEY = 'alekseevskaya_fishing_save_v1';
+
+let defaultWaterbodiesById: Readonly<Record<string, WaterbodyConfig>> | null = null;
+function getDefaultWaterbodiesById(): Readonly<Record<string, WaterbodyConfig>> {
+  if (!defaultWaterbodiesById) {
+    const map: Record<string, WaterbodyConfig> = {};
+    for (const wb of loadGameData().waterbodies) {
+      map[wb.id] = wb;
+    }
+    defaultWaterbodiesById = map;
+  }
+  return defaultWaterbodiesById;
+}
+
+function isFogMaskEmpty(mask: Uint8Array): boolean {
+  for (let i = 0; i < mask.length; i++) {
+    if (mask[i] !== 0) return false;
+  }
+  return true;
+}
 
 interface SerializedEcosystem extends Omit<WaterbodyEcosystem, 'fogMask'> {
   fogMaskBase64: string;
 }
 
-interface SerializedGameState extends Omit<GameState, 'ecosystems'> {
+export interface SerializedGameState extends Omit<GameState, 'ecosystems' | 'waterbodyConfigs'> {
   ecosystems: Record<string, SerializedEcosystem>;
+  waterbodyConfigs: Record<string, WaterbodyConfig>;
 }
 
 export class LocalStorageAdapter implements StorageAdapter {
@@ -42,20 +63,31 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 }
 
-export function serializeGameState(state: GameState): string {
+export function serializeGameStateToObject(state: GameState): SerializedGameState {
   const ecosystems: Record<string, SerializedEcosystem> = {};
   for (const [id, eco] of Object.entries(state.ecosystems)) {
     const { fogMask, ...rest } = eco;
     ecosystems[id] = {
       ...rest,
-      fogMaskBase64: encodeFogMaskBase64(fogMask),
+      fogMaskBase64: isFogMaskEmpty(fogMask) ? '' : encodeFogMaskBase64(fogMask),
     };
   }
-  const payload: SerializedGameState = {
+  const defaults = getDefaultWaterbodiesById();
+  const customWaterbodies: Record<string, WaterbodyConfig> = {};
+  for (const [id, wb] of Object.entries(state.waterbodyConfigs)) {
+    if (defaults[id] !== wb) {
+      customWaterbodies[id] = wb;
+    }
+  }
+  return {
     ...state,
+    waterbodyConfigs: customWaterbodies,
     ecosystems,
   };
-  return JSON.stringify(payload);
+}
+
+export function serializeGameState(state: GameState): string {
+  return JSON.stringify(serializeGameStateToObject(state));
 }
 
 export function deserializeGameState(raw: string): GameState | null {
@@ -72,6 +104,10 @@ export function deserializeGameState(raw: string): GameState | null {
         fogMask: decodeFogMaskBase64(fogMaskBase64 ?? ''),
       };
     }
+    const waterbodyConfigs: Record<string, WaterbodyConfig> = {
+      ...getDefaultWaterbodiesById(),
+      ...(parsed.waterbodyConfigs && typeof parsed.waterbodyConfigs === 'object' ? parsed.waterbodyConfigs : {}),
+    };
     const inventory = Array.isArray(parsed.inventory) ? parsed.inventory : [];
     let nextItemSeq = typeof parsed.player.nextItemSeq === 'number' ? parsed.player.nextItemSeq : 100;
     let migratedFloatId: string | null = null;
@@ -92,6 +128,7 @@ export function deserializeGameState(raw: string): GameState | null {
     }
     return {
       ...parsed,
+      waterbodyConfigs,
       inventory,
       player: {
         ...parsed.player,

@@ -2,7 +2,7 @@
  * Lightweight HTTP client for painless local registration/login (username + password, no OAuth).
  */
 import type { GameState } from '../core/types';
-import { serializeGameState } from '../storage';
+import { serializeGameStateToObject } from '../storage';
 import type { AuthoritativeEconomySnapshot } from './economyApiClient';
 import { extractProgressSummary, type FetchLike } from './sessionApiClient';
 
@@ -83,7 +83,7 @@ export class AuthApiClient {
           username,
           password,
           summary: extractProgressSummary(state),
-          state: JSON.parse(serializeGameState(state)) as unknown,
+          state: serializeGameStateToObject(state),
         }),
       });
       const json = (await res.json()) as RawAuthJson;

@@ -145,3 +145,62 @@ export function drawTsaplinoHeronIcon(ctx: CanvasRenderingContext2D, x: number, 
   ctx.fillStyle = '#0f172a'; ctx.fill();
   ctx.restore();
 }
+
+/** Draws Lake Mokhovets's 2.5D mossy-green basin with a recessed blue lake & miniature forest pines. */
+export function drawMokhovetsLakeIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  const s = size / 24;
+  ctx.save();
+  ctx.translate(x - 12 * s, y - 12 * s);
+  ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Sculptural 2.5D mossy-green island basin (base shadow & sunlit top meadow)
+  ctx.beginPath();
+  ctx.ellipse(12.0, 16.0, 10.2, 5.6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#15803d'; ctx.fill();
+  ctx.strokeStyle = '#14532d'; ctx.lineWidth = 0.95; ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(12.0, 14.6, 10.1, 5.2, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#22c55e'; ctx.fill();
+  ctx.strokeStyle = '#14532d'; ctx.lineWidth = 0.9; ctx.stroke();
+
+  // Recessed glistening blue lake mirror & deep central pit
+  ctx.beginPath();
+  ctx.ellipse(12.0, 14.9, 7.2, 3.3, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#0ea5e9'; ctx.fill();
+  ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 0.9; ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(12.6, 15.3, 4.4, 1.8, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.65)'; ctx.fill();
+
+  // Crisp lake surface ripples
+  ctx.beginPath();
+  ctx.moveTo(7.4, 14.6);
+  ctx.quadraticCurveTo(10.0, 13.8, 12.6, 14.6);
+  ctx.quadraticCurveTo(14.6, 15.2, 16.6, 14.6);
+  ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.1; ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(9.6, 16.4);
+  ctx.quadraticCurveTo(12.0, 15.9, 14.4, 16.4);
+  ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 0.95; ctx.stroke();
+
+  // Three miniature forest pines perched cleanly on the far green ridge
+  const pines: readonly [number, number, number, number, number, string, number][] = [
+    [8.4, 5.0, 5.8, 10.6, 11.0, '#16a34a', 0.85],
+    [12.6, 3.6, 9.6, 10.2, 15.6, '#22c55e', 0.85],
+    [16.4, 6.2, 14.2, 10.8, 18.6, '#16a34a', 0.8],
+  ];
+  for (const [tx, ty, lx, by, rx, fill, sw] of pines) {
+    ctx.beginPath();
+    ctx.moveTo(tx, ty); ctx.lineTo(lx, by); ctx.lineTo(rx, by);
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = '#14532d'; ctx.lineWidth = sw; ctx.stroke();
+  }
+
+  ctx.restore();
+}

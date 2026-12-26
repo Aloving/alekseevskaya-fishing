@@ -92,6 +92,7 @@ interface RawCatalogCache {
   readonly speciesNames: Readonly<Record<string, string>>;
   readonly baitMeta: Readonly<Record<string, { readonly name: string; readonly baitSize?: string }>>;
   readonly flavorNames: Readonly<Record<string, string>>;
+  readonly bakedGrids: ReadonlyMap<string, BakedAdminGrid>;
 }
 
 const GRID_W = 48;
@@ -130,7 +131,12 @@ function loadRawCache(cwd = process.cwd()): RawCatalogCache {
   const flavorNames: Record<string, string> = {};
   for (const f of shopRaw.groundbaitFlavors ?? []) flavorNames[f.id] = f.name;
 
-  cache = { waterbodies: mapRaw.waterbodies, speciesNames, baitMeta, flavorNames };
+  const bakedGrids = new Map<string, BakedAdminGrid>();
+  for (const wb of mapRaw.waterbodies) {
+    bakedGrids.set(wb.id, bakeGrid(wb));
+  }
+
+  cache = { waterbodies: mapRaw.waterbodies, speciesNames, baitMeta, flavorNames, bakedGrids };
   return cache;
 }
 
@@ -301,7 +307,7 @@ export function buildAdminHotspotsReport(ecoReport: WaterbodyAdminReport, cwd = 
   const locations: AdminLocationInspector[] = [];
 
   for (const wb of data.waterbodies) {
-    const grid = bakeGrid(wb);
+    const grid = data.bakedGrids.get(wb.id) ?? bakeGrid(wb);
     const pool = poolById.get(wb.id) ?? null;
     const locKeys: AdminHotspotRow[] = [];
 

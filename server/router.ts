@@ -3,10 +3,7 @@
  * Framework-free Node HTTP handler for minimal footprint and direct unit testing.
  */
 import { timingSafeEqual } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extname, join, normalize } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { ActivityMonitor } from './activityMonitor';
 import { renderActivityDashboardHtml } from './activityPage';
 import { buildActivityResponse, parseActivityWindow } from './activityReport';
@@ -17,6 +14,7 @@ import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
 import { MultiplayerHub } from './multiplayerHub';
 import { handleMultiplayerRoute } from './multiplayerRoutes';
 import type { MultiplayerStore } from './multiplayerTypes';
+import { acceptsGzip, gzipAsync, StaticFileCache } from './staticCache';
 import { handleUpdatesRoute } from './updatesRoutes';
 import { InMemoryUpdatesStore, type UpdatesStore } from './updatesStore';
 import type {
@@ -37,22 +35,6 @@ const VALID_SORTS = new Set<AdminSortField>([
   'visits',
   'play_seconds',
 ]);
-
-const MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.wav': 'audio/wav',
-  '.mp3': 'audio/mpeg',
-  '.ico': 'image/x-icon',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
-};
 
 export interface RouterOptions {
   readonly corsOrigin?: string;
@@ -90,26 +72,30 @@ function setCors(res: ServerResponse, origin: string): void {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token, X-Session-Secret');
 }
 
-const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest']);
-const HASHED_ASSET_RE = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(js|css)$/;
 const GZIP_MIN_BYTES = 1024;
-
-function acceptsGzip(req: IncomingMessage): boolean {
-  const enc = req.headers['accept-encoding'];
-  return typeof enc === 'string' && /\bgzip\b/i.test(enc);
-}
 
 function sendJsonFor(req: IncomingMessage, res: ServerResponse, status: number, payload: unknown): void {
   const raw = Buffer.from(JSON.stringify(payload), 'utf8');
   if (raw.length >= GZIP_MIN_BYTES && acceptsGzip(req)) {
-    const gz = gzipSync(raw, { level: 6 });
-    res.writeHead(status, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Content-Encoding': 'gzip',
-      Vary: 'Accept-Encoding',
-      'Content-Length': String(gz.length),
-    });
-    res.end(gz);
+    void gzipAsync(raw, 4)
+      .then((gz) => {
+        if (res.writableEnded || res.destroyed) return;
+        res.writeHead(status, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Encoding': 'gzip',
+          Vary: 'Accept-Encoding',
+          'Content-Length': String(gz.length),
+        });
+        res.end(gz);
+      })
+      .catch(() => {
+        if (res.writableEnded || res.destroyed) return;
+        res.writeHead(status, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': String(raw.length),
+        });
+        res.end(raw);
+      });
     return;
   }
   res.writeHead(status, {
@@ -204,58 +190,6 @@ function checkAdminAuth(
   return false;
 }
 
-function tryServeStatic(
-  req: IncomingMessage,
-  res: ServerResponse,
-  staticDir: string,
-  pathname: string,
-  isHead = false,
-): boolean {
-  if (!existsSync(staticDir)) return false;
-  const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  const candidate = normalize(join(staticDir, rel));
-  if (!candidate.startsWith(normalize(staticDir))) return false;
-  const filePath = existsSync(candidate) && statSync(candidate).isFile()
-    ? candidate
-    : join(staticDir, 'index.html');
-  if (!existsSync(filePath) || !statSync(filePath).isFile()) return false;
-  const ext = extname(filePath).toLowerCase();
-  const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
-  const st = statSync(filePath);
-  const etag = `W/"${st.size.toString(16)}-${Math.trunc(st.mtimeMs).toString(16)}"`;
-  const isNoCache = pathname === '/sw.js' || ext === '.html';
-
-  const headers: Record<string, string> = {
-    'Content-Type': mime,
-    ETag: etag,
-  };
-  if (isNoCache) {
-    headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-  } else if (HASHED_ASSET_RE.test(pathname)) {
-    headers['Cache-Control'] = 'public, max-age=31536000, immutable';
-  } else {
-    headers['Cache-Control'] = 'public, max-age=604800';
-  }
-
-  if (!isNoCache && req.headers['if-none-match'] === etag) {
-    res.writeHead(304, headers);
-    res.end();
-    return true;
-  }
-
-  const raw = readFileSync(filePath);
-  let body: Buffer = raw;
-  if (COMPRESSIBLE_EXTS.has(ext) && raw.length >= GZIP_MIN_BYTES && acceptsGzip(req)) {
-    body = gzipSync(raw, { level: 6 });
-    headers['Content-Encoding'] = 'gzip';
-    headers['Vary'] = 'Accept-Encoding';
-  }
-  headers['Content-Length'] = String(body.length);
-  res.writeHead(200, headers);
-  res.end(isHead ? undefined : body);
-  return true;
-}
-
 export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) {
   const corsOrigin = opts.corsOrigin ?? '*';
   const adminToken = opts.adminToken?.trim() || undefined;
@@ -265,6 +199,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const updatesStore = opts.updatesStore ?? new InMemoryUpdatesStore();
   const hub = opts.hub ?? new MultiplayerHub();
   const activity = opts.activityMonitor ?? new ActivityMonitor();
+  const staticCache = new StaticFileCache();
   hub.startTimers();
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -507,7 +442,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
       }
 
       if ((method === 'GET' || method === 'HEAD') && opts.staticDir && !pathname.startsWith('/api/')) {
-        if (tryServeStatic(req, res, opts.staticDir, pathname, method === 'HEAD')) return;
+        if (await staticCache.serve(req, res, opts.staticDir, pathname, method === 'HEAD')) return;
       }
 
       sendJson(res, 404, { ok: false, error: 'NOT_FOUND' });

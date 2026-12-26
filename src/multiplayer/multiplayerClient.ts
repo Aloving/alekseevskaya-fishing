@@ -116,10 +116,13 @@ export class MultiplayerClient {
       this.emit();
       if (this.started && !this.destroyed) this.connectSse();
     }
+    const fightTransition = prev
+      ? (prev.rodPhase === 'fighting') !== (next.rodPhase === 'fighting')
+      : false;
     const changed =
       forceHeartbeat || !prev || prev.playerName !== next.playerName ||
       prev.isRegistered !== next.isRegistered || prev.currentNodeId !== next.currentNodeId ||
-      prev.screen !== next.screen || prev.rodPhase !== next.rodPhase ||
+      prev.screen !== next.screen || fightTransition ||
       prev.totalCaughtCount !== next.totalCaughtCount;
     if (changed) void this.sendHeartbeat(next);
   }
@@ -193,7 +196,7 @@ export class MultiplayerClient {
       const token = this.getAuthToken();
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch(this.url('/api/multiplayer/heartbeat'), {
-        method: 'POST', headers, body: JSON.stringify(payload),
+        method: 'POST', headers, body: JSON.stringify(this.connected ? { ...payload, compact: true } : payload),
       });
       if (!res.ok) return;
       const json = (await res.json()) as { onlinePlayers?: OnlinePlayerPresence[] };
