@@ -143,6 +143,6 @@
 
 /* Card is docked to the bottom on small screens, so map controls move to the top-right */
 @media (max-width: 820px), (max-height: 500px) {
-  .af-map-controls { left: auto; bottom: auto; right: 8px; top: 8px; align-items: flex-start; flex-direction: row-reverse; }
-  .af-map-attrib { right: auto; bottom: auto; left: 8px; top: 8px; }
+  .af-map-controls { left: auto; bottom: auto; right: 8px; top: 6px; align-items: flex-start; flex-direction: row-reverse; gap: 5px; }
+  .af-map-attrib { right: auto; bottom: auto; left: 8px; top: 6px; font-size: 9.5px; padding: 2px 5px; }
 }

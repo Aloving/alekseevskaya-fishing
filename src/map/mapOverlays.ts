@@ -120,9 +120,9 @@ export function drawNodeRoutesAndMarkers(params: {
     }));
     const blockedRects: PillBox[] = mobile
       ? [
-          { x: 16, y: 10, w: 244, h: 32 },
-          { x: Math.max(0, width - 52), y: 6, w: 52, h: 120 },
-          ...(selectedNodeId ? [{ x: 0, y: Math.max(0, height - 120), w: width, h: 120 }] : []),
+          { x: 6, y: 6, w: 126, h: 60 },
+          { x: Math.max(0, width - 126), y: 6, w: 120, h: 118 },
+          ...(selectedNodeId ? [{ x: 0, y: Math.max(0, height - 124), w: width, h: 124 }] : []),
         ]
       : [
           { x: 16, y: 10, w: 244, h: 32 },
@@ -254,8 +254,10 @@ export function drawNodeRoutesAndMarkers(params: {
     });
   }
 
-  const stamp = mapStyle === 'topo' ? 'М 1:25 000 · ст. Алексеевская' : 'ст. Алексеевская · OSM 2.5D';
-  const stampAccent = mapStyle === 'topo' ? (pal.isDark ? '#d9a45b' : '#8b4d22') : (pal.isDark ? '#38bdf8' : '#16a34a');
-  drawMapPill(ctx, 138, 26, stamp, pal, stampAccent);
+  if (!mobile) {
+    const stamp = mapStyle === 'topo' ? 'М 1:25 000 · ст. Алексеевская' : 'ст. Алексеевская · OSM 2.5D';
+    const stampAccent = mapStyle === 'topo' ? (pal.isDark ? '#d9a45b' : '#8b4d22') : (pal.isDark ? '#38bdf8' : '#16a34a');
+    drawMapPill(ctx, 138, 26, stamp, pal, stampAccent);
+  }
   return projected;
 }

@@ -52,7 +52,7 @@ export function openWorldMapModal(params: {
     href: 'https://www.openstreetmap.org/copyright',
     target: '_blank',
     rel: 'noopener noreferrer',
-    textContent: '© OpenStreetMap (ODbL)',
+    textContent: '© OpenStreetMap',
   });
   mapWrap.append(
     canvas,

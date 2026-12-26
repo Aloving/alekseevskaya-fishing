@@ -78,7 +78,7 @@ export function mountAlekseevskayaFishing(
     screen = next; holds.resetAll(); cancelPointerModes();
     menuScreen.setVisible(next === 'menu'); baseScreen.setVisible(next === 'base');
     stage.style.display = next === 'fishing' ? 'block' : 'none';
-    deck.element.style.display = next === 'fishing' ? 'flex' : 'none';
+    deck.element.style.display = next === 'fishing' ? '' : 'none';
     if (next === 'fishing') { resizeCanvas(); ensureLoop(); }
     syncUi();
   };

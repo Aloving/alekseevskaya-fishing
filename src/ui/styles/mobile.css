@@ -46,6 +46,19 @@ html, body, #app {
 }
 
 @media (max-width: 820px) {
+  .af-modal-backdrop {
+    padding: 4px;
+  }
+
+  .af-modal-header {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .af-modal-header h3 {
+    font-size: 13px;
+  }
+
   .af-top-left-stack {
     left: 6px;
     top: 6px;

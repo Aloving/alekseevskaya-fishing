@@ -1,4 +1,4 @@
-const CACHE_NAME = 'af-pwa-v15';
+const CACHE_NAME = 'af-pwa-v16';
 const CORE_ASSETS = ['./', './manifest.webmanifest', './favicon.ico', './icons/favicon-32.png', './icons/icon-192.png', './icons/icon-512.png'];
 const HASHED_ASSET_RE = /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css)$/;
 
