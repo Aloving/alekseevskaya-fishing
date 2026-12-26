@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuthRateGuard } from '../server/authRateGuard';
 import { parseTrustProxy, resolveClientIp } from '../server/clientIp';
+import { resolvePgConnectionOptions } from '../server/db';
 import { InMemorySessionStore } from '../server/inMemorySessionStore';
 import { assertProductionConfig, validateProductionConfig } from '../server/productionConfig';
 import { RateLimiter } from '../server/rateLimiter';
@@ -101,6 +102,24 @@ describe('production config validation', () => {
     expect(parseCorsOrigins('*')).toBe('*');
     expect(parseCorsOrigins('none')).toEqual([]);
     expect(parseCorsOrigins('https://a.example/, https://b.example')).toEqual(['https://a.example', 'https://b.example']);
+  });
+
+  it('normalizes Supabase / sslmode=require URLs so pg v8 honors rejectUnauthorized=false', () => {
+    const supa = resolvePgConnectionOptions(
+      'postgresql://postgres.ref:pw@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=require',
+      {},
+    );
+    expect(supa.ssl).toEqual({ rejectUnauthorized: false });
+    expect(supa.connectionString).not.toContain('sslmode=');
+
+    const strict = resolvePgConnectionOptions(
+      'postgresql://u:pw@db.example.com:5432/app?sslmode=verify-full',
+      {},
+    );
+    expect(strict.ssl).toEqual({ rejectUnauthorized: true });
+
+    const local = resolvePgConnectionOptions('postgresql://postgres:postgres@localhost:5432/app', {});
+    expect(local.ssl).toBeUndefined();
   });
 });
 

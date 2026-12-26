@@ -29,18 +29,55 @@ export function loadDotEnv(cwd = process.cwd()): void {
   }
 }
 
+/**
+ * Resolves the effective connection string and TLS config for node-postgres.
+ * Note: in pg v8, `?sslmode=require` inside `connectionString` overrides `ssl.rejectUnauthorized=false`
+ * with strict CA verification, which fails on managed hosts with self-signed CAs (e.g. Supabase).
+ */
+export function resolvePgConnectionOptions(
+  connectionString: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): { readonly connectionString: string; readonly ssl: { readonly rejectUnauthorized: boolean } | undefined } {
+  let host = '';
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(connectionString);
+    host = parsed.hostname.toLowerCase();
+  } catch {
+    parsed = null;
+  }
+
+  const sslMode = parsed?.searchParams.get('sslmode')?.toLowerCase() ?? '';
+  const isManagedTlsHost = host.endsWith('.supabase.co') || host.endsWith('.supabase.com');
+  const useSsl =
+    env['DATABASE_SSL'] === 'true' ||
+    isManagedTlsHost ||
+    sslMode === 'require' ||
+    sslMode === 'verify-full' ||
+    sslMode === 'no-verify';
+
+  if (!useSsl) {
+    return { connectionString, ssl: undefined };
+  }
+
+  const verifyFull = sslMode === 'verify-full' || env['DATABASE_SSL_REJECT_UNAUTHORIZED'] === 'true';
+  if (!verifyFull && parsed && parsed.searchParams.has('sslmode')) {
+    parsed.searchParams.delete('sslmode');
+    return { connectionString: parsed.toString(), ssl: { rejectUnauthorized: false } };
+  }
+
+  return { connectionString, ssl: { rejectUnauthorized: verifyFull } };
+}
+
 export function createPgPool(connectionString = process.env['DATABASE_URL']): Pool {
   if (!connectionString) {
     throw new Error('DATABASE_URL environment variable is required to start the PostgreSQL session server.');
   }
-  const useSsl =
-    process.env['DATABASE_SSL'] === 'true' ||
-    connectionString.includes('sslmode=require') ||
-    connectionString.includes('sslmode=verify-full');
+  const { connectionString: normalizedUrl, ssl } = resolvePgConnectionOptions(connectionString);
 
   return new Pool({
-    connectionString,
-    ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+    connectionString: normalizedUrl,
+    ssl,
     max: Number(process.env['PG_POOL_MAX'] ?? 20),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
