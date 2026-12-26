@@ -8,7 +8,7 @@ import { IDENTITY_VIEW, type MapView, easeView, focusView, zoomAt } from '../map
 import { hitTestNodes } from '../map/mapHitTest';
 import { preloadBackdrop } from '../renderer/backdropLoader';
 import { attachMapGestures } from './mapGestures';
-import { createMapStyleToggle, createMapZoomControls, getMapTitleText, loadSavedMapStyle } from './mapZoomControls';
+import { createMapZoomControls, getMapTitleText, loadSavedMapStyle } from './mapZoomControls';
 import { renderMapNodeCard } from './worldMapCard';
 import { createWorldMapList } from './worldMapList';
 import { AlekseevskayaMapRenderer, type MapStyle, type ProjectedWorldNode } from '../map/alekseevskayaMapRenderer';
@@ -29,7 +29,6 @@ export function openWorldMapModal(params: {
   let mapStyle: MapStyle = loadSavedMapStyle();
   const title = Object.assign(document.createElement('h3'), { textContent: getMapTitleText(mapStyle) });
   const headerBtns = Object.assign(document.createElement('div'), { className: 'af-row' });
-  headerBtns.append(createMapStyleToggle(mapStyle, (next) => { mapStyle = next; title.textContent = getMapTitleText(next); }));
   if (onBackToMenu) {
     const menuBtn = Object.assign(document.createElement('button'), {
       type: 'button', className: 'af-wood-btn', textContent: 'Вернуться в меню', title: 'Вернуться на главный экран',
@@ -60,6 +59,11 @@ export function openWorldMapModal(params: {
     card,
     attrib,
     createMapZoomControls({
+      initialStyle: mapStyle,
+      onStyleChange: (next) => {
+        mapStyle = next;
+        title.textContent = getMapTitleText(next);
+      },
       onZoomIn: () => zoomBy(1.5),
       onZoomOut: () => zoomBy(1 / 1.5),
       onReset: () => { goalView = IDENTITY_VIEW; },

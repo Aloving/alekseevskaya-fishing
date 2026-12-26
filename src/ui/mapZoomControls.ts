@@ -1,4 +1,4 @@
-/** Small +/−/reset button stack and map style toggle overlaid on the world map. */
+/** Small +/−/reset button stack and 2-square map style controls overlaid on the world map. */
 import type { MapStyle } from '../map/topoMapLayer';
 
 const MAP_STYLE_STORAGE_KEY = 'af_map_style';
@@ -23,19 +23,39 @@ export function saveMapStyle(style: MapStyle): void {
 
 export function getMapTitleText(style: MapStyle): string {
   return style === 'topo'
-    ? '🧭 Карта станицы Алексеевской (Топокарта · Генштаб 1:25 000)'
+    ? '🧭 Карта станицы Алексеевской (Топокарта · 1:25 000)'
     : '🗺️ Карта станицы Алексеевской (OSM 2.5D · Акварель)';
 }
 
-export function createMapStyleToggle(
-  initial: MapStyle,
-  onChange: (style: MapStyle) => void,
-): HTMLElement {
-  const wrap = document.createElement('div');
-  wrap.className = 'af-map-style-toggle';
-  const opts: ReadonlyArray<{ id: MapStyle; label: string; title: string }> = [
-    { id: 'watercolor', label: '🎨 Акварель', title: 'Акварельная 2.5D-карта станицы' },
-    { id: 'topo', label: '🧭 Топокарта', title: 'Топографическая карта Генштаб М 1:25 000' },
+export function createMapZoomControls(handlers: {
+  initialStyle: MapStyle;
+  onStyleChange: (style: MapStyle) => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onReset: () => void;
+}): HTMLElement {
+  const dock = document.createElement('div');
+  dock.className = 'af-map-controls';
+
+  const zoomStack = document.createElement('div');
+  zoomStack.className = 'af-map-zoom';
+  const addZoom = (label: string, title: string, onClick: () => void): void => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.title = title;
+    b.onclick = onClick;
+    zoomStack.appendChild(b);
+  };
+  addZoom('+', 'Приблизить', handlers.onZoomIn);
+  addZoom('−', 'Отдалить', handlers.onZoomOut);
+  addZoom('⌂', 'Вся карта', handlers.onReset);
+
+  const stylePair = document.createElement('div');
+  stylePair.className = 'af-map-style-pair';
+  const opts: ReadonlyArray<{ id: MapStyle; icon: string; title: string }> = [
+    { id: 'watercolor', icon: '🎨', title: 'Акварельная карта' },
+    { id: 'topo', icon: '🧭', title: 'Топокарта (Генштаб 1:25 000)' },
   ];
   const buttons: Array<{ id: MapStyle; btn: HTMLButtonElement }> = [];
   const sync = (active: MapStyle): void => {
@@ -47,37 +67,19 @@ export function createMapStyleToggle(
   for (const opt of opts) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = opt.label;
+    btn.textContent = opt.icon;
     btn.title = opt.title;
+    btn.setAttribute('aria-label', opt.title);
     btn.onclick = () => {
       saveMapStyle(opt.id);
       sync(opt.id);
-      onChange(opt.id);
+      handlers.onStyleChange(opt.id);
     };
     buttons.push({ id: opt.id, btn });
-    wrap.appendChild(btn);
+    stylePair.appendChild(btn);
   }
-  sync(initial);
-  return wrap;
-}
+  sync(handlers.initialStyle);
 
-export function createMapZoomControls(handlers: {
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onReset: () => void;
-}): HTMLElement {
-  const box = document.createElement('div');
-  box.className = 'af-map-zoom';
-  const add = (label: string, title: string, onClick: () => void): void => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = label;
-    b.title = title;
-    b.onclick = onClick;
-    box.appendChild(b);
-  };
-  add('+', 'Приблизить', handlers.onZoomIn);
-  add('−', 'Отдалить', handlers.onZoomOut);
-  add('⌂', 'Вся карта', handlers.onReset);
-  return box;
+  dock.append(zoomStack, stylePair);
+  return dock;
 }
