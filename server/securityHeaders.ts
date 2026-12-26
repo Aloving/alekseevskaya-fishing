@@ -53,14 +53,28 @@ export function applySecurityHeaders(res: ServerResponse, opts: SecurityHeaderOp
 /**
  * CORS_ORIGIN accepts: `*` (any, dev only), `none`/empty (same-origin only, no CORS headers),
  * or a comma-separated allow-list of exact origins.
+ * Normalizes IDN/Unicode origins (e.g. `https://алексеевская-рыбалка.рф`) to ASCII Punycode,
+ * matching what browsers send in the HTTP `Origin` header.
  */
+function normalizeOrigin(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.origin && parsed.origin !== 'null') return parsed.origin;
+  } catch {
+    // Fall through for non-URL tokens
+  }
+  return trimmed;
+}
+
 export function parseCorsOrigins(raw: string | undefined): readonly string[] | '*' {
   const v = (raw ?? '').trim();
   if (v === '*') return '*';
   if (!v || v.toLowerCase() === 'none') return [];
   return v
     .split(',')
-    .map((o) => o.trim().replace(/\/+$/, ''))
+    .map(normalizeOrigin)
     .filter((o) => o.length > 0);
 }
 

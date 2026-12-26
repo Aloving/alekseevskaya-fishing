@@ -98,10 +98,13 @@ describe('production config validation', () => {
     expect(errors.join('\n')).toMatch(/ADMIN_PASSWORD/);
   });
 
-  it('parses CORS allow-lists', () => {
+  it('parses CORS allow-lists and normalizes IDN (Cyrillic) origins to Punycode', () => {
     expect(parseCorsOrigins('*')).toBe('*');
     expect(parseCorsOrigins('none')).toEqual([]);
     expect(parseCorsOrigins('https://a.example/, https://b.example')).toEqual(['https://a.example', 'https://b.example']);
+    expect(parseCorsOrigins('https://алексеевская-рыбалка.рф/')).toEqual([
+      'https://xn----7sbabaeexaa7cdedk1fkd8qzc.xn--p1ai',
+    ]);
   });
 
   it('normalizes Supabase / sslmode=require URLs so pg v8 honors rejectUnauthorized=false', () => {
