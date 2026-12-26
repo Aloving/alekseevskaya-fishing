@@ -271,11 +271,6 @@ export function renderAdminDashboardHtml(requiresToken: boolean, options: AdminD
     const fmtDate = (iso) => iso ? new Date(iso).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—';
     const isOnline = (iso) => iso && (Date.now() - new Date(iso).getTime()) < 15 * 60 * 1000;
 
-    const urlToken = new URLSearchParams(window.location.search).get('token');
-    if (urlToken) {
-      sessionStorage.setItem('af_admin_token', urlToken.trim());
-      window.history.replaceState({}, '', window.location.pathname);
-    }
     let token = sessionStorage.getItem('af_admin_token') || '';
     if (REQUIRES_TOKEN && !token) $('authBox').classList.add('visible');
 

@@ -7,10 +7,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-lemon}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lemon_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-alekseevskaya_fishing_db}
     ports:
-      - "${POSTGRES_PORT:-5451}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5451}:5432"
     volumes:
       - alekseevskaya_fishing_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -30,14 +30,16 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${WEB_PORT:-4295}:3095"
+      # Bind to localhost and expose via a TLS reverse proxy; set WEB_BIND=0.0.0.0 only for LAN testing.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-4295}:3095"
     environment:
       NODE_ENV: production
       PORT: 3095
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD:-lemon_dev_password}@postgres:5432/${POSTGRES_DB:-alekseevskaya_fishing_db}
-      CORS_ORIGIN: ${CORS_ORIGIN:-*}
-      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lemon}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alekseevskaya_fishing_db}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN (site origin, or none for same-origin)}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN (>= 24 chars)}
       ADMIN_PATH: ${ADMIN_PATH:-/admin}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

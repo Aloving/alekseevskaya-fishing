@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { ActivityMonitor } from './activityMonitor';
 import { ActivityRepository } from './activityRepository';
+import { assertProductionConfig } from './productionConfig';
 import { hashPasswordAsync, validatePassword, validateUsername } from './authCrypto';
 import { createPgPool, ensureSchema, loadDotEnv } from './db';
 import { MultiplayerHub } from './multiplayerHub';
@@ -41,6 +42,7 @@ async function ensureSchemaWithRetry(pool: ReturnType<typeof createPgPool>, time
 
 async function main(): Promise<void> {
   loadDotEnv();
+  if (process.env['NODE_ENV'] === 'production') assertProductionConfig(process.env);
   const port = Number(process.env['PORT'] ?? 3001);
   const host = process.env['HOST'] ?? '0.0.0.0';
   const pool = createPgPool();
@@ -83,7 +85,7 @@ async function main(): Promise<void> {
 
   const adminPath = process.env['ADMIN_PATH'];
   const handler = createAppHandler(store, {
-    corsOrigin: process.env['CORS_ORIGIN'] ?? '*',
+    corsOrigin: process.env['CORS_ORIGIN'] ?? (process.env['NODE_ENV'] === 'production' ? 'none' : '*'),
     adminToken: process.env['ADMIN_TOKEN'],
     adminPath,
     staticDir: join(process.cwd(), 'dist'),

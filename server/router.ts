@@ -9,11 +9,15 @@ import { renderActivityDashboardHtml } from './activityPage';
 import { buildActivityResponse, parseActivityWindow } from './activityReport';
 import type { ActivityRepository } from './activityRepository';
 import { renderAdminDashboardHtml } from './adminPage';
+import { AuthRateGuard, createDisabledAuthRateGuard } from './authRateGuard';
+import { parseTrustProxy, resolveClientIp } from './clientIp';
 import { authorizeSessionAccess, handleEconomyRoute } from './economyRoutes';
 import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
 import { MultiplayerHub } from './multiplayerHub';
 import { handleMultiplayerRoute } from './multiplayerRoutes';
 import type { MultiplayerStore } from './multiplayerTypes';
+import { RateLimiter } from './rateLimiter';
+import { ADMIN_CSP, applyCors, applySecurityHeaders, parseCorsOrigins } from './securityHeaders';
 import { acceptsGzip, gzipAsync, StaticFileCache } from './staticCache';
 import { handleUpdatesRoute } from './updatesRoutes';
 import { InMemoryUpdatesStore, type UpdatesStore } from './updatesStore';
@@ -47,6 +51,12 @@ export interface RouterOptions {
   readonly activityMonitor?: ActivityMonitor;
   readonly activityRepository?: ActivityRepository;
   readonly updatesStore?: UpdatesStore;
+  /** Reverse-proxy hops whose X-Forwarded-For is trusted (default: TRUST_PROXY env, else 0). */
+  readonly trustProxyHops?: number;
+  /** Send HSTS (default: true in production). Enable only behind HTTPS. */
+  readonly hsts?: boolean;
+  /** Custom auth rate guard; pass `false` to disable (isolated test boxes only). */
+  readonly authGuard?: AuthRateGuard | false;
 }
 
 function normalizeAdminPath(raw?: string): string | null {
@@ -64,12 +74,6 @@ function safeEqualSecret(provided: string, expected: string): boolean {
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
-}
-
-function setCors(res: ServerResponse, origin: string): void {
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token, X-Session-Secret');
 }
 
 const GZIP_MIN_BYTES = 1024;
@@ -174,7 +178,6 @@ function extractVisitMeta(req: IncomingMessage, body: Record<string, unknown>) {
 
 function checkAdminAuth(
   req: IncomingMessage,
-  url: URL,
   adminToken?: string,
   failClosed = false,
 ): boolean {
@@ -185,13 +188,11 @@ function checkAdminAuth(
   if (typeof auth === 'string' && auth.startsWith('Bearer ') && safeEqualSecret(auth.slice(7).trim(), adminToken)) {
     return true;
   }
-  const queryToken = url.searchParams.get('token');
-  if (queryToken && safeEqualSecret(queryToken.trim(), adminToken)) return true;
   return false;
 }
 
 export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) {
-  const corsOrigin = opts.corsOrigin ?? '*';
+  const corsOrigins = parseCorsOrigins(opts.corsOrigin ?? '*');
   const adminToken = opts.adminToken?.trim() || undefined;
   const adminPath = normalizeAdminPath(opts.adminPath);
   const failClosedAdmin = opts.failClosedAdmin ?? process.env['NODE_ENV'] === 'production';
@@ -200,11 +201,27 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const hub = opts.hub ?? new MultiplayerHub();
   const activity = opts.activityMonitor ?? new ActivityMonitor();
   const staticCache = new StaticFileCache();
+  const isProduction = process.env['NODE_ENV'] === 'production';
+  const hsts = opts.hsts ?? isProduction;
+  const trustProxyHops = opts.trustProxyHops ?? parseTrustProxy(process.env['TRUST_PROXY']);
+  const clientIp = (r: IncomingMessage): string => resolveClientIp(r, trustProxyHops);
+  const authGuard =
+    opts.authGuard === false ? createDisabledAuthRateGuard() : (opts.authGuard ?? new AuthRateGuard());
+  // Repeated wrong admin tokens from one IP lock admin endpoints for that IP (brute-force guard).
+  const adminFailures = new RateLimiter({ max: 10, windowMs: 15 * 60_000 });
+  const checkAdmin = (r: IncomingMessage): boolean => {
+    const ip = clientIp(r);
+    if (!adminFailures.peek(ip).allowed) return false;
+    const ok = checkAdminAuth(r, adminToken, failClosedAdmin);
+    if (!ok) adminFailures.hit(ip);
+    return ok;
+  };
   hub.startTimers();
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const sendJson = (r: ServerResponse, status: number, payload: unknown): void => sendJsonFor(req, r, status, payload);
-    setCors(res, corsOrigin);
+    applySecurityHeaders(res, { hsts });
+    applyCors(req, res, corsOrigins);
     const method = req.method ?? 'GET';
     if (method === 'OPTIONS') {
       res.writeHead(204);
@@ -240,10 +257,12 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         mpStore,
         hub,
         hasAdminToken: Boolean(adminToken),
+        authGuard,
+        clientIp,
         sendJson,
         readJsonBody,
         parseSummary,
-        checkAdminAuth: (r, u) => checkAdminAuth(r, u, adminToken, failClosedAdmin),
+        checkAdminAuth: (r) => checkAdmin(r),
       });
       if (handledMp) return;
 
@@ -252,7 +271,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         mpStore,
         sendJson,
         readJsonBody,
-        checkAdminAuth: (r, u) => checkAdminAuth(r, u, adminToken, failClosedAdmin),
+        checkAdminAuth: (r) => checkAdmin(r),
       });
       if (handledUpdates) return;
 
@@ -261,6 +280,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           'X-Robots-Tag': 'noindex, nofollow',
+          'Content-Security-Policy': ADMIN_CSP,
         });
         res.end(
           renderAdminDashboardHtml(Boolean(adminToken) || failClosedAdmin, {
@@ -279,6 +299,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           'X-Robots-Tag': 'noindex, nofollow',
+          'Content-Security-Policy': ADMIN_CSP,
         });
         res.end(
           renderActivityDashboardHtml({
@@ -295,7 +316,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
       }
 
       if (method === 'GET' && pathname === '/api/admin/stats') {
-        if (!checkAdminAuth(req, url, adminToken, failClosedAdmin)) {
+        if (!checkAdmin(req)) {
           sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
           return;
         }
@@ -313,7 +334,7 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
       }
 
       if (method === 'GET' && pathname === '/api/admin/activity') {
-        if (!checkAdminAuth(req, url, adminToken, failClosedAdmin)) {
+        if (!checkAdmin(req)) {
           sendJson(res, 401, { ok: false, error: 'UNAUTHORIZED' });
           return;
         }

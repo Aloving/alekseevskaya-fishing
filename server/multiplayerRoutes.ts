@@ -5,6 +5,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildAdminHotspotsReport } from './adminHotspots';
 import { hashPasswordAsync, validatePassword, validateUsername } from './authCrypto';
+import type { AuthRateGuard } from './authRateGuard';
+import type { RateLimitStatus } from './rateLimiter';
 import {
   cloneServerEconomy,
   createInitialServerEconomy,
@@ -103,6 +105,17 @@ export interface MultiplayerRouteDeps {
   readonly readJsonBody: (req: IncomingMessage) => Promise<Record<string, unknown>>;
   readonly parseSummary: (raw: unknown) => SessionProgressSummary | null;
   readonly checkAdminAuth: (req: IncomingMessage, url: URL) => boolean;
+  readonly authGuard: AuthRateGuard;
+  readonly clientIp: (req: IncomingMessage) => string;
+}
+
+function sendRateLimited(
+  res: ServerResponse,
+  sendJson: MultiplayerRouteDeps['sendJson'],
+  status: RateLimitStatus,
+): void {
+  res.setHeader('Retry-After', String(status.retryAfterSec));
+  sendJson(res, 429, { ok: false, error: 'TOO_MANY_ATTEMPTS', retryAfterSec: status.retryAfterSec });
 }
 
 function extractBearerToken(req: IncomingMessage): string {
@@ -146,10 +159,16 @@ export async function handleMultiplayerRoute(
 ): Promise<boolean> {
   const method = req.method ?? 'GET';
   const pathname = url.pathname;
-  const { store, mpStore, hub, hasAdminToken, sendJson, readJsonBody, parseSummary, checkAdminAuth } = deps;
+  const { store, mpStore, hub, hasAdminToken, sendJson, readJsonBody, parseSummary, checkAdminAuth, authGuard, clientIp } =
+    deps;
 
   // --- Auth (painless username + password, no external OAuth) ---
   if (method === 'POST' && pathname === '/api/auth/register') {
+    const registerLimit = authGuard.checkRegister(clientIp(req));
+    if (!registerLimit.allowed) {
+      sendRateLimited(res, sendJson, registerLimit);
+      return true;
+    }
     const body = await readJsonBody(req);
     const sessionId = typeof body['sessionId'] === 'string' ? body['sessionId'].trim() : '';
     if (!UUID_RE.test(sessionId)) {
@@ -211,11 +230,18 @@ export async function handleMultiplayerRoute(
       sendJson(res, 400, { ok: false, error: p.error });
       return true;
     }
+    const loginLimit = authGuard.checkLogin(clientIp(req), u.lower);
+    if (!loginLimit.allowed) {
+      sendRateLimited(res, sendJson, loginLimit);
+      return true;
+    }
     const result = await mpStore.loginAccount({ usernameLower: u.lower, password: p.password });
     if (!result.ok) {
+      authGuard.recordLoginFailure(u.lower);
       sendJson(res, 401, result);
       return true;
     }
+    authGuard.recordLoginSuccess(u.lower);
     if (store instanceof InMemorySessionStore) {
       store.bindRegisteredAccount(result.sessionId, result.account.accountId, result.account.username, result.authToken);
     }

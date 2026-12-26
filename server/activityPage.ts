@@ -191,11 +191,6 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
     const $ = function (id) { return document.getElementById(id); };
     const esc = function (s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-    const urlToken = new URLSearchParams(window.location.search).get('token');
-    if (urlToken) {
-      sessionStorage.setItem(TOKEN_KEY, urlToken.trim());
-      window.history.replaceState({}, '', window.location.pathname);
-    }
     let token = sessionStorage.getItem(TOKEN_KEY) || '';
     if (REQUIRES_TOKEN && !token) $('authBox').classList.add('visible');
 
