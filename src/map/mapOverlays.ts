@@ -85,8 +85,10 @@ export function drawNodeRoutesAndMarkers(params: {
   emphasis: ReadonlyMap<string, number>;
   /** Phone layout: icon-only markers, labels only for current/selected nodes. */
   mobile: boolean;
+  /** Active cartographic style (changes top-left stamp). */
+  mapStyle?: 'watercolor' | 'topo';
 }): ProjectedWorldNode[] {
-  const { ctx, proj, pal, width, height, now, nodes, currentNodeId, selectedNodeId, emphasis, mobile } = params;
+  const { ctx, proj, pal, width, height, now, nodes, currentNodeId, selectedNodeId, emphasis, mobile, mapStyle } = params;
 
   const layoutKey = `${width}|${height}|${proj.cx.toFixed(1)}|${proj.cy.toFixed(1)}|${proj.scalePxPerDegLat.toFixed(1)}|${currentNodeId}|${selectedNodeId ?? ''}|${mobile ? 1 : 0}|${nodes.length}`;
   let cachedLayout = layoutCache.get(ctx);
@@ -252,6 +254,8 @@ export function drawNodeRoutesAndMarkers(params: {
     });
   }
 
-  drawMapPill(ctx, 138, 26, 'ст. Алексеевская · OSM 2.5D', pal, pal.isDark ? '#38bdf8' : '#16a34a');
+  const stamp = mapStyle === 'topo' ? 'М 1:25 000 · ст. Алексеевская' : 'ст. Алексеевская · OSM 2.5D';
+  const stampAccent = mapStyle === 'topo' ? (pal.isDark ? '#d9a45b' : '#8b4d22') : (pal.isDark ? '#38bdf8' : '#16a34a');
+  drawMapPill(ctx, 138, 26, stamp, pal, stampAccent);
   return projected;
 }

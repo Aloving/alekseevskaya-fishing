@@ -1,5 +1,5 @@
-const CACHE_NAME = 'af-pwa-v13';
-const CORE_ASSETS = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon.svg'];
+const CACHE_NAME = 'af-pwa-v14';
+const CORE_ASSETS = ['./', './manifest.webmanifest', './favicon.ico', './icons/favicon-32.png', './icons/icon-192.png', './icons/icon-512.png'];
 const HASHED_ASSET_RE = /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css)$/;
 
 function isCacheable(res) {

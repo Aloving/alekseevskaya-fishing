@@ -84,6 +84,33 @@
 }
 .af-map-attrib:hover { color: #fef3c7; text-decoration: underline; }
 
+.af-map-style-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 22, 11, 0.55);
+  border: 1px solid rgba(156, 114, 68, 0.7);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.af-map-style-toggle button {
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(254, 243, 199, 0.78);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.af-map-style-toggle button:hover { color: #fef3c7; background: rgba(255, 255, 255, 0.08); }
+.af-map-style-toggle button.active {
+  color: #1c2412;
+  background: linear-gradient(180deg, #f7d983 0%, #dfb24d 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
 /* Phones in portrait: horizontal chip strip above the map */
 @media (max-width: 640px) {
   .af-map-layout { flex-direction: column; }

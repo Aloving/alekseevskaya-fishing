@@ -14,9 +14,11 @@ import {
 import { computeMapProjector, type MapProjector, projectLonLat } from './mapProjection';
 import { drawStaticMapBaseLayer } from './mapStaticBaseLayer';
 import { IDENTITY_VIEW, type MapView, applyViewToProjector } from './mapView';
+import { drawTopoMapBaseLayer, getTopoPaletteForGame, type MapStyle } from './topoMapLayer';
 import { getWatercolorPaletteForGame, type WatercolorVillagePalette } from './watercolorPalette';
 
 export type { ProjectedWorldNode } from './mapOverlays';
+export type { MapStyle } from './topoMapLayer';
 
 export interface MapRenderState {
   readonly width: number;
@@ -29,6 +31,7 @@ export interface MapRenderState {
   readonly currentNodeId: string;
   readonly selectedNodeId: string | null;
   readonly hoveredNodeId: string | null;
+  readonly mapStyle?: MapStyle;
   readonly mobile?: boolean;
   readonly view?: MapView;
   readonly viewMoving?: boolean;
@@ -51,15 +54,17 @@ export class AlekseevskayaMapRenderer {
     pal: WatercolorVillagePalette,
   ): void {
     const view = state.view ?? IDENTITY_VIEW;
+    const mapStyle: MapStyle = state.mapStyle ?? 'watercolor';
+    const drawBase = mapStyle === 'topo' ? drawTopoMapBaseLayer : drawStaticMapBaseLayer;
     const dpr = Math.max(1, state.dpr ?? 1);
     const pw = Math.max(1, Math.round(state.width * dpr));
     const ph = Math.max(1, Math.round(state.height * dpr));
     const isRainy = state.weatherCondition === 'rain' || state.weatherCondition === 'storm';
-    const styleKey = `${pw}|${ph}|${dpr}|${pal.isDark ? 1 : 0}|${isRainy ? 1 : 0}|${state.centerLat}|${state.centerLon}|${state.nodes.length}`;
+    const styleKey = `${mapStyle}|${pw}|${ph}|${dpr}|${pal.isDark ? 1 : 0}|${isRainy ? 1 : 0}|${state.centerLat}|${state.centerLon}|${state.nodes.length}`;
     const key = `${styleKey}|${view.zoom.toFixed(4)}|${view.panX.toFixed(2)}|${view.panY.toFixed(2)}`;
 
     if (typeof document === 'undefined') {
-      drawStaticMapBaseLayer(ctx, p, state.width, state.height, pal);
+      drawBase(ctx, p, state.width, state.height, pal);
       return;
     }
 
@@ -83,11 +88,11 @@ export class AlekseevskayaMapRenderer {
       if (this.baseCanvas.height !== ph) this.baseCanvas.height = ph;
       const bctx = this.baseCanvas.getContext('2d');
       if (!bctx) {
-        drawStaticMapBaseLayer(ctx, p, state.width, state.height, pal);
+        drawBase(ctx, p, state.width, state.height, pal);
         return;
       }
       bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawStaticMapBaseLayer(bctx, p, state.width, state.height, pal);
+      drawBase(bctx, p, state.width, state.height, pal);
       this.baseKey = key;
       this.baseStyleKey = styleKey;
       this.baseView = view;
@@ -114,11 +119,17 @@ export class AlekseevskayaMapRenderer {
   }
 
   render(ctx: CanvasRenderingContext2D, state: MapRenderState): ProjectedWorldNode[] {
-    const pal = getWatercolorPaletteForGame(state.simHour, state.weatherCondition);
+    const mapStyle: MapStyle = state.mapStyle ?? 'watercolor';
+    const pal =
+      mapStyle === 'topo'
+        ? getTopoPaletteForGame(state.simHour, state.weatherCondition)
+        : getWatercolorPaletteForGame(state.simHour, state.weatherCondition);
     const proj = applyViewToProjector(computeMapProjector(state), state.view ?? IDENTITY_VIEW, state.width, state.height);
 
     this.renderCachedBase(ctx, proj, state, pal);
-    this.drawAnimatedDetails(ctx, proj, pal, state.now);
+    if (mapStyle === 'watercolor') {
+      this.drawAnimatedDetails(ctx, proj, pal, state.now);
+    }
     drawMapWeatherOverlay(ctx, state.width, state.height, state.now, state.weatherCondition);
 
     return drawNodeRoutesAndMarkers({
@@ -132,6 +143,7 @@ export class AlekseevskayaMapRenderer {
       roads: state.roads,
       currentNodeId: state.currentNodeId,
       selectedNodeId: state.selectedNodeId,
+      mapStyle,
       mobile: state.mobile ?? false,
       emphasis: this.hover.update(
         state.now,

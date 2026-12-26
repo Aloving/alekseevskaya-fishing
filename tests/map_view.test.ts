@@ -224,7 +224,7 @@ describe('map view helpers', () => {
       renderer.render(mainCtx as unknown as CanvasRenderingContext2D, { ...baseState, now: 100 });
       const baseCanvasCtx = offscreenCtxs[0]!;
       const firstBaseFills = baseCanvasCtx.counts.fill;
-      expect(firstBaseFills).toBeGreaterThan(200);
+      expect(firstBaseFills).toBeGreaterThan(20);
       expect(mainCtx.counts.drawImage).toBe(1);
 
       // Next animation frame at identical view must reuse the cached base canvas (zero base redraws)

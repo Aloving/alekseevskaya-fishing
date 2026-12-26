@@ -8,10 +8,10 @@ import { IDENTITY_VIEW, type MapView, easeView, focusView, zoomAt } from '../map
 import { hitTestNodes } from '../map/mapHitTest';
 import { preloadBackdrop } from '../renderer/backdropLoader';
 import { attachMapGestures } from './mapGestures';
-import { createMapZoomControls } from './mapZoomControls';
+import { createMapStyleToggle, createMapZoomControls, getMapTitleText, loadSavedMapStyle } from './mapZoomControls';
 import { renderMapNodeCard } from './worldMapCard';
 import { createWorldMapList } from './worldMapList';
-import { AlekseevskayaMapRenderer, type ProjectedWorldNode } from '../map/alekseevskayaMapRenderer';
+import { AlekseevskayaMapRenderer, type MapStyle, type ProjectedWorldNode } from '../map/alekseevskayaMapRenderer';
 
 export function openWorldMapModal(params: {
   root: HTMLElement;
@@ -26,8 +26,10 @@ export function openWorldMapModal(params: {
   const backdrop = Object.assign(document.createElement('div'), { className: 'af-modal-backdrop' });
   const modal = Object.assign(document.createElement('div'), { className: 'af-modal rr-modal fullmap' });
   const header = Object.assign(document.createElement('div'), { className: 'af-modal-header' });
-  const title = Object.assign(document.createElement('h3'), { textContent: '🗺️ Карта станицы Алексеевской (OSM 2.5D · Акварель)' });
+  let mapStyle: MapStyle = loadSavedMapStyle();
+  const title = Object.assign(document.createElement('h3'), { textContent: getMapTitleText(mapStyle) });
   const headerBtns = Object.assign(document.createElement('div'), { className: 'af-row' });
+  headerBtns.append(createMapStyleToggle(mapStyle, (next) => { mapStyle = next; title.textContent = getMapTitleText(next); }));
   if (onBackToMenu) {
     const menuBtn = Object.assign(document.createElement('button'), {
       type: 'button', className: 'af-wood-btn', textContent: 'Вернуться в меню', title: 'Вернуться на главный экран',
@@ -175,6 +177,7 @@ export function openWorldMapModal(params: {
         currentNodeId: state.player.currentNodeId,
         selectedNodeId,
         hoveredNodeId,
+        mapStyle,
         mobile: mobileLayout,
         view,
         viewMoving,

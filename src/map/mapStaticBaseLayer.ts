@@ -9,7 +9,6 @@ import {
   ALEX_FOREST_POLYS,
   ALEX_PARK_POLY,
   ALEX_PITCH_POLYS,
-  ALEX_REAL_BUILDINGS,
   ALEX_REAL_ROADS,
   ALEX_TSAPLINO_POLY,
   ALEX_VILLAGE_OUTLINE,
@@ -18,10 +17,7 @@ import {
 } from './alexeyevskayaGeometry';
 import { drawWatercolorTree } from './mapDecorations';
 import { type MapProjector, projectLonLat, traceLine, traceRing } from './mapProjection';
-import { drawExtrudedBuilding25D, type ScreenPt } from './villageBuildings';
 import { getWatercolorPaperPattern, type WatercolorVillagePalette } from './watercolorPalette';
-
-const SORTED_REAL_BUILDINGS = [...ALEX_REAL_BUILDINGS].sort((a, b) => b.cy - a.cy);
 
 const ACCENT_TREES: readonly { lon: number; lat: number; pine: boolean; s: number }[] = [
   { lon: 42.1778, lat: 50.289, pine: false, s: 1.0 },
@@ -119,11 +115,9 @@ function drawTerrainAndWater(
   }
 }
 
-function drawRoadsAndStructures(
+function drawRoadsAndTrees(
   ctx: CanvasRenderingContext2D,
   p: MapProjector,
-  w: number,
-  h: number,
   pal: WatercolorVillagePalette,
 ): void {
   ctx.lineCap = 'round';
@@ -141,24 +135,6 @@ function drawRoadsAndStructures(
     ctx.stroke();
   }
 
-  const extCtx = { isDark: pal.isDark, snowy: false, zoom: p.zoom, now: 0 };
-  for (let bi = 0; bi < SORTED_REAL_BUILDINGS.length; bi++) {
-    const b = SORTED_REAL_BUILDINGS[bi];
-    if (!b || (p.zoom < 0.72 && b.role === 'residential')) continue;
-    const basePts: ScreenPt[] = b.ring.map((ll) => projectLonLat(p, ll[0], ll[1]));
-    if (basePts.length < 3) continue;
-    let cx = 0;
-    let cy = 0;
-    for (const pt of basePts) {
-      cx += pt.x;
-      cy += pt.y;
-    }
-    cx /= basePts.length;
-    cy /= basePts.length;
-    if (cx < -60 || cy < -60 || cx > w + 60 || cy > h + 60) continue;
-    drawExtrudedBuilding25D(ctx, basePts, b, extCtx, { active: false, hovered: false, colorSeed: bi });
-  }
-
   for (const tr of ACCENT_TREES) {
     const pt = projectLonLat(p, tr.lon, tr.lat);
     drawWatercolorTree(ctx, pt.x, pt.y, tr.s * Math.max(6, Math.min(13, p.zoom * 9)), tr.pine, false, pal.isDark);
@@ -173,7 +149,7 @@ export function drawStaticMapBaseLayer(
   pal: WatercolorVillagePalette,
 ): void {
   drawTerrainAndWater(ctx, p, w, h, pal);
-  drawRoadsAndStructures(ctx, p, w, h, pal);
+  drawRoadsAndTrees(ctx, p, pal);
   const pattern = getWatercolorPaperPattern(ctx);
   if (pattern) {
     ctx.save();
