@@ -1,7 +1,12 @@
 node_modules
 .git
+.github
+dist
+dist-server
 *.log
 .env
+.env.*
+!.env.example
 tests
 docs
 data/lab
