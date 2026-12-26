@@ -1,20 +1,21 @@
 # AGENTS.md — Конституция проекта и план разработки Local Fishing
 
-Руководство прямого исполнения для ИИ-агента и разработчиков десктопного симулятора рыбалки **Local Fishing** (Windows + Linux).
+Руководство прямого исполнения для ИИ-агента и разработчиков веб-симулятора рыбалки **Local Fishing** (браузер, ПК и мобильные устройства; публичный деплой через Docker). Tauri и десктопная сборка **не используются**.
 
 ---
 
 ## 1. Целевой стек и строгие архитектурные инварианты
 
-* **Desktop Shell & Storage:** Tauri v2 (Rust) + SQLite (`src-tauri/migrations/001_full_schema.sql`).
-* **Frontend & Core:** TypeScript (`strict: true`), Vite, HTML5 Canvas 2D.
-* **Testing:** Vitest (unit/integration тесты `src/core/`) и `cargo test` (Rust/SQLite).
+* **Backend & Storage:** Node.js 22 HTTP-сервер (`server/`) + PostgreSQL (миграции `server/migrations/*.sql`); локально — `localStorage`/`StorageAdapter`.
+* **Frontend & Core:** TypeScript (`strict: true`), Vite, HTML5 Canvas 2D, PWA (`public/sw.js`, `manifest.webmanifest`).
+* **Deploy:** Docker (`Dockerfile`, `docker-compose.yml`) за reverse proxy с TLS.
+* **Testing:** Vitest (unit/integration тесты `src/core/`, модули, флоу, HTTP-бэкенд) и `npm run typecheck`.
 
 ### Архитектурные инварианты (нарушать запрещено)
-1. **100% детерминизм `src/core/`:** любая расчётная функция (`bathymetry.ts`, `ecology.ts`, `ecosystem.ts`, `simulation.ts`, `inventory.ts`, `camping.ts`, `worldMap.ts`) должна быть чистой. Запрещено вызывать `Math.random()`, `Date.now()` и `performance.now()` напрямую внутри ядра — принимать `rng: () => number` и `dtSec` параметрами. Запрещены импорты DOM, Canvas API и Tauri FFI в `src/core/`.
+1. **100% детерминизм `src/core/`:** любая расчётная функция (`bathymetry.ts`, `ecology.ts`, `ecosystem.ts`, `simulation.ts`, `inventory.ts`, `camping.ts`, `worldMap.ts`) должна быть чистой. Запрещено вызывать `Math.random()`, `Date.now()` и `performance.now()` напрямую внутри ядра — принимать `rng: () => number` и `dtSec` параметрами. Запрещены импорты DOM, Canvas API, сетевых клиентов и серверного кода в `src/core/`.
 2. **Data-Driven контент:** все 14 видов рыб, магазин, прикормки, кемпинг, 2D-карта и водоёмы загружаются из `data/*.json` и пользовательской директории `mods/`. Хардкод видов, цен или координат в коде запрещён.
 3. **Правило слабого звена (РР 1.6):** при вываживании и зацепе раздельно считаются `rodLoadRatio` и `lineLoadRatio` с учётом `durability` и поводка. Если поводок/леска слабее бланка — рвётся поводок/леска, а удилище остаётся целым.
-4. **Кроссплатформенность (Windows + Linux):** никаких жёстко зашитых путей и обратных слэшей `\`. Все пути к сейвам и модам резолвить строго через Tauri Path API (`BaseDirectory::AppData`).
+4. **Кроссплатформенность и безопасность:** никаких жёстко зашитых абсолютных путей и обратных слэшей `\` (на сервере — `node:path`). Клиент работает в современных браузерах, включая мобильные. Состояние экономики авторитетно на сервере; секреты (`ADMIN_TOKEN`, пароли БД) — только через переменные окружения, не в git.
 5. **SOLID и компактные модули:** придерживаться принципов **SOLID** (Single Responsibility, Open-Closed через Strategy/Registry-мапы, Interface Segregation по доменам типов, Dependency Inversion через `StorageAdapter` и `GameController`). Каждый рукописный `.ts`-модуль в `src/` должен решать одну чёткую задачу и укладываться в **≤ 285 строк** (исключение — автосгенерированные сырые геополигоны OSM `src/map/alexeyevskayaGeometry.ts`). Инвариант проверяется автотестом в `tests/core_invariants.test.ts`.
 
 ---
@@ -34,12 +35,9 @@ local-fishing/
 │   │   └── shop_and_camping.json
 │   └── maps/
 │       └── region_map_and_waterbody.json
-├── src-tauri/
-│   ├── migrations/
-│   │   └── 001_full_schema.sql
-│   ├── Cargo.toml
-│   └── src/
-│       └── main.rs
+├── server/                             # Node.js API, мультиплеер, админка
+│   └── migrations/                     # PostgreSQL-схема
+├── Dockerfile / docker-compose.yml
 ├── src/
 │   ├── core/
 │   │   ├── types.ts
@@ -77,7 +75,7 @@ local-fishing/
 ## 3. Пошаговый роадмап разработки (7 этапов)
 
 ### Этап 1: Базовый каркас, промер глубины и физика вываживания
-* Инициализировать Tauri v2 + Vite + TypeScript (strict) + Vitest.
+* Инициализировать Vite + TypeScript (strict) + Vitest.
 * Реализовать базовый рендер локации на Canvas 2D, промер глубины поплавком, 1 поплавочную снасть.
 * Реализовать 3-фазный автомат поклёвки (`nibble` -> `strike` -> `fighting`) и вываживание с двумя шкалами (`rodLoadRatio`, `lineLoadRatio`).
 
@@ -87,7 +85,7 @@ local-fishing/
 * Реализовать пятно прикормки (`chumBonus`) и **Daily Starter Kit** (1 раз в день, защита от софт-лока).
 
 ### Этап 3: Скрытое дно, 3D-коряги, зацепы, мягкие наживки и погода
-* Реализовать `bathymetry.ts`: запекание `depthGrid`, `substrateGrid`, `dropOffGrid` из JSON и персистентный «туман дна» (`fog_of_depth_mask` в SQLite).
+* Реализовать `bathymetry.ts`: запекание `depthGrid`, `substrateGrid`, `dropOffGrid` из JSON и персистентный «туман дна» (`fog_of_depth_mask` в сохранении игрока / PostgreSQL).
 * Реализовать 3D-коряги, проверку зацепа строго при `hookDepth >= waterDepth - heightAboveBottomMeters`, отстрел, отцеп и обрыв поводка.
 * Подключить двухуровневую мягкую матрицу наживок и погодный генератор с инерцией давления (`pressureDelta6h`).
 
@@ -104,14 +102,16 @@ local-fishing/
 ### Этап 6: Встроенный редактор карт дна и песочница экосистемы
 * Перенести функционал `bathymetry_ecosystem_sandbox.html` в `src/tools/sandbox/`: рисование ям/кос/камыша/коряг поверх фото, ручной спавн особей, ускорение времени (`x10`, `+1 день`, `+30 дней`, `+1 год`), калибровка под реальные водоёмы, экспорт/импорт JSON.
 
-### Этап 7: Аудио, кроссплатформенная сборка и моды
+### Этап 7: Аудио, публичный релиз и эксплуатация
 * Добавить Web Audio API (эмбиент локации, плюх, звон колокольчика, треск фрикциона).
-* Настроить GitHub Actions (`tauri-apps/tauri-action`) для сборки под Windows (`.msi`, `.exe`) и Linux (`.AppImage`, `.deb`).
-* Добавить загрузку пользовательских водоёмов из `mods/waterbodies/`.
+* Безопасность: rate limit входа/регистрации, security-заголовки (CSP, nosniff, X-Frame-Options), жёсткий CORS, проверка конфигурации в production (обязательный `ADMIN_TOKEN`).
+* Деплой: многостадийный `Dockerfile` (сборка внутри образа), GitHub Actions (typecheck + vitest + docker build), reverse proxy с TLS и SSE-настройками, бэкапы PostgreSQL, мониторинг `/api/health`.
+* Юридическое: `LICENSE`, атрибуция OpenStreetMap (ODbL), политика конфиденциальности, версия и changelog.
+* Опционально: загрузка пользовательских водоёмов (JSON) через песочницу/серверный каталог.
 
 ---
 
-## 4. Матрица обязательных автотестов (Vitest + Cargo)
+## 4. Матрица обязательных автотестов (Vitest)
 
 | ID | Инвариант | Условие проверки | Ожидаемый результат |
 | :--- | :--- | :--- | :--- |
@@ -133,5 +133,5 @@ local-fishing/
 Каждый этап или PR считается завершённым только при одновременном выполнении:
 1. `npm run typecheck` (`tsc --noEmit`) — 0 ошибок, `any` запрещён.
 2. `npm run test` (Vitest) — 100% пройденных тестов, включая тесты детерминизма.
-3. `cargo check` и `cargo test` в `src-tauri/` — 0 ошибок.
+3. `npm run build` и `npm run build:bundle` проходят без ошибок (клиент и сервер).
 4. В `src/core/` отсутствуют обращения к `window`, `document`, `Math.random` и `Date.now`.
