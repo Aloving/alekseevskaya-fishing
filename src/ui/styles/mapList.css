@@ -69,6 +69,21 @@
 }
 .af-map-zoom button:active { background: rgba(60, 74, 34, 0.98); }
 
+.af-map-attrib {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  padding: 2px 6px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: rgba(254, 243, 199, 0.85);
+  background: rgba(20, 26, 14, 0.72);
+  border-radius: 4px;
+  text-decoration: none;
+  z-index: 2;
+}
+.af-map-attrib:hover { color: #fef3c7; text-decoration: underline; }
+
 /* Phones in portrait: horizontal chip strip above the map */
 @media (max-width: 640px) {
   .af-map-layout { flex-direction: column; }
@@ -105,4 +120,5 @@
 /* Card is docked to the bottom on small screens, so zoom buttons move to the top-right */
 @media (max-width: 820px), (max-height: 500px) {
   .af-map-zoom { left: auto; bottom: auto; right: 8px; top: 8px; }
+  .af-map-attrib { right: auto; bottom: auto; left: 8px; top: 8px; }
 }

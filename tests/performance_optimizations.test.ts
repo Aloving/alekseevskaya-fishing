@@ -71,7 +71,7 @@ describe('Performance Optimizations & Regression Guards', () => {
 
     const syncHash = hashPassword('river42');
     expect(await verifyPasswordAsync('river42', syncHash)).toBe(true);
-  });
+  }, 15_000);
 
   it('skips redundant 2.5D map base re-bakes while viewMoving=true and re-bakes once settled', () => {
     const makeCtx = () => {

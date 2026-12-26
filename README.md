@@ -25,14 +25,29 @@ npm run test:modules # Модульные тесты (инвентарь, маг
 npm run test:flows   # Цепочки флоу между модулями с проверкой стыков
 npm run lab          # Dev-лаборатория отдельных модулей с супер-инвентарём (/lab.html)
 npm run build        # Сборка production-бандла фронтенда (dist/)
-npm run build:server # Компиляция сервера (dist-server/)
+npm run build:server # Компиляция сервера TypeScript (dist-server/)
+npm run build:bundle # Сборка единого production-бандла сервера (dist-server/server.mjs)
 ```
 
-## Настройка PostgreSQL-бэкенда сессий
-1. Скопируйте `.env.example` в `.env` и укажите свой `DATABASE_URL` (таблицы `player_sessions` и `session_events` создаются автоматически при старте из `server/migrations/001_player_sessions.sql`).
+## Порты
+
+| Контекст | Порт | Примечание |
+| :--- | :--- | :--- |
+| Vite dev | `5173` | Проксирует `/api` и `/admin` на `127.0.0.1:3001` |
+| Dev API-сервер | `3001` | `npm run dev:server`, настраивается через `PORT` |
+| Docker-контейнер `app` | `3095` | Внутренний порт контейнера |
+| Docker host (`app`) | `127.0.0.1:4295` | Настраивается через `WEB_BIND` / `WEB_PORT` |
+| Docker host (`postgres`) | `127.0.0.1:5451` | Настраивается через `POSTGRES_PORT` |
+
+## Настройка PostgreSQL-бэкенда сессий (локально)
+1. Скопируйте `.env.example` в `.env` и укажите свой `DATABASE_URL` (миграции из `server/migrations/*.sql` применяются автоматически при старте).
 2. Запустите бэкенд: `npm run dev:server` (по умолчанию порт `3001`).
 3. Запустите фронтенд: `npm run dev` (или после `npm run build` сервер сам отдаёт `dist/` на `/`).
 4. Откройте дашборд посещаемости и прогресса игроков: `http://localhost:3001/admin` (или `/admin` через Vite dev-сервер). При необходимости задайте `ADMIN_TOKEN` в `.env`.
+
+## Публичный деплой (Docker + TLS)
+
+Подробная инструкция по настройке секретов, `NODE_ENV=production` валидации, reverse proxy (Caddy/Nginx с поддержкой SSE), бэкапов PostgreSQL (`scripts/backup_pg.sh`) и мониторинга `/api/health` — в [docs/05_Деплой_и_Безопасность.md](docs/05_Деплой_и_Безопасность.md).
 
 ## Мониторинг активности подключений
 
@@ -50,3 +65,11 @@ Funnel/Tailnet/локально и графики за час / 6 часов / 2
 используйте `npm run lab`, `npm run test:modules` и `npm run test:flows`. Подробное описание
 архитектуры, пресетов и превращения багов в фикстуры — в
 `docs/04_Модульное_тестирование_и_Лаборатория.md`.
+
+## Лицензия, данные и конфиденциальность
+
+- Код проекта распространяется под лицензией **MIT** (см. [LICENSE](LICENSE)).
+- Геометрия карты станицы Алексеевской основана на данных **© OpenStreetMap contributors** (лицензия [ODbL 1.0](https://www.openstreetmap.org/copyright)).
+- Фотографии водоёмов и иллюстрации снастей/рыб в `public/assets/` подготовлены специально для проекта (включая стилизованную и студийную графику).
+- Политика конфиденциальности: [PRIVACY.md](PRIVACY.md).
+- История версий: [CHANGELOG.md](CHANGELOG.md).

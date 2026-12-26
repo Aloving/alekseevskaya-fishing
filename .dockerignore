@@ -3,6 +3,7 @@ node_modules
 .github
 dist
 dist-server
+backups
 *.log
 .env
 .env.*

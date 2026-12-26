@@ -1,6 +1,6 @@
 {
   "name": "alekseevskaya-fishing",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Local Fishing × Stanitsa Alexeyevskaya — deterministic 2D fishing simulator inspired by Russian Fishing 1.6 with real OSM watercolor 2.5D map.",

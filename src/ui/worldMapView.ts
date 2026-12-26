@@ -46,9 +46,17 @@ export function openWorldMapModal(params: {
   const mapWrap = Object.assign(document.createElement('div'), { className: 'af-map-wrap' });
   const canvas = Object.assign(document.createElement('canvas'), { className: 'af-map-canvas' });
   const card = Object.assign(document.createElement('div'), { className: 'af-map-card' });
+  const attrib = Object.assign(document.createElement('a'), {
+    className: 'af-map-attrib',
+    href: 'https://www.openstreetmap.org/copyright',
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    textContent: '© OpenStreetMap (ODbL)',
+  });
   mapWrap.append(
     canvas,
     card,
+    attrib,
     createMapZoomControls({
       onZoomIn: () => zoomBy(1.5),
       onZoomOut: () => zoomBy(1 / 1.5),
