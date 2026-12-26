@@ -86,12 +86,18 @@ describe('Test Kit integrity & production isolation guard', () => {
       ...walkTs(join(process.cwd(), 'src', 'ui')),
       ...walkTs(join(process.cwd(), 'src', 'core')),
       ...walkTs(join(process.cwd(), 'src', 'session')),
+      ...walkTs(join(process.cwd(), 'src', 'renderer')),
+      ...walkTs(join(process.cwd(), 'src', 'map')),
+      ...walkTs(join(process.cwd(), 'src', 'audio')),
+      ...walkTs(join(process.cwd(), 'src', 'multiplayer')),
+      ...walkTs(join(process.cwd(), 'src', 'data')),
+      ...walkTs(join(process.cwd(), 'server')),
     ];
 
     const violations: string[] = [];
     for (const file of prodFiles) {
       const src = readFileSync(file, 'utf8');
-      if (/from\s+['"][^'"]*(?:testkit|\/lab\/|^\.\/lab\/)/.test(src)) {
+      if (/from\s+['"][^'"]*(?:testkit|\/lab\/|^\.\/lab\/|data\/lab)/.test(src)) {
         violations.push(file);
       }
     }
@@ -99,5 +105,9 @@ describe('Test Kit integrity & production isolation guard', () => {
 
     const viteCfg = readFileSync(join(process.cwd(), 'vite.config.ts'), 'utf8');
     expect(viteCfg).not.toContain('lab.html');
+
+    const dockerIgnore = readFileSync(join(process.cwd(), '.dockerignore'), 'utf8');
+    expect(dockerIgnore).toContain('data/lab');
+    expect(dockerIgnore).toContain('lab.html');
   });
 });

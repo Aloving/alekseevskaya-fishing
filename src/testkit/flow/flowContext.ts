@@ -7,13 +7,14 @@ import { createInitialGameState } from '../../core/inventory';
 import type { GameEvent, GameState, KeepnetFish } from '../../core/types';
 import { loadGameData, type LoadedGameData } from '../../data/catalogs';
 import { deserializeGameState, serializeGameState } from '../../storage';
+import type { EconomyPort } from '../../session/economyPort';
 import { buildPresetState, findLabPreset } from '../labPresets';
 import { LocalEconomyService } from '../localEconomyService';
 import { MemoryStorageAdapter } from '../memoryStorage';
 
 export interface FlowContext {
   readonly ctrl: GameController;
-  readonly economy: LocalEconomyService;
+  readonly economy: EconomyPort;
   readonly data: LoadedGameData;
   readonly storage: MemoryStorageAdapter;
   readonly events: GameEvent[];

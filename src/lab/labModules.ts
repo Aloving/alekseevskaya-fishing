@@ -3,6 +3,7 @@
  */
 import type { ScreenMode } from '../app/embedTypes';
 import type { GameState } from '../core/types';
+import { resetDailyKit } from '../testkit';
 
 export type LabModalName =
   | 'map'
@@ -88,10 +89,22 @@ export const LAB_MODULES: readonly LabModuleDef[] = [
     modal: 'shop',
   },
   {
+    id: 'starter_kit_bench',
+    title: 'Стартовые наборы',
+    group: 'База и мир',
+    hint: 'Магазин со сброшенным лимитом дневного набора: проверка превью и автосборки «Фидериста».',
+    screen: 'base',
+    nodeId: 'local_shop',
+    modal: 'shop',
+    prepare: (state) => {
+      resetDailyKit(state);
+    },
+  },
+  {
     id: 'cabin',
     title: 'Дом охотника',
     group: 'База и мир',
-    hint: 'Улучшения дома, 100% сон, коптильня, сундук и доска заказов.',
+    hint: 'Улучшения дома, 100% сон, коптильня, сундук, доска заказов и доска рыбацких слухов.',
     screen: 'base',
     nodeId: 'home_cabin',
     modal: 'camp',
@@ -120,6 +133,22 @@ export const LAB_MODULES: readonly LabModuleDef[] = [
     hint: 'Выбранный водоём: заброс, промер глубины, поклёвка, вываживание.',
     screen: 'fishing',
     useSelectedSpot: true,
+  },
+  {
+    id: 'snag_bench',
+    title: 'Стенд коряг (Цаплино)',
+    group: 'Игра целиком',
+    hint: 'Озеро Цаплино: проверка запретных полигонов коряги, зацепов и вываживания.',
+    screen: 'fishing',
+    nodeId: 'spot_tsaplino_lake',
+  },
+  {
+    id: 'bridge_bench',
+    title: 'Стенд Бузулук (мост)',
+    group: 'Игра целиком',
+    hint: 'Бузулук под мостом: проверка кадрирования моста, тени, разных поплавков и донки.',
+    screen: 'fishing',
+    nodeId: 'spot_buzuluk_bridge',
   },
   {
     id: 'full',

@@ -3,6 +3,12 @@
  */
 import { sampleBathymetry } from '../../../core/bathymetry';
 import type { BakedBathymetry } from '../../../core/types';
+import {
+  craftLabGroundbait,
+  triggerHookedFish,
+  triggerSnagState,
+  triggerSunkenJunk,
+} from '../../eventTriggers';
 import { equipRig, type LabRigSpec } from '../../stateMutations';
 import type { FlowStep } from '../flowRunner';
 
@@ -60,6 +66,62 @@ export const fishingSteps = {
       label: `заброс (${nx.toFixed(2)}, ${ny.toFixed(2)})`,
       run: (ctx) => {
         ctx.ctrl.castAt(nx, ny);
+      },
+    };
+  },
+
+  craftGroundbait(
+    baseItemId: string,
+    flavorId: string | null = null,
+    additiveBaitId: string | null = null,
+  ): FlowStep {
+    return {
+      label: `замешать прикорм (${baseItemId}${flavorId ? ` + ${flavorId}` : ''})`,
+      run: (ctx) => {
+        const res = craftLabGroundbait(ctx.ctrl.state, ctx.data.catalogs, baseItemId, flavorId, additiveBaitId);
+        if (!res.ok) throw new Error(`craftGroundbait failed: ${res.message}`);
+      },
+    };
+  },
+
+  triggerFight(speciesId: string, weightKg: number, distanceMeters = 16): FlowStep {
+    return {
+      label: `подсечь тест-рыбу (${speciesId} ${weightKg} кг)`,
+      run: (ctx) => {
+        const res = triggerHookedFish(ctx.ctrl.state, ctx.data.catalogs, ctx.ctrl.state.activeSlotIndex, {
+          speciesId,
+          weightKg,
+          distanceMeters,
+        });
+        if (!res.ok) throw new Error(`triggerFight failed: ${res.reason}`);
+      },
+    };
+  },
+
+  triggerSnag(source: 'snag' | 'shore' = 'snag'): FlowStep {
+    return {
+      label: `спровоцировать зацеп (${source})`,
+      run: (ctx) => {
+        triggerSnagState(ctx.ctrl.state, ctx.ctrl.state.activeSlotIndex, source);
+      },
+    };
+  },
+
+  triggerJunk(kind: 'old_boot' | 'old_tire' = 'old_boot'): FlowStep {
+    return {
+      label: `подцепить мусор (${kind})`,
+      run: (ctx) => {
+        triggerSunkenJunk(ctx.ctrl.state, ctx.ctrl.state.activeSlotIndex, kind);
+      },
+    };
+  },
+
+  snagAction(action: 'twitch' | 'retriever' | 'break'): FlowStep {
+    return {
+      label: `действие на зацепе (${action})`,
+      run: (ctx) => {
+        if (action === 'twitch') ctx.ctrl.strike();
+        else ctx.ctrl.snagAction(action);
       },
     };
   },

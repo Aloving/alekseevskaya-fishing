@@ -15,6 +15,7 @@ import {
   LocalEconomyService,
   teleport,
 } from '../testkit';
+import { EventTriggerPanel } from './eventTriggerPanel';
 import { findLabModule, type LabModuleDef } from './labModules';
 import { LabSidebar } from './labSidebar';
 import { createLabStateIo } from './labStateIo';
@@ -64,6 +65,9 @@ export class LabShell {
     right.className = 'lab-right';
 
     this.probe = new LabStatusProbe(this.data.catalogs, () => this.handle?.getState() ?? null);
+    const triggerPanel = new EventTriggerPanel(this.data.catalogs, {
+      mutate: (fn) => this.mutateAndRefresh(fn),
+    });
     const superPanel = new SuperInventoryPanel(this.data.catalogs, {
       mutate: (fn) => this.mutateAndRefresh(fn),
     });
@@ -75,7 +79,7 @@ export class LabShell {
       },
       onNote: (msg) => this.probe.pushNote(msg),
     });
-    right.append(this.probe.element, superPanel.element, ioCard);
+    right.append(this.probe.element, triggerPanel.element, superPanel.element, ioCard);
 
     this.element.append(this.sidebar.element, this.host, right);
 

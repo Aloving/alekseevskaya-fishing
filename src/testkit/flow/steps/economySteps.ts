@@ -120,4 +120,19 @@ export const economySteps = {
       },
     };
   },
+
+  fulfillBounty(
+    selector: FishSelector,
+    orderId: string,
+    opts?: { readonly expectReason?: string },
+  ): FlowStep {
+    return {
+      label: `сдать рыбу по заказу ${orderId}`,
+      run: async (ctx) => {
+        const fishId = resolveFishId(ctx, selector);
+        const res = await ctx.economy.fulfillBounty(ctx.ctrl.state, fishId, orderId);
+        assertOutcome(`fulfillBounty(${orderId})`, res, opts?.expectReason);
+      },
+    };
+  },
 };

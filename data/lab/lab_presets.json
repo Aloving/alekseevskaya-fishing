@@ -140,6 +140,86 @@
           "bait": "jig_silicone"
         }
       ]
+    },
+    {
+      "id": "trophy_bounty_ready",
+      "name": "Готово к заказам недели",
+      "description": "Дом охотника: свежие трофеи под все 5 заказов Недели 1, 1 копчёная краснопёрка и трофейный карась для прямой продажи.",
+      "nodeId": "home_cabin",
+      "money": 1500,
+      "cabinUpgrades": "all",
+      "keepnet": [
+        { "speciesId": "rudd", "weightKg": 0.62 },
+        { "speciesId": "rudd", "weightKg": 0.65, "smoked": true },
+        { "speciesId": "roach", "weightKg": 0.45 },
+        { "speciesId": "bream", "weightKg": 2.1 },
+        { "speciesId": "pike", "weightKg": 2.85 },
+        { "speciesId": "zander", "weightKg": 4.65 },
+        { "speciesId": "crucian", "weightKg": 1.45 }
+      ]
+    },
+    {
+      "id": "feeder_and_snags",
+      "name": "Донка, коряги и вываживание",
+      "description": "Озеро Цаплино: слот 1 бамбук (жёсткий), слот 2 Микадо Фидер с кормушкой/LED/фидергамом, отцеп и прикормка.",
+      "nodeId": "spot_tsaplino_lake",
+      "money": 15000,
+      "rigs": [
+        {
+          "slot": 0,
+          "rigMode": "float",
+          "rod": "rod_bamboo_old",
+          "reel": "reel_nevskaya",
+          "line": "line_klinskaya_018",
+          "hook": "hook_simple_10",
+          "float": "float_classic",
+          "bait": "worm"
+        },
+        {
+          "slot": 1,
+          "rigMode": "feeder",
+          "rod": "rod_mikado_feeder_360",
+          "reel": "reel_feeder_4000",
+          "line": "line_mono_025",
+          "leader": "leader_mono_020",
+          "hook": "hook_feeder_8",
+          "feederWeight": "feeder_cage_60",
+          "biteAlarm": "alarm_electronic_led",
+          "feederGum": "gum_pro_08",
+          "bait": "maggot"
+        }
+      ],
+      "items": [
+        { "category": "tool", "itemId": "tool_lure_retriever", "qty": 1 },
+        { "category": "groundbait", "itemId": "gb_breadcrumbs", "qty": 5 },
+        { "category": "bait", "itemId": "bark_beetle_larva", "qty": 30 }
+      ]
+    },
+    {
+      "id": "floats_showcase",
+      "name": "Витрина поплавков (Мост)",
+      "description": "Бузулук под мостом: все 6 поплавков в рюкзаке и 3 разных удилища для сравнения визуала и физики.",
+      "nodeId": "spot_buzuluk_bridge",
+      "money": 25000,
+      "rigs": [
+        {
+          "slot": 0,
+          "rigMode": "float",
+          "rod": "rod_volzhanka_500",
+          "reel": "reel_cobra_240",
+          "line": "line_klinskaya_022",
+          "hook": "hook_universal_6",
+          "float": "float_bolognese_river",
+          "bait": "bark_beetle_larva"
+        }
+      ],
+      "items": [
+        { "category": "float", "itemId": "float_quill", "qty": 1 },
+        { "category": "float", "itemId": "float_classic", "qty": 1 },
+        { "category": "float", "itemId": "float_needle_sport", "qty": 1 },
+        { "category": "float", "itemId": "float_glow_night", "qty": 1 },
+        { "category": "float", "itemId": "float_waggler_match", "qty": 1 }
+      ]
     }
   ]
 }

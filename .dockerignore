@@ -5,3 +5,5 @@ src-tauri
 .env
 tests
 docs
+data/lab
+lab.html

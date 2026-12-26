@@ -3,6 +3,7 @@
  * Must NEVER be imported by production runtime code.
  */
 export * from './catalogIndex';
+export * from './eventTriggers';
 export * from './labPresets';
 export * from './localEconomyService';
 export * from './memoryStorage';
