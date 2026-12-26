@@ -14,6 +14,7 @@ import { MultiplayerHub } from './multiplayerHub';
 import { PostgresMultiplayerStore } from './postgresMultiplayerStore';
 import { PostgresSessionStore } from './postgresStore';
 import { createAppHandler } from './router';
+import { PostgresFeedbackBoardStore } from './feedbackBoardStore';
 import { PostgresUpdatesStore } from './updatesStore';
 
 function isRetryableDbStartupError(err: unknown): boolean {
@@ -64,6 +65,7 @@ async function main(): Promise<void> {
   const store = new PostgresSessionStore(pool);
   const mpStore = new PostgresMultiplayerStore(pool);
   const updatesStore = new PostgresUpdatesStore(pool);
+  const feedbackBoardStore = new PostgresFeedbackBoardStore(pool);
   await mpStore.ensureWaterbodyPools();
   const adminUsername = process.env['ADMIN_USERNAME']?.trim();
   const adminPassword = process.env['ADMIN_PASSWORD'];
@@ -96,6 +98,7 @@ async function main(): Promise<void> {
     activityMonitor: activity,
     activityRepository,
     updatesStore,
+    feedbackBoardStore,
     pgPool: pool,
   });
 

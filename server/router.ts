@@ -14,6 +14,9 @@ import { renderAdminDashboardHtml } from './adminPage';
 import { AuthRateGuard, createDisabledAuthRateGuard } from './authRateGuard';
 import { parseTrustProxy, resolveClientIp } from './clientIp';
 import { authorizeSessionAccess, handleEconomyRoute } from './economyRoutes';
+import { renderFeedbackBoardHtml } from './feedbackBoardPage';
+import { createFeedbackSubmitLimiter, handleFeedbackBoardRoute } from './feedbackBoardRoutes';
+import { type FeedbackBoardStore, InMemoryFeedbackBoardStore } from './feedbackBoardStore';
 import { InMemoryMultiplayerStore } from './inMemoryMultiplayerStore';
 import { MultiplayerHub } from './multiplayerHub';
 import { handleMultiplayerRoute } from './multiplayerRoutes';
@@ -52,6 +55,7 @@ export interface RouterOptions {
   readonly activityMonitor?: ActivityMonitor;
   readonly activityRepository?: ActivityRepository;
   readonly updatesStore?: UpdatesStore;
+  readonly feedbackBoardStore?: FeedbackBoardStore;
   /** Optional PG pool for live pool & latency metrics in /api/admin/activity. */
   readonly pgPool?: Pool;
   /** Reverse-proxy hops whose X-Forwarded-For is trusted (default: TRUST_PROXY env, else 0). */
@@ -178,6 +182,8 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const failClosedAdmin = opts.failClosedAdmin ?? process.env['NODE_ENV'] === 'production';
   const mpStore = opts.multiplayerStore ?? new InMemoryMultiplayerStore();
   const updatesStore = opts.updatesStore ?? new InMemoryUpdatesStore();
+  const feedbackBoardStore = opts.feedbackBoardStore ?? new InMemoryFeedbackBoardStore();
+  const feedbackSubmitLimiter = createFeedbackSubmitLimiter();
   const hub = opts.hub ?? new MultiplayerHub();
   const trustProxyHops = opts.trustProxyHops ?? parseTrustProxy(process.env['TRUST_PROXY']);
   const activity = opts.activityMonitor ?? new ActivityMonitor(undefined, trustProxyHops);
@@ -271,6 +277,31 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
         checkAdminAuth: checkAdmin,
       });
       if (handledUpdates) return;
+
+      const handledBoard = await handleFeedbackBoardRoute(req, res, url, {
+        feedbackBoardStore,
+        clientIp,
+        submitLimiter: feedbackSubmitLimiter,
+        sendJson,
+        readJsonBody,
+        checkAdminAuth: checkAdmin,
+      });
+      if (handledBoard) return;
+
+      if ((method === 'GET' || method === 'HEAD') && (pathname === '/board' || pathname === '/board/')) {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Content-Security-Policy': ADMIN_CSP,
+        });
+        if (method === 'HEAD') {
+          res.end();
+          return;
+        }
+        res.end(renderFeedbackBoardHtml({ requiresToken: Boolean(adminToken) || failClosedAdmin }));
+        return;
+      }
 
       if (adminPath && (method === 'GET' || method === 'HEAD') && (pathname === adminPath || pathname === `${adminPath}/`)) {
         res.writeHead(200, {
