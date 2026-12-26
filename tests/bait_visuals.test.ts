@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { getWeeklyBounties } from '../src/core/bounties';
 import { loadGameData } from '../src/data/catalogs';
 import { renderFishVisual } from '../src/ui/fishArt';
 import { renderBaitDishSvg, renderBaitVisual } from '../src/ui/hud/baitPlateArt';
@@ -109,5 +110,27 @@ describe('Visuals & Data-Driven Assets', () => {
     }
 
     expect(renderBaitVisual(null, 'dish')).toContain('Пусто');
+  });
+
+  it('weekly bounty board orders all map to existing fish previews rendered via renderFishVisual + hydrateArtFrames', () => {
+    // Check 6 consecutive weeks so every slot pool entry is covered
+    for (let week = 0; week < 6; week++) {
+      const orders = getWeeklyBounties(1 + week * 7);
+      expect(orders.length).toBe(5);
+      for (const order of orders) {
+        const sp = catalogs.speciesMap[order.speciesId];
+        expect(sp, `Missing species ${order.speciesId} for bounty ${order.id}`).toBeDefined();
+        assertPublicAssetExists(sp?.image, `bounty:${order.id}:${order.speciesId}`);
+        const preview = renderFishVisual(sp, order.speciesId, 86);
+        expect(preview).toContain('data-af-asset=');
+        expect(preview).toContain(sp!.image!);
+        expect(preview).not.toMatch(/\bon(?:load|error)=/i);
+      }
+    }
+
+    const panelSrc = readFileSync(join(process.cwd(), 'src/ui/bountyBoardPanel.ts'), 'utf8');
+    expect(panelSrc).toContain('renderFishVisual');
+    expect(panelSrc).toContain('hydrateArtFrames');
+    expect(panelSrc).toContain('rr-bounty-thumb');
   });
 });

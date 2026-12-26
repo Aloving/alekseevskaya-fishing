@@ -16,6 +16,7 @@ import { createRng } from '../core/rng';
 import type { GameCatalogs, GameState } from '../core/types';
 import { forecastWeather, getWeatherEmoji, getWeatherLabelRu } from '../core/weather';
 import { formatSimClock } from '../core/worldMap';
+import { hydrateArtFrames } from '../renderer/assetPreloader';
 import type { EconomyPort } from '../session/economyPort';
 import { formatEconomyErrorRu } from '../session/economyService';
 import type { UpdatesSnapshot } from '../session/updatesClient';
@@ -100,6 +101,7 @@ export function openCampingCabinModal(params: {
         onChange, onRedraw: render,
       }),
     );
+    hydrateArtFrames(body);
     const curNode = catalogs.region.nodes.find((n) => n.id === state.player.currentNodeId);
     body.appendChild(
       buildRumorBoardPanel({

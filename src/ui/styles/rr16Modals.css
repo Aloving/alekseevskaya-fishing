@@ -313,6 +313,89 @@
   border-color: #fef08a;
 }
 
+/* Weekly Hunter's Cabin Bounty Board cards with compact fish previews */
+.rr-bounty-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.rr-bounty-card {
+  background: rgba(42, 26, 12, 0.78);
+  border: 1px solid #a16207;
+  border-radius: 6px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rr-bounty-card.is-done {
+  background: rgba(20, 54, 28, 0.78);
+  border-color: #4ade80;
+}
+
+.rr-bounty-hero {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rr-bounty-thumb {
+  width: 86px;
+  aspect-ratio: 16 / 9;
+  flex-shrink: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #f5eddc;
+  border: 1px solid #8a5e32;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.38);
+}
+
+.rr-bounty-card.is-done .rr-bounty-thumb {
+  border-color: rgba(134, 239, 172, 0.65);
+}
+
+.rr-bounty-thumb .af-art-frame--fish {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  background: #f5eddc;
+}
+
+.rr-bounty-thumb .af-fish-img {
+  object-fit: cover;
+}
+
+.rr-bounty-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rr-bounty-heading {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rr-bounty-species {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.rr-bounty-weight {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fde68a;
+  line-height: 1.15;
+}
+
 /* Player Updates Board Modal & Hunter Cabin Board Card */
 .rr-cabin-board-card {
   background: linear-gradient(180deg, rgba(64, 44, 22, 0.9), rgba(44, 30, 14, 0.94));

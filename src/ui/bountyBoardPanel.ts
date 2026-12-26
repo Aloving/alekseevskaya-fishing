@@ -10,8 +10,10 @@ import {
   getWeeklyBounties,
 } from '../core/bounties';
 import type { GameCatalogs, GameState, KeepnetFish } from '../core/types';
+import { enqueueAssetPreload, hydrateArtFrames } from '../renderer/assetPreloader';
 import type { EconomyPort } from '../session/economyPort';
 import { formatEconomyErrorRu } from '../session/economyService';
+import { renderFishVisual } from './fishArt';
 
 function formatWeightRu(kg: number): string {
   return kg < 1 ? `${Math.round(kg * 1000)} г` : `${kg.toFixed(2)} кг`;
@@ -33,6 +35,11 @@ export function buildWeeklyBountyBoard(params: {
   const range = getWeekDayRange(weekIndex);
   const orders = getWeeklyBounties(state.player.simDay);
 
+  enqueueAssetPreload(
+    orders.map((o) => catalogs.speciesMap[o.speciesId]?.image),
+    { priority: 'high' },
+  );
+
   const card = document.createElement('div');
   card.className = 'rr-panel';
   card.innerHTML = `
@@ -48,7 +55,7 @@ export function buildWeeklyBountyBoard(params: {
   `;
 
   const list = document.createElement('div');
-  list.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:6px;';
+  list.className = 'rr-bounty-grid';
 
   for (const order of orders) {
     const sp = catalogs.speciesMap[order.speciesId];
@@ -62,17 +69,20 @@ export function buildWeeklyBountyBoard(params: {
       .sort((a, b) => a.weightKg - b.weightKg);
 
     const item = document.createElement('div');
-    item.style.cssText = done
-      ? 'background:rgba(20,54,28,0.78);border:1px solid #4ade80;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:5px;'
-      : 'background:rgba(42,26,12,0.78);border:1px solid #a16207;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:5px;';
+    item.className = done ? 'rr-bounty-card is-done' : 'rr-bounty-card';
+    const previewHtml = renderFishVisual(sp, order.speciesId, 86);
 
     item.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <span style="font-size:10px;font-weight:800;text-transform:uppercase;color:#fde047;background:rgba(0,0,0,0.35);padding:1px 6px;border-radius:99px;">${order.tierLabel}</span>
         <span style="font-size:11px;font-weight:800;color:${done ? '#86efac' : '#fef9c3'};">${done ? '✓ Закрыто' : `${delivered} / ${order.maxCount} шт`}</span>
       </div>
-      <div style="font-size:13.5px;font-weight:900;color:#ffffff;">
-        ${sp?.name ?? order.speciesId} <span style="color:#fde68a;">≥ ${formatWeightRu(order.minWeightKg)}</span>
+      <div class="rr-bounty-hero">
+        <div class="rr-bounty-thumb">${previewHtml}</div>
+        <div class="rr-bounty-heading">
+          <div class="rr-bounty-species">${sp?.name ?? order.speciesId}</div>
+          <div class="rr-bounty-weight">≥ ${formatWeightRu(order.minWeightKg)}</div>
+        </div>
       </div>
       <div style="font-size:11px;color:#e7e5e4;line-height:1.3;">${order.customerNote}</div>
       <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:auto;padding-top:3px;border-top:1px dashed rgba(255,255,255,0.16);">
@@ -121,5 +131,6 @@ export function buildWeeklyBountyBoard(params: {
   }
 
   card.appendChild(list);
+  hydrateArtFrames(card);
   return card;
 }
