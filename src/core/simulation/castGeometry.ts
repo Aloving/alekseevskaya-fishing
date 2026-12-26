@@ -102,7 +102,9 @@ export function evaluateCastTarget(params: {
   );
   const maxNormRadius = distanceMetersToNormRadius(effectiveRangeMeters, span);
   const rNorm = waterNormRadius(nx, ny);
-  const coversWholeWaterbody = params.rigType === 'float' || maxNormRadius >= 1.0;
+  // Float and bottom/feeder rigs cast freely anywhere on the water without artificial range clamping.
+  const coversWholeWaterbody =
+    params.rigType === 'float' || params.rigType === 'feeder' || maxNormRadius >= 1.0;
 
   let landX = nx;
   let landY = ny;

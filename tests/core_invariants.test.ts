@@ -377,10 +377,12 @@ describe('Core Invariants (T-01..T-10)', () => {
     expect(state.player.thirst).toBeGreaterThan(60);
   });
 
-  it('T-12: Waterbody Span & Rig Reach — float has unrestricted water cast, feeder covers whole waterbody, wind helper still computes penalty', () => {
+  it('T-12: Waterbody Span & Rig Reach — float and feeder cast freely across any waterbody, wind helper still computes penalty', () => {
     const narrowWb = waterbodies.find((w) => w.id === 'ostroluchka_1')!;
     const widerWb = waterbodies.find((w) => w.id === 'chiganak_oxbow')!;
+    const wideLake = waterbodies.find((w) => w.id === 'mokhovets_deep')!;
     const bamboo = catalogs.shop.rods.find((r) => r.id === 'rod_bamboo_old')!;
+    const picker = catalogs.shop.rods.find((r) => r.id === 'rod_picker_270')!;
     const feeder = catalogs.shop.rods.find((r) => r.id === 'rod_mikado_feeder_360')!;
 
     // Float casts freely anywhere on the water without range clamping
@@ -397,17 +399,19 @@ describe('Core Invariants (T-01..T-10)', () => {
     expect(floatFar.landX).toBe(0.5);
     expect(floatFar.landY).toBe(0.1);
 
-    // Feeder reaches any spot on Ostroluchka 1, including far bank corner
+    // Feeder / bottom rig casts freely anywhere on wide lakes too (even with short starter picker)
     const feederFar = evaluateCastTarget({
       targetX: 0.12,
       targetY: 0.08,
-      baseRangeMeters: feeder.castRangeMeters,
+      baseRangeMeters: picker.castRangeMeters,
       rigType: 'feeder',
       windSpeedMps: 10,
-      waterSpanMeters: narrowWb.waterSpanMeters!,
+      waterSpanMeters: wideLake.waterSpanMeters!,
     });
     expect(feederFar.coversWholeWaterbody).toBe(true);
     expect(feederFar.outOfRange).toBe(false);
+    expect(feederFar.landX).toBe(0.12);
+    expect(feederFar.landY).toBe(0.08);
 
     // Same base range maps to smaller normalized radius on wider Zaton than narrower Ostroluchka 1
     const floatWider = evaluateCastTarget({

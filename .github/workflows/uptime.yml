@@ -1,0 +1,62 @@
+name: Uptime Monitor
+
+on:
+  schedule:
+    # Check production health every 15 minutes (GitHub emails on failure; optional Telegram alert)
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-monitor
+  cancel-in-progress: false
+
+jobs:
+  healthcheck:
+    name: Check алексеевская-рыбалка.рф /api/health
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      HEALTH_URL: https://xn----7sbabaeexaa7cdedk1fkd8qzc.xn--p1ai/api/health
+    steps:
+      - name: Probe /api/health (with 1 retry on transient blip)
+        id: probe
+        shell: bash
+        run: |
+          set -u
+          ok=0
+          last_err=""
+          for attempt in 1 2; do
+            body_file=$(mktemp)
+            meta=$(curl -sS --max-time 15 -o "$body_file" -w "%{http_code} %{time_total}" "$HEALTH_URL" 2>&1) || true
+            code=$(echo "$meta" | awk '{print $1}')
+            latency=$(echo "$meta" | awk '{print $2}')
+            body=$(cat "$body_file" 2>/dev/null || true)
+            rm -f "$body_file"
+            echo "Attempt $attempt: status=$code latency=${latency:-?}s body=$body"
+            if [[ "$code" == "200" ]] && echo "$body" | grep -q '"ok":true' && echo "$body" | grep -q '"db":"connected"'; then
+              ok=1
+              break
+            fi
+            last_err="status=${code:-err} latency=${latency:-?}s body=${body:0:180}"
+            if [[ "$attempt" == "1" ]]; then
+              sleep 10
+            fi
+          done
+          if [[ "$ok" != "1" ]]; then
+            echo "error=$last_err" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Notify Telegram on outage (optional)
+        if: failure() && env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          msg="🚨 Алексеевская рыбалка недоступна!\nURL: $HEALTH_URL\nДетали: ${{ steps.probe.outputs.error }}\nЛог: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          curl -fsS --max-time 10 -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=$(printf '%b' "$msg")" > /dev/null

@@ -4,8 +4,9 @@
  * keeps a short ring of recent connection events and exposes aggregates for the admin dashboard.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { resolveClientIp } from './clientIp';
 
-export type ActivitySource = 'funnel' | 'tailnet' | 'local';
+export type ActivitySource = 'funnel' | 'tailnet' | 'proxy' | 'local';
 export type ActivityEventKind = 'page' | 'api' | 'sse';
 
 export interface ActivityEvent {
@@ -95,18 +96,27 @@ function normalizeIp(raw: string): string {
   return trimmed.startsWith('::ffff:') ? trimmed.slice(7) : trimmed;
 }
 
-function extractClient(req: IncomingMessage): ClientInfo {
+function extractClient(req: IncomingMessage, trustProxyHops: number): ClientInfo {
   const socketIp = normalizeIp(req.socket?.remoteAddress ?? '');
   const isFunnel = Boolean(headerValue(req, 'tailscale-funnel-request'));
   const tailnetLogin = headerValue(req, 'tailscale-user-login');
-  const source: ActivitySource = isFunnel ? 'funnel' : tailnetLogin ? 'tailnet' : 'local';
+  const hasForwarded = Boolean(headerValue(req, 'x-forwarded-for').trim());
 
-  // Tailscale Serve/Funnel overwrites X-Forwarded-For with the real peer address.
-  // Only trust it when the request carries Tailscale headers; for plain local calls keep the socket address.
+  let source: ActivitySource;
   let ip = socketIp;
-  if (source !== 'local') {
+  if (isFunnel) {
+    source = 'funnel';
     const forwarded = normalizeIp(headerValue(req, 'x-forwarded-for').split(',')[0] ?? '');
     if (forwarded) ip = forwarded;
+  } else if (tailnetLogin) {
+    source = 'tailnet';
+    const forwarded = normalizeIp(headerValue(req, 'x-forwarded-for').split(',')[0] ?? '');
+    if (forwarded) ip = forwarded;
+  } else if (trustProxyHops > 0 && hasForwarded) {
+    source = 'proxy';
+    ip = resolveClientIp(req, trustProxyHops);
+  } else {
+    source = 'local';
   }
   const ua = headerValue(req, 'user-agent').trim().slice(0, MAX_EVENT_FIELD_LENGTH);
   return { ip: ip || 'unknown', source, userAgent: ua || null };
@@ -130,9 +140,11 @@ export class ActivityMonitor {
   private readonly events: ActivityEvent[] = [];
   private readonly visitors = new Map<string, VisitorEntry>();
   private readonly nowMs: () => number;
+  private readonly trustProxyHops: number;
 
-  constructor(nowMs: () => number = () => Date.now()) {
+  constructor(nowMs: () => number = () => Date.now(), trustProxyHops = 0) {
     this.nowMs = nowMs;
+    this.trustProxyHops = trustProxyHops;
   }
 
   /**
@@ -151,7 +163,7 @@ export class ActivityMonitor {
 
     const startedMs = this.nowMs();
     const bucket = this.bucketFor(startedMs);
-    const client = extractClient(req);
+    const client = extractClient(req, this.trustProxyHops);
     const kind: ActivityEventKind = isStream ? 'sse' : isApi ? 'api' : 'page';
 
     this.touchVisitor(client, startedMs);

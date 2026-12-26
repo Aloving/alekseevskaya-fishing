@@ -241,6 +241,7 @@ export function renderActivityDashboardHtml(options: ActivityPageOptions): strin
     function sourceBadge(source) {
       if (source === 'funnel') return '<span class="badge badge-funnel">🌐 Funnel</span>';
       if (source === 'tailnet') return '<span class="badge badge-on">📡 Tailnet</span>';
+      if (source === 'proxy') return '<span class="badge badge-src">🌍 Интернет</span>';
       return '<span class="badge badge-local">🖥 локально</span>';
     }
     function niceMax(value) {

@@ -199,11 +199,11 @@ export function createAppHandler(store: SessionStore, opts: RouterOptions = {}) 
   const mpStore = opts.multiplayerStore ?? new InMemoryMultiplayerStore();
   const updatesStore = opts.updatesStore ?? new InMemoryUpdatesStore();
   const hub = opts.hub ?? new MultiplayerHub();
-  const activity = opts.activityMonitor ?? new ActivityMonitor();
+  const trustProxyHops = opts.trustProxyHops ?? parseTrustProxy(process.env['TRUST_PROXY']);
+  const activity = opts.activityMonitor ?? new ActivityMonitor(undefined, trustProxyHops);
   const staticCache = new StaticFileCache();
   const isProduction = process.env['NODE_ENV'] === 'production';
   const hsts = opts.hsts ?? isProduction;
-  const trustProxyHops = opts.trustProxyHops ?? parseTrustProxy(process.env['TRUST_PROXY']);
   const clientIp = (r: IncomingMessage): string => resolveClientIp(r, trustProxyHops);
   const authGuard =
     opts.authGuard === false ? createDisabledAuthRateGuard() : (opts.authGuard ?? new AuthRateGuard());

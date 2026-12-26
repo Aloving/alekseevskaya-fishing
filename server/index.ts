@@ -8,6 +8,7 @@ import { ActivityMonitor } from './activityMonitor';
 import { ActivityRepository } from './activityRepository';
 import { assertProductionConfig } from './productionConfig';
 import { hashPasswordAsync, validatePassword, validateUsername } from './authCrypto';
+import { parseTrustProxy } from './clientIp';
 import { createPgPool, ensureSchema, loadDotEnv } from './db';
 import { MultiplayerHub } from './multiplayerHub';
 import { PostgresMultiplayerStore } from './postgresMultiplayerStore';
@@ -52,7 +53,8 @@ async function main(): Promise<void> {
   });
 
   await ensureSchemaWithRetry(pool);
-  const activity = new ActivityMonitor();
+  const trustProxyHops = parseTrustProxy(process.env['TRUST_PROXY']);
+  const activity = new ActivityMonitor(undefined, trustProxyHops);
   const activityRepository = new ActivityRepository(pool);
   try {
     await activityRepository.prune();

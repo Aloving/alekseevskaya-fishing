@@ -119,6 +119,34 @@ describe('ActivityMonitor: connection activity aggregation', () => {
     expect(monitor.getLiveSnapshot().uniqueIps15m).toBe(3);
   });
 
+  it('resolves real client IPs behind a trusted reverse proxy (Amvera/Envoy/nginx) when trustProxyHops > 0', () => {
+    const now = Date.UTC(2026, 0, 1, 10, 0, 10);
+    const monitor = new ActivityMonitor(() => now, 1);
+
+    let r = makeResponse();
+    monitor.observe(
+      makeRequest({ 'x-forwarded-for': '6.6.6.6, 198.51.100.42', 'user-agent': 'Mobile Safari' }, '10.0.0.2'),
+      r.res,
+      'GET',
+      '/',
+    );
+    r.finish(200);
+
+    r = makeResponse();
+    monitor.observe(
+      makeRequest({ 'x-forwarded-for': '203.0.113.88' }, '10.0.0.2'),
+      r.res,
+      'GET',
+      '/api/leaderboard',
+    );
+    r.finish(200);
+
+    const snap = monitor.getLiveSnapshot();
+    expect(snap.uniqueIps15m).toBe(2);
+    expect(snap.recentEvents[0]).toMatchObject({ source: 'proxy', ip: '203.0.113.88' });
+    expect(snap.recentEvents[1]).toMatchObject({ source: 'proxy', ip: '198.51.100.42' });
+  });
+
   it('counts SSE connections separately, measures stream lifetime and records online/SSE peaks', () => {
     let now = Date.UTC(2026, 0, 1, 10, 0, 10);
     const monitor = new ActivityMonitor(() => now);
